@@ -1,0 +1,82 @@
+services: # containers
+  frontend:
+    build: 
+      context: ./requirements/frontend
+    image: frontend:transcendence
+    pull_policy: build
+    container_name: frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "443:443"
+    networks:
+      - transcendence
+    restart: on-failure
+
+
+  backend:
+    build: 
+      context: ./requirements/backend
+    image: backend:transcendence
+    pull_policy: build
+    container_name: backend
+    depends_on:
+      - database
+    env_file: 
+      - .env
+    secrets:
+      - db_password
+      - db_root_password
+      - admin_password
+    networks:
+      - transcendence
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9000"]
+      interval: 3s
+      timeout: 2s
+      retries: 100
+      start_period: 10s
+  database:
+    build: 
+      context: ./requirements/database
+    image: database:transcendence
+    pull_policy: build
+    container_name: database
+    volumes:
+      - sql_database:/var/lib/mysql
+    env_file: 
+      - .env
+    secrets:
+      - db_password
+      - db_root_password
+    networks:
+      - transcendence
+    restart: on-failure
+
+ 
+  sql_database:
+    name: sql_database
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/aalmadad/data/sql_database
+ 
+secrets:
+  db_password:
+    file: ../secrets/db_password.txt
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  admin_password:
+    file: ../secrets/admin_password.txt
+ 
+networks:
+  transcendence:
+    name: transcendence
+    driver: bridge
+
+
+# depends on: only waits for the container to start, not for the application inside it to be ready.
+# ports: only in frontend because its the one interacting with the host
