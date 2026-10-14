@@ -12,6 +12,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 // Database
+// You're giving AddDbContext a function that it can use to configure the database options.
+// Think of it as saying:
+// When configuring AppDbContext, take the options and configure them to use SQL Server.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));

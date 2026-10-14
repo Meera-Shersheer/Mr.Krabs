@@ -10,7 +10,7 @@ services: # containers
       # backend:
       #   condition: service_healthy
     ports:
-      - "443:443"
+      - "443:5000"
     networks:
       - transcendence
     restart: on-failure
