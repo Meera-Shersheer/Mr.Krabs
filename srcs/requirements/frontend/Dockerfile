@@ -1,22 +1,22 @@
-# first layer: base image
-FROM	debian:bookworm
+# # first layer: base image
+# FROM	debian:bookworm
 
-# second layer
-RUN apt-get update && apt-get install -y nginx openssl
+# # second layer
+# RUN apt-get update && apt-get install -y nginx openssl
 
-# RUN apt-get update && apt-get install -y netcat-openbsd
+# # RUN apt-get update && apt-get install -y netcat-openbsd
 
-# third layer
-COPY	./conf/nginx.conf	/etc/nginx/nginx.conf
+# # third layer
+# COPY	./conf/nginx.conf	/etc/nginx/nginx.conf
 
-# fourth layer
-COPY	./tools/setup.sh    /setup.sh
+# # fourth layer
+# COPY	./tools/setup.sh    /setup.sh
 
-RUN	chmod +x /setup.sh
+# RUN	chmod +x /setup.sh
 
-# not a port configuration yet, just informing docker this will be the port used
-EXPOSE	443
+# # not a port configuration yet, just informing docker this will be the port used
+# EXPOSE	443
 
-# these arguments can't be overridden like in CMD and is executed when running the container
-# ENTRYPOINT ["/setup.sh", "nginx", "-c", "/etc/nginx/nginx.conf", '-g' "daemon off;"]
-ENTRYPOINT ["/setup.sh"]
+# # these arguments can't be overridden like in CMD and is executed when running the container
+# # ENTRYPOINT ["/setup.sh", "nginx", "-c", "/etc/nginx/nginx.conf", '-g' "daemon off;"]
+# ENTRYPOINT ["/setup.sh"]
