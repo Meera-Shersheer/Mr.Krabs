@@ -14,6 +14,9 @@ services: # containers
     networks:
       - transcendence
     restart: on-failure
+    secrets:
+      - ssl_key
+      - ssl_cert
 
 
   backend:
@@ -72,11 +75,16 @@ volumes:
       o: bind
       device: /home/aalmadad/data/mssql_database
 
- 
 networks:
   transcendence:
     name: transcendence
     driver: bridge
+
+secrets:
+  ssl_key:
+    file: ../secrets/key.pem
+  ssl_cert:
+    file: ../secrets/cert.pem
 
 
 # depends on: only waits for the container to start, not for the application inside it to be ready.
