@@ -1,7 +1,7 @@
 all: up 
 
 up:
-	sudo mkdir -p /home/aalmadad/data/sql_database
+	sudo mkdir -p /home/aalmadad/data/mssql_database
 	docker compose -f ./srcs/docker-compose.yml up -d --build
 
 down:
