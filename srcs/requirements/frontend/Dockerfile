@@ -4,7 +4,8 @@ WORKDIR /app
 
 COPY package*.json ./
 
-RUN npm install
+# better that npm install 
+RUN npm ci
 
 COPY . .
 
