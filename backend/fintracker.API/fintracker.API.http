@@ -1,0 +1,6 @@
+@fintracker.API_HostAddress = http://localhost:5082
+
+GET {{fintracker.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

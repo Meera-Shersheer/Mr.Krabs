@@ -1,0 +1,12 @@
+/home/sondos/fintracker/fintracker.Core/bin/Debug/net10.0/fintracker.Core.deps.json
+/home/sondos/fintracker/fintracker.Core/bin/Debug/net10.0/fintracker.Core.dll
+/home/sondos/fintracker/fintracker.Core/bin/Debug/net10.0/fintracker.Core.pdb
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.csproj.AssemblyReference.cache
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.GeneratedMSBuildEditorConfig.editorconfig
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.AssemblyInfoInputs.cache
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.AssemblyInfo.cs
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.csproj.CoreCompileInputs.cache
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.dll
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/refint/fintracker.Core.dll
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/fintracker.Core.pdb
+/home/sondos/fintracker/fintracker.Core/obj/Debug/net10.0/ref/fintracker.Core.dll
