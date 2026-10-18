@@ -1,5 +1,3 @@
 <Solution>
   <Project Path="fintracker.API/fintracker.API.csproj" />
-  <Project Path="fintracker.Core/fintracker.Core.csproj" />
-  <Project Path="fintracker.Infrastructure/fintracker.Infrastructure.csproj" />
 </Solution>

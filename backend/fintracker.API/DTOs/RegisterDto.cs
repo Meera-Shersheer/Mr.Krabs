@@ -1,4 +1,4 @@
-using fintracker.Core.Entities;
+using fintracker.API.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 public class CreateItemDto

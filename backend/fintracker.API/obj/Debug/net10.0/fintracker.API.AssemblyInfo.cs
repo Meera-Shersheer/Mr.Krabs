@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("fintracker.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+45d7f795d266239326c0e8ca37cdc32d61207e05")]
 [assembly: System.Reflection.AssemblyProductAttribute("fintracker.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("fintracker.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "AWPPDn1Ut1Q=",
+  "dgSpecHash": "tX3+b2Vx8kE=",
   "success": true,
-  "projectFilePath": "/home/sondos/fintracker/fintracker.API/fintracker.API.csproj",
+  "projectFilePath": "/home/sondos/ft_transcendence/backend/fintracker.API/fintracker.API.csproj",
   "expectedPackageFiles": [
     "/home/sondos/.nuget/packages/humanizer.core/2.14.1/humanizer.core.2.14.1.nupkg.sha512",
     "/home/sondos/.nuget/packages/microsoft.aspnetcore.identity.entityframeworkcore/9.0.0/microsoft.aspnetcore.identity.entityframeworkcore.9.0.0.nupkg.sha512",

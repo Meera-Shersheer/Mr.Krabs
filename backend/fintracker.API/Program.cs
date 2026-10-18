@@ -40,8 +40,8 @@
 //     public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
 // }
 
-using fintracker.Core.Entities;
-using fintracker.Infrastructure.Data;
+using fintracker.API.Entities;
+using fintracker.API.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 

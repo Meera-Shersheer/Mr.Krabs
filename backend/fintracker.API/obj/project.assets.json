@@ -749,31 +749,6 @@
         "build": {
           "buildTransitive/net6.0/_._": {}
         }
-      },
-      "fintracker.Core/1.0.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v10.0",
-        "compile": {
-          "bin/placeholder/fintracker.Core.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/fintracker.Core.dll": {}
-        }
-      },
-      "fintracker.Infrastructure/1.0.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v10.0",
-        "dependencies": {
-          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "9.0.0",
-          "Pomelo.EntityFrameworkCore.MySql": "9.0.0",
-          "fintracker.Core": "1.0.0"
-        },
-        "compile": {
-          "bin/placeholder/fintracker.Infrastructure.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/fintracker.Infrastructure.dll": {}
-        }
       }
     }
   },
@@ -2510,25 +2485,15 @@
         "system.composition.typedparts.nuspec",
         "useSharedDesignerContext.txt"
       ]
-    },
-    "fintracker.Core/1.0.0": {
-      "type": "project",
-      "path": "../fintracker.Core/fintracker.Core.csproj",
-      "msbuildProject": "../fintracker.Core/fintracker.Core.csproj"
-    },
-    "fintracker.Infrastructure/1.0.0": {
-      "type": "project",
-      "path": "../fintracker.Infrastructure/fintracker.Infrastructure.csproj",
-      "msbuildProject": "../fintracker.Infrastructure/fintracker.Infrastructure.csproj"
     }
   },
   "projectFileDependencyGroups": {
     "net10.0": [
+      "Microsoft.AspNetCore.Identity.EntityFrameworkCore >= 9.0.0",
       "Microsoft.AspNetCore.OpenApi >= 10.0.12",
       "Microsoft.EntityFrameworkCore.Design >= 9.0.0",
-      "Swashbuckle.AspNetCore >= 10.3.0",
-      "fintracker.Core >= 1.0.0",
-      "fintracker.Infrastructure >= 1.0.0"
+      "Pomelo.EntityFrameworkCore.MySql >= 9.0.0",
+      "Swashbuckle.AspNetCore >= 10.3.0"
     ]
   },
   "packageFolders": {
@@ -2537,11 +2502,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/home/sondos/fintracker/fintracker.API/fintracker.API.csproj",
+      "projectUniqueName": "/home/sondos/ft_transcendence/backend/fintracker.API/fintracker.API.csproj",
       "projectName": "fintracker.API",
-      "projectPath": "/home/sondos/fintracker/fintracker.API/fintracker.API.csproj",
+      "projectPath": "/home/sondos/ft_transcendence/backend/fintracker.API/fintracker.API.csproj",
       "packagesPath": "/home/sondos/.nuget/packages/",
-      "outputPath": "/home/sondos/fintracker/fintracker.API/obj/",
+      "outputPath": "/home/sondos/ft_transcendence/backend/fintracker.API/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "/home/sondos/.nuget/NuGet/NuGet.Config"
@@ -2556,14 +2521,7 @@
         "net10.0": {
           "framework": "net10.0",
           "targetAlias": "net10.0",
-          "projectReferences": {
-            "/home/sondos/fintracker/fintracker.Core/fintracker.Core.csproj": {
-              "projectPath": "/home/sondos/fintracker/fintracker.Core/fintracker.Core.csproj"
-            },
-            "/home/sondos/fintracker/fintracker.Infrastructure/fintracker.Infrastructure.csproj": {
-              "projectPath": "/home/sondos/fintracker/fintracker.Infrastructure/fintracker.Infrastructure.csproj"
-            }
-          }
+          "projectReferences": {}
         }
       },
       "warningProperties": {
@@ -2583,6 +2541,10 @@
         "framework": "net10.0",
         "targetAlias": "net10.0",
         "dependencies": {
+          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
+            "target": "Package",
+            "version": "[9.0.0, )"
+          },
           "Microsoft.AspNetCore.OpenApi": {
             "target": "Package",
             "version": "[10.0.12, )"
@@ -2590,6 +2552,10 @@
           "Microsoft.EntityFrameworkCore.Design": {
             "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
             "suppressParent": "All",
+            "target": "Package",
+            "version": "[9.0.0, )"
+          },
+          "Pomelo.EntityFrameworkCore.MySql": {
             "target": "Package",
             "version": "[9.0.0, )"
           },

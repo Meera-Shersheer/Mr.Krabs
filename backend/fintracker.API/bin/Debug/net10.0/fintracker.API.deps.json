@@ -8,11 +8,11 @@
     ".NETCoreApp,Version=v10.0": {
       "fintracker.API/1.0.0": {
         "dependencies": {
+          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "9.0.0",
           "Microsoft.AspNetCore.OpenApi": "10.0.12",
           "Microsoft.EntityFrameworkCore.Design": "9.0.0",
-          "Swashbuckle.AspNetCore": "10.3.0",
-          "fintracker.Core": "1.0.0",
-          "fintracker.Infrastructure": "1.0.0"
+          "Pomelo.EntityFrameworkCore.MySql": "9.0.0",
+          "Swashbuckle.AspNetCore": "10.3.0"
         },
         "runtime": {
           "fintracker.API.dll": {}
@@ -531,27 +531,6 @@
             "fileVersion": "7.0.22.51805"
           }
         }
-      },
-      "fintracker.Core/1.0.0": {
-        "runtime": {
-          "fintracker.Core.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
-      },
-      "fintracker.Infrastructure/1.0.0": {
-        "dependencies": {
-          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "9.0.0",
-          "Pomelo.EntityFrameworkCore.MySql": "9.0.0",
-          "fintracker.Core": "1.0.0"
-        },
-        "runtime": {
-          "fintracker.Infrastructure.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
       }
     }
   },
@@ -770,16 +749,6 @@
       "sha512": "sha512-ZK0KNPfbtxVceTwh+oHNGUOYV2WNOHReX2AXipuvkURC7s/jPwoWfsu3SnDBDgofqbiWr96geofdQ2erm/KTHg==",
       "path": "system.composition.typedparts/7.0.0",
       "hashPath": "system.composition.typedparts.7.0.0.nupkg.sha512"
-    },
-    "fintracker.Core/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
-    },
-    "fintracker.Infrastructure/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
     }
   }
 }
