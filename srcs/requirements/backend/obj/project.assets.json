@@ -1236,11 +1236,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/home/abeer/ft_transcendence/srcs/requirements/backend/backend.csproj",
+      "projectUniqueName": "/home/abeer/abeer/srcs/requirements/backend/backend.csproj",
       "projectName": "backend",
-      "projectPath": "/home/abeer/ft_transcendence/srcs/requirements/backend/backend.csproj",
+      "projectPath": "/home/abeer/abeer/srcs/requirements/backend/backend.csproj",
       "packagesPath": "/home/abeer/.nuget/packages/",
-      "outputPath": "/home/abeer/ft_transcendence/srcs/requirements/backend/obj/",
+      "outputPath": "/home/abeer/abeer/srcs/requirements/backend/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "/home/abeer/.nuget/NuGet/NuGet.Config"
