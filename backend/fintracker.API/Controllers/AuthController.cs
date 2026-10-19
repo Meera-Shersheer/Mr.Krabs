@@ -36,4 +36,21 @@ public class AuthController : ControllerBase
 
 		return BadRequest(result.Errors);
 	}
+
+	[HttpPost("login")]
+	public async Task<IActionResult> Login([FromBody] LoginDto request)
+	{
+		var user = await _userManager.FindByEmailAsync(request.Email);
+		if (user != null)
+		{
+			var passwordResult = await _userManager.CheckPasswordAsync(user, request.Password);
+			if (passwordResult)
+				return Ok("Logged in successfully!");
+			else
+				return Unauthorized("Invalid Password");
+		}
+		return Unauthorized("Invalid Email");
+	}
 }
+
+
