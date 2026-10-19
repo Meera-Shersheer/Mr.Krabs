@@ -11,12 +11,24 @@ var builder = WebApplication.CreateBuilder(args);
 
 
 // Database
+// AddDbContext is an extension method provided by EF Core
 // You're giving AddDbContext a function that it can use to configure the database options.
 // Think of it as saying:
 // When configuring AppDbContext, take the options and configure them to use SQL Server.
+
+// By default, AddDbContext registers AppDbContext with a scoped lifetime.
+// That means:
+// - At application startup: ASP.NET Core registers how to create the context. 
+// It doesn't create one permanent context for the entire application.
+// - When an HTTP request needs it: ASP.NET Core creates a context instance.
+// - During the same request: Other components requesting that context from 
+// the same DI scope generally receive the same instance.
+// - For another HTTP request: A new scope normally means a new context instance.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+
+
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
