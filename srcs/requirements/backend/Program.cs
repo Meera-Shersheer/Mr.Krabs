@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+
 
 // builder is the object used to configure and prepare the application.
 // var tells C# to infer the variable's type from the expression on the right
@@ -18,15 +20,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 // By default, AddDbContext registers AppDbContext with a scoped lifetime.
 // That means:
-// - At application startup: ASP.NET Core registers how to create the context. 
+// - At application startup: ASP.NET Core registers how to create the context.
 // It doesn't create one permanent context for the entire application.
 // - When an HTTP request needs it: ASP.NET Core creates a context instance.
-// - During the same request: Other components requesting that context from 
+// - During the same request: Other components requesting that context from
 // the same DI scope generally receive the same instance.
 // - For another HTTP request: A new scope normally means a new context instance.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
+	.AddEntityFrameworkStores<AppDbContext>();
 
 builder.Services.AddControllers();
 
@@ -34,7 +39,7 @@ builder.Services.AddControllers();
 var app = builder.Build();
 
 
-
+app.UseAuthorization();
 app.MapControllers();
 app.Run();
 
