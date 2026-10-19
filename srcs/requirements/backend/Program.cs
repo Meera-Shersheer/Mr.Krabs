@@ -28,15 +28,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
-
+builder.Services.AddControllers();
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
 
 
 
-
-
-
+app.MapControllers();
 app.Run();
 
