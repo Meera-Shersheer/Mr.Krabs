@@ -1,7 +1,7 @@
 secrets/cert.pem
 secrets/key.pem
 srcs/.env
-srcs/requirements/backend/obj/
-srcs/requirements/backend/bin/
-srcs/requirements/frontend/node_modules/
-srcs/requirements/frontend/dist/
+**/obj/
+**/bin/
+**/node_modules/
+**/dist/
