@@ -8,56 +8,33 @@ var builder = WebApplication.CreateBuilder(args);
 // Services is a collection where you register things your application will need.
 // Registering a service tells ASP.NET Core how to provide that component when your application needs it.
 // Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+
 
 // Database
+// AddDbContext is an extension method provided by EF Core
 // You're giving AddDbContext a function that it can use to configure the database options.
 // Think of it as saying:
 // When configuring AppDbContext, take the options and configure them to use SQL Server.
+
+// By default, AddDbContext registers AppDbContext with a scoped lifetime.
+// That means:
+// - At application startup: ASP.NET Core registers how to create the context. 
+// It doesn't create one permanent context for the entire application.
+// - When an HTTP request needs it: ASP.NET Core creates a context instance.
+// - During the same request: Other components requesting that context from 
+// the same DI scope generally receive the same instance.
+// - For another HTTP request: A new scope normally means a new context instance.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddControllers();
+
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-// app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
 
 
-app.MapGet("/api/hello", () =>
-{
-    return new { message = "Hello from ASP.NET Core!" };
-});
-
+app.MapControllers();
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

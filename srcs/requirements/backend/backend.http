@@ -4,3 +4,5 @@ GET {{backend_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# GET http://localhost:5231
