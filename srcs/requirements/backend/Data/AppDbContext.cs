@@ -35,6 +35,9 @@ namespace backend.Data;
 
 public class AppDbContext : IdentityDbContext<ApplicationUser>
 {
+    // This constructor receives configuration for your context and passes it to the parent DbContext constructor.
+    // That configuration can tell EF Core which database provider to use (SQL Server, for example)
+    // and how to connect to the database.
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
