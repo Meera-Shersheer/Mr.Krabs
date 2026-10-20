@@ -5,3 +5,5 @@ srcs/.env
 **/bin/
 **/node_modules/
 **/dist/
+*:Zone.Identifier
+**/*:Zone.Identifier
