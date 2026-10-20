@@ -1,0 +1,91 @@
+services: # containers
+  frontend:
+    build: 
+      context: ./requirements/frontend
+    image: frontend:transcendence
+    pull_policy: build
+    container_name: frontend
+    depends_on:
+      - backend
+      # backend:
+      #   condition: service_healthy
+    ports:
+      - "443:443"
+    networks:
+      - transcendence
+    restart: on-failure
+    secrets:
+      - ssl_key
+      - ssl_cert
+
+
+  backend:
+    build: 
+      context: ./requirements/backend
+    image: backend:transcendence
+    pull_policy: build
+    container_name: backend
+    depends_on:
+      database_server:
+        condition: service_healthy
+    expose:
+      - "8080"
+    env_file: 
+      - .env
+    networks:
+      - transcendence
+    restart: on-failure
+    # healthcheck:
+    #   test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+    #   interval: 10s
+    #   timeout: 3s
+    #   retries: 10
+    #   start_period: 10s
+
+
+  database_server:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: database_server
+    volumes:
+      - mssql_database:/var/opt/mssql
+    expose:
+      - "1433"
+    env_file: 
+      - .env
+    networks:
+      - transcendence
+    restart: on-failure
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -C"
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes: 
+  mssql_database:
+    name: mssql_database
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/aalmadad/data/mssql_database
+
+networks:
+  transcendence:
+    name: transcendence
+    driver: bridge
+
+secrets:
+  ssl_key:
+    file: ../secrets/key.pem
+  ssl_cert:
+    file: ../secrets/cert.pem
+
+
+# depends on: only waits for the container to start, not for the application inside it to be ready.
+# ports: only in frontend because its the one interacting with the host
