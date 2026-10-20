@@ -26,3 +26,15 @@ public class AppDbContext : IdentityDbContext<User>
     public DbSet<Notification> Notifications { get; set; }
 
 }
+
+// Method provided by DbSet:
+// ToListAsync()	        Retrieve all matching records
+// FirstOrDefaultAsync()	Get the first match, or null
+// SingleOrDefaultAsync()	Get zero or one match; throws if multiple matches exist
+// AnyAsync()	            Check whether a matching record exists
+// CountAsync()	            Count matching records
+// Where()              	Filter records
+// OrderBy()	            Sort records
+// Skip() / Take()	        Support pagination
+// Add() / AddAsync()	    Add a new entity to the set
+// Remove()	                Mark an entity for deletion
