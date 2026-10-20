@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using backend.Models;
 
 
 namespace backend.Controllers
@@ -18,7 +19,7 @@ namespace backend.Controllers
 			_context = context;
 		}
 		[HttpGet]
-		public  async Task <ActionResult<List <TransactionDto>>> GetAll()
+		public async Task <ActionResult<List <TransactionDto>>> GetAll()
 		{
 			var transactions = await _context.Transactions
 				.Select(TransactionRow => new TransactionDto // Select() takes a function describing what to do with each item.
@@ -35,11 +36,26 @@ namespace backend.Controllers
 			return Ok(transactions);
 		}
 
-		// [HttpGet("{id}")]
-		// public IActionResult GetById(int id)
-		// {
-		// 	// ...
-		// }
+		[HttpGet("{id}")]
+		public async Task <ActionResult<TransactionDto>> GetById(int id)
+		{
+			var TransactionRow = await _context.Transactions
+			.Include(t => t.Category)
+			.FirstOrDefaultAsync(t => t.Id == id);
+			if (TransactionRow is null)
+				return NotFound();
+			var transaction = new TransactionDto
+			{
+				Id = TransactionRow.Id,
+				Name = TransactionRow.Name,
+				CategoryId = TransactionRow.CategoryId,
+				CategoryName = TransactionRow.Category.Name,
+				Amount = TransactionRow.Amount,
+				Date = TransactionRow.Date,
+				Type = TransactionRow.Type				
+			};
+			return Ok(transaction);
+		}
     }
 }
 
