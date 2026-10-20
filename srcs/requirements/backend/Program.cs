@@ -1,4 +1,6 @@
+using backend.Models;
 using Microsoft.EntityFrameworkCore;
+// using Microsoft.AspNetCore.Identity;
 
 // builder is the object used to configure and prepare the application.
 // var tells C# to infer the variable's type from the expression on the right
@@ -27,6 +29,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDefaultIdentity<User>()
+    .AddEntityFrameworkStores<AppDbContext>();
 
 builder.Services.AddControllers();
 
