@@ -18,7 +18,7 @@ public class TransactionsController : ControllerBase
 		_context = context;
 	}
 	[HttpGet]
-	public async Task <ActionResult<List <TransactionDto>>> GetAll()
+	public async Task <ActionResult<List <TransactionDto>>> GetAllTransactions()
 	{
 		var transactions = await _context.Transactions
 			.Select(TransactionRow => new TransactionDto // Select() takes a function describing what to do with each item.
@@ -36,7 +36,7 @@ public class TransactionsController : ControllerBase
 	}
 
 	[HttpGet("{id}")]
-	public async Task <ActionResult<TransactionDto>> GetById(int id)
+	public async Task <ActionResult<TransactionDto>> GetTransactionById(int id)
 	{
 		var TransactionRow = await _context.Transactions
 		.Include(t => t.Category)
@@ -55,19 +55,18 @@ public class TransactionsController : ControllerBase
 		};
 		return Ok(transaction);
 	}
+
 	[HttpPost]
-	public async Task <ActionResult<TransactionDto>> create(CreateTransactionDto t)
+	public async Task <ActionResult<TransactionDto>> CreateTransaction(CreateTransactionDto t)
 	{
 		var CategoryRow = await _context.Categories.FirstOrDefaultAsync(c => c.Name == t.CategoryName);
 		if (CategoryRow is null)
 		{
-			var c = new Category
+			CategoryRow = new Category
 			{
 				Name = t.CategoryName
 			};
-			await _context.Categories.AddAsync(c);
-			await _context.SaveChangesAsync();
-			CategoryRow = c;
+			await _context.Categories.AddAsync(CategoryRow);
 		}
 
 		var transaction = new Transaction
@@ -93,10 +92,46 @@ public class TransactionsController : ControllerBase
 		};
 
 		return CreatedAtAction(
-			nameof(GetById),
+			nameof(GetTransactionById),
 			new { id = transactionDto.Id},
 			transactionDto
 		);
+	}
+
+	[HttpPut("{id}")]
+	public async Task <IActionResult> UpdateTransaction(int id, UpdateTransactionDto d)
+	{
+		var TransactionRow = await _context.Transactions.FirstOrDefaultAsync(t => t.Id == id);
+		if (TransactionRow is null)
+			return NotFound();
+		var CategoryRow = await _context.Categories.FirstOrDefaultAsync(c => c.Name == d.CategoryName);
+		if (CategoryRow is null)
+		{
+			CategoryRow = new Category
+			{
+				Name = d.CategoryName
+			};
+			await _context.Categories.AddAsync(CategoryRow);
+		}
+		TransactionRow.Name = d.Name;
+		TransactionRow.CategoryId = CategoryRow.Id;
+		TransactionRow.Category = CategoryRow;
+		TransactionRow.Amount = d.Amount; 
+		TransactionRow.Date = d.Date;
+		TransactionRow.Type = d.Type;
+		await _context.SaveChangesAsync();
+		return NoContent();
+	}
+
+	[HttpDelete("{id}")]
+	public async Task <IActionResult> DeleteTransaction(int id)
+	{
+		var TransactionRow = await _context.Transactions.FirstOrDefaultAsync(t => t.Id == id);
+		if (TransactionRow is null)
+			return NotFound();
+		_context.Transactions.Remove(TransactionRow);
+		await _context.SaveChangesAsync();
+		return NoContent();	
 	}
 }
 
