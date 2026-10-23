@@ -25,12 +25,16 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 	});
 
 	if (!res.ok) {
-		// ASP.NET returns ProblemDetails / ValidationProblemDetails
-		const problem = await res.json().catch(() => null);
+		const errorData = await res.json().catch(() => null);
+
+		// Extract standard .NET error fields, checking for both camelCase and PascalCase
+		const errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
+		const errorDetails = errorData?.details ?? errorData?.Details ?? null;
+
 		throw new ApiError(
 			res.status,
-			problem?.title ?? problem?.message ?? res.statusText,
-			problem?.errors
+			errorMessage,
+			errorDetails
 		);
 	}
 
