@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using backend.Models;
 
 namespace backend.Controllers;
@@ -17,10 +19,17 @@ public class TransactionsController : ControllerBase
 	{
 		_context = context;
 	}
+
+	[Authorize]
 	[HttpGet]
 	public async Task <ActionResult<List <TransactionDto>>> GetAllTransactions()
 	{
-		var transactions = await _context.Transactions
+		// var userId = User.FindFirstValue(
+        // ClaimTypes.NameIdentifier);
+		// if (userId is null)
+		// 	return Unauthorized();
+
+		var transactions = await _context.Transactions //  .Where(t => t.UserId == userId)
 			.Select(TransactionRow => new TransactionDto // Select() takes a function describing what to do with each item.
 			{
 				Id = TransactionRow.Id,

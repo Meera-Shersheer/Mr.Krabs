@@ -1,6 +1,6 @@
 using backend.Models;
 using Microsoft.EntityFrameworkCore;
-// using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 
 // builder is the object used to configure and prepare the application.
 // var tells C# to infer the variable's type from the expression on the right
@@ -29,16 +29,30 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDefaultIdentity<User>()
-    .AddEntityFrameworkStores<AppDbContext>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
+builder.Services
+    .AddIdentity<User, IdentityRole>()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
 
 builder.Services.AddControllers();
+builder.Services.AddAuthorization();
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
 
 
-
+app.UseCors("Frontend");
 app.MapControllers();
 app.Run();
 
