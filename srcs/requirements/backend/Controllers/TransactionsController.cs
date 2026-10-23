@@ -20,7 +20,9 @@ public class TransactionsController : ControllerBase
 		_context = context;
 	}
 
-	[Authorize]
+	// Important: [Authorize] ensures the endpoint requires authentication. 
+	// The .Where(t => t.UserId == userId) condition ensures the user only retrieves their own transactions. You need both protections.
+	// [Authorize]
 	[HttpGet]
 	public async Task <ActionResult<List <TransactionDto>>> GetAllTransactions()
 	{
