@@ -8,8 +8,9 @@ public class CreateTransactionDto
     [StringLength(100, MinimumLength = 2)]
     public required string Name { get; set; }
 
-    [Range(1, int.MaxValue)]
-    public int CategoryId { get; set; }
+    [Required]
+    [StringLength(100, MinimumLength = 2)]
+    public required string CategoryName { get; set; }
 
     [Range(typeof(decimal), "0.01", "1000000")]
     public decimal Amount { get; set; }
