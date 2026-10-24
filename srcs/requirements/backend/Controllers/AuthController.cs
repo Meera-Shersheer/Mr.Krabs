@@ -1,7 +1,11 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 using backend.Dtos;
 using backend.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 
 namespace fintracker.API.Controllers;
 
@@ -12,18 +16,18 @@ namespace fintracker.API.Controllers;
 public class AuthController : ControllerBase
 {
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly IConfiguration _config;
 
-	// The framework injects the UserManager here automatically
-	public AuthController(UserManager<ApplicationUser> userManager)
+	public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config)
 	{
 		_userManager = userManager;
+		_config = config;
 	}
 
 
 	[HttpPost("create")]
 	public async Task<IActionResult> CreateUser([FromBody] CreateItemDto request)
 	{
-	    // Now you can use request.Name and request.SecretCode
 		var newUser = new ApplicationUser
 		{
 			UserName = request.Email, // TODO: for now change later
@@ -46,11 +50,37 @@ public class AuthController : ControllerBase
 		{
 			var passwordResult = await _userManager.CheckPasswordAsync(user, request.Password);
 			if (passwordResult)
-				return Ok("Logged in successfully!");
-			else
-				return Unauthorized("Invalid Password");
+			{
+				var token = GenerateJwtToken(user);
+				return Ok(new {Token = token, Message = "Logged in successfully!"});
+			}
 		}
-		return Unauthorized("Invalid Email");
+		return Unauthorized("Invalid Cridentials");
+	}
+
+	private string GenerateJwtToken(ApplicationUser user)
+	{
+		var jwtSettings = _config.GetSection("Jwt");
+		var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
+
+		var claims = new List<Claim>
+		{
+			new Claim(JwtRegisteredClaimNames.Sub, user.Id),
+			new Claim(JwtRegisteredClaimNames.Email, user.Email!),
+			new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+		};
+
+		var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+		var token = new JwtSecurityToken(
+			issuer: jwtSettings["Issuer"],
+			audience: jwtSettings["Audience"],
+			claims: claims,
+			expires: DateTime.UtcNow.AddHours(2),
+			signingCredentials: creds
+		);
+
+		return new JwtSecurityTokenHandler().WriteToken(token);
 	}
 }
 

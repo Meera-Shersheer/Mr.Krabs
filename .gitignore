@@ -7,3 +7,4 @@ srcs/.env
 **/dist/
 *:Zone.Identifier
 **/*:Zone.Identifier
+**/frontend/.env
