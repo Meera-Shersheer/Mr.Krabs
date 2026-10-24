@@ -26,7 +26,7 @@ public class AuthController : ControllerBase
 
 
 	[HttpPost("create")]
-	public async Task<IActionResult> CreateUser([FromBody] CreateItemDto request)
+	public async Task<IActionResult> CreateUser([FromBody] CreateUserDto request)
 	{
 		var newUser = new ApplicationUser
 		{
@@ -52,10 +52,18 @@ public class AuthController : ControllerBase
 			if (passwordResult)
 			{
 				var token = GenerateJwtToken(user);
-				return Ok(new {Token = token, Message = "Logged in successfully!"});
+				// new {Token = token, Message = "Logged in successfully!"}
+				var response = new AuthResponseDto
+				{
+					Token = token,
+					Username = user.UserName!,
+					Email = user.Email!,
+					Id = user.Id
+				};
+				return Ok(response);
 			}
 		}
-		return Unauthorized("Invalid Cridentials");
+		return Unauthorized("Invalid Credentials");
 	}
 
 	private string GenerateJwtToken(ApplicationUser user)
@@ -76,7 +84,7 @@ public class AuthController : ControllerBase
 			issuer: jwtSettings["Issuer"],
 			audience: jwtSettings["Audience"],
 			claims: claims,
-			expires: DateTime.UtcNow.AddHours(2),
+			expires: DateTime.UtcNow.AddMinutes(30),
 			signingCredentials: creds
 		);
 
