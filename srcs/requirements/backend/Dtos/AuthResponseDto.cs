@@ -1,5 +1,7 @@
 namespace backend.Dtos;
 
+
+//  sent to the frontend
 public record class AuthResponseDto
 {
 	public required string Token {get; init;}

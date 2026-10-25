@@ -24,10 +24,11 @@ public class AuthController : ControllerBase
 		_config = config;
 	}
 
-
-	[HttpPost("create")]
+// TODO: identify the role and how it works
+	[HttpPost("register")]
 	public async Task<IActionResult> CreateUser([FromBody] CreateUserDto request)
 	{
+		// TODO: validate the email
 		var newUser = new ApplicationUser
 		{
 			UserName = request.Email, // TODO: for now change later
@@ -36,6 +37,7 @@ public class AuthController : ControllerBase
 		var result = await _userManager.CreateAsync(newUser, request.Password);
 		if (result.Succeeded)
 		{
+		
 			return Ok("Created successfully!");
 		}
 
