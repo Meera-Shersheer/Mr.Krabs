@@ -1,4 +1,4 @@
-import { TransactionsPage } from "./features/transactions/transactionsPage";
+import { TransactionsPage } from "./features/transactions/TransactionsPage";
 
 function App() {
 	return (

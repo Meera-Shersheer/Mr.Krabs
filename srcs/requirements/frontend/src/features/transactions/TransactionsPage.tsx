@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTransactions } from "./useTransactions";
-import { TransactionForm } from "./transactionForm";
+import { TransactionForm } from "./TransactionForm";
 import type { Transaction, CreateTransactionDto } from "./types";
 
 export function TransactionsPage() {
