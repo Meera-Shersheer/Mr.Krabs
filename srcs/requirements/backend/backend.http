@@ -5,4 +5,41 @@
 
 ###
 
-# GET http://localhost:5231
+GET http://localhost:5231
+
+### Get all transactions
+GET http://localhost:5231/api/transactions
+Accept: application/json
+
+### Get a transaction by id
+GET http://localhost:5231/api/transactions/1
+Accept: application/json
+
+### Create a transaction
+POST http://localhost:5231/api/transactions
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "dinner with family",
+  "CategoryName": "food",
+  "amount": 30.50,
+  "Date": "2026-10-21",
+  "Type": "expense"
+}
+
+### Update a transaction by id
+PUT  http://localhost:5231/api/transactions/2002
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "lol",
+  "CategoryName": "food",
+  "amount": 50,
+  "Date": "2026-10-21",
+  "Type": "expense"
+}
+
+### Delete a transaction 
+DELETE  http://localhost:5231/api/transactions/1004
