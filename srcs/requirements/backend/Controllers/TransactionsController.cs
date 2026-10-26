@@ -2,27 +2,32 @@ using backend.Dtos;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using backend.Models;
+using backend.Data;
 
 namespace backend.Controllers;
 
+[Authorize]
 [Route("api/[controller]")]
 [ApiController]
 public class TransactionsController : ControllerBase
 {
 	private readonly AppDbContext _context;
+	private readonly UserManager<ApplicationUser> _userManager;
 
-	public TransactionsController(AppDbContext context) // provided through DI
+	public TransactionsController(
+		AppDbContext context,
+		UserManager<ApplicationUser> userManager)
 	{
 		_context = context;
+		_userManager = userManager;
 	}
 
 	// Important: [Authorize] ensures the endpoint requires authentication. 
 	// The .Where(t => t.UserId == userId) condition ensures the user only retrieves their own transactions. You need both protections.
-	// [Authorize]
 	[HttpGet]
 	public async Task <ActionResult<List <TransactionDto>>> GetAllTransactions()
 	{
@@ -70,6 +75,9 @@ public class TransactionsController : ControllerBase
 	[HttpPost]
 	public async Task <ActionResult<TransactionDto>> CreateTransaction(CreateTransactionDto t)
 	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
 		var CategoryRow = await _context.Categories.FirstOrDefaultAsync(c => c.Name == t.CategoryName);
 		if (CategoryRow is null)
 		{
@@ -83,6 +91,8 @@ public class TransactionsController : ControllerBase
 		var transaction = new Transaction
 		{
 			Name = t.Name,
+			ApplicationUserId = currentUser.Id,
+			ApplicationUser = currentUser,
 			CategoryId = CategoryRow.Id,
 			Category = CategoryRow,
 			Amount = t.Amount,

@@ -10,7 +10,6 @@
 using backend.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace backend.Data;
 
@@ -31,6 +30,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     // public DbSet<SavingGoal> SavingGoals { get; set; }
     // public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
     // public DbSet<Notification> Notifications { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Transaction>()
+            .Property(t => t.Amount)
+            .HasPrecision(18, 2);
+    }
 
 }
 
