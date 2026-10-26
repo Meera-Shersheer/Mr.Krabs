@@ -37,8 +37,11 @@ public class AuthController : ControllerBase
 		var result = await _userManager.CreateAsync(newUser, request.Password);
 		if (result.Succeeded)
 		{
-		
-			return Ok("Created successfully!");
+			// in the dto we communicate with json so the return statment should be formated as json
+			return Ok(new { message = "Created successfully" });
+			// this statement was causing the issue
+			// Unexpected token 'C', "Created su"... is not valid JSON
+			// return Ok("Created successfully!");
 		}
 
 		return BadRequest(result.Errors);

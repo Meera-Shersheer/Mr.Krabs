@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using backend.Models;
+using backend.Data;
 
 namespace backend.Controllers;
 
@@ -20,7 +21,7 @@ public class TransactionsController : ControllerBase
 		_context = context;
 	}
 
-	// Important: [Authorize] ensures the endpoint requires authentication. 
+	// Important: [Authorize] ensures the endpoint requires authentication.
 	// The .Where(t => t.UserId == userId) condition ensures the user only retrieves their own transactions. You need both protections.
 	// [Authorize]
 	[HttpGet]
@@ -62,7 +63,7 @@ public class TransactionsController : ControllerBase
 			CategoryName = TransactionRow.Category.Name,
 			Amount = TransactionRow.Amount,
 			Date = TransactionRow.Date,
-			Type = TransactionRow.Type				
+			Type = TransactionRow.Type
 		};
 		return Ok(transaction);
 	}
@@ -87,7 +88,7 @@ public class TransactionsController : ControllerBase
 			Category = CategoryRow,
 			Amount = t.Amount,
 			Date = t.Date,
-			Type = t.Type		
+			Type = t.Type
 		};
 		await _context.Transactions.AddAsync(transaction);
 		await _context.SaveChangesAsync();
@@ -127,7 +128,7 @@ public class TransactionsController : ControllerBase
 		TransactionRow.Name = d.Name;
 		TransactionRow.CategoryId = CategoryRow.Id;
 		TransactionRow.Category = CategoryRow;
-		TransactionRow.Amount = d.Amount; 
+		TransactionRow.Amount = d.Amount;
 		TransactionRow.Date = d.Date;
 		TransactionRow.Type = d.Type;
 		await _context.SaveChangesAsync();
@@ -142,7 +143,7 @@ public class TransactionsController : ControllerBase
 			return NotFound();
 		_context.Transactions.Remove(TransactionRow);
 		await _context.SaveChangesAsync();
-		return NoContent();	
+		return NoContent();
 	}
 }
 
