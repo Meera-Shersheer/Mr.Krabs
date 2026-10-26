@@ -1,44 +1,50 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import { AuthProvider, useAuth } from './context/AuthContext'
-import { AppLayout } from './components/layout/AppLayout'
-import LoginPage from './pages/LoginPage'
-import SignupPage from './pages/SignupPage'
-import DashboardPage from './pages/DashboardPage'
+import { useState } from "react";
+import { useAuth } from "./features/auth/AuthContext";
+import { Header } from "./features/auth/Header";
+import { LoginPage } from "./features/auth/LoginPage";
+import { SignUpPage } from "./features/auth/SignUpPage";
+import { TransactionsPage } from "./features/transactions/TransactionsPage";
 
-/** Wraps protected routes: no session → redirect to /login. */
-function RequireAuth({ children }: { children: React.ReactElement }) {
-  const { session } = useAuth()
-  if (!session) return <Navigate to="/login" replace />
-  return children
-}
+function App() {
+  const { user } = useAuth();
+  const [showSignUp, setShowSignUp] = useState(false);
 
-/** Wraps /login and /signup: already signed in → redirect to /dashboard. */
-function RedirectIfAuthed({ children }: { children: React.ReactElement }) {
-  const { session } = useAuth()
-  if (session) return <Navigate to="/dashboard" replace />
-  return children
-}
+  if (!user) {
+    return (
+      <div>
+        <Header />
 
-function AppRoutes() {
+        {showSignUp ? (
+          <>
+            <SignUpPage />
+            <p>
+              Already have an account?{" "}
+              <button type="button" onClick={() => setShowSignUp(false)}>
+                Log in
+              </button>
+            </p>
+          </>
+        ) : (
+          <>
+            <LoginPage />
+            <p>
+              Don't have an account?{" "}
+              <button type="button" onClick={() => setShowSignUp(true)}>
+                Sign up
+              </button>
+            </p>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <Routes>
-      <Route path="/login" element={<RedirectIfAuthed><LoginPage /></RedirectIfAuthed>} />
-      <Route path="/signup" element={<RedirectIfAuthed><SignupPage /></RedirectIfAuthed>} />
-
-      <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-      </Route>
-
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
-  )
+    <div>
+      <Header />
+      <TransactionsPage />
+    </div>
+  );
 }
 
-export default function App() {
-  return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
-  )
-}
+export default App;
