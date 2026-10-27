@@ -85,6 +85,8 @@ app.UseCors("Frontend");
 app.UseSwagger();
 app.UseSwaggerUI();
 
+// Validates the authentication information and builds the user's identity
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
