@@ -45,8 +45,12 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
-	.AddEntityFrameworkStores<AppDbContext>();
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+{
+	options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // Lock out for 15 mins
+	options.Lockout.MaxFailedAccessAttempts = 5; // Lock out after 5 failed logins
+	options.Lockout.AllowedForNewUsers = true; // Ensure this applies to everyone
+}).AddEntityFrameworkStores<AppDbContext>();
 
 builder.Services.AddControllers();
 builder.Services.AddAuthorization();

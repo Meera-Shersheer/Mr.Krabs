@@ -34,6 +34,10 @@ public class AuthController : ControllerBase
 			UserName = request.Email, // TODO: for now change later
 			Email = request.Email
 		};
+		// The passwords have to have at least 6 characters,
+		//  one character has to be in lowercase,
+		// one has to be in uppercase,
+		// and there has to be one non-digit character.
 		var result = await _userManager.CreateAsync(newUser, request.Password);
 		if (result.Succeeded)
 		{
@@ -53,9 +57,12 @@ public class AuthController : ControllerBase
 		var user = await _userManager.FindByEmailAsync(request.Email);
 		if (user != null)
 		{
+			if (await _userManager.IsLockedOutAsync(user))
+				return Unauthorized(new { message = "Account is temporarily locked. Try again later." });
 			var passwordResult = await _userManager.CheckPasswordAsync(user, request.Password);
 			if (passwordResult)
 			{
+				await _userManager.ResetAccessFailedCountAsync(user);
 				var token = GenerateJwtToken(user);
 				// new {Token = token, Message = "Logged in successfully!"}
 				var response = new AuthResponseDto
@@ -67,8 +74,10 @@ public class AuthController : ControllerBase
 				};
 				return Ok(response);
 			}
+			else
+				await _userManager.AccessFailedAsync(user);
 		}
-		return Unauthorized("Invalid Credentials");
+		return Unauthorized(new {message = "Invalid Credentials"});
 	}
 
 	private string GenerateJwtToken(ApplicationUser user)
