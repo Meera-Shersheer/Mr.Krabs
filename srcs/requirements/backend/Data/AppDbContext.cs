@@ -1,10 +1,10 @@
 // using backend.Models;
 // using Microsoft.EntityFrameworkCore;
 
-// // A database context (DbContext) in Entity Framework Core is the class that acts as
-// // the bridge between your C# application and your database.
-// // Think of it as the object your backend uses to communicate with SQL Server and work
-// // with your database tables through C# objects.
+// A database context (DbContext) in Entity Framework Core is the class that acts as
+// the bridge between your C# application and your database.
+// Think of it as the object your backend uses to communicate with SQL Server and work
+// with your database tables through C# objects.
 
 
 using backend.Models;
@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Data;
 
+// here we're inherting from IdentityDbContext instead of DbContext because we want to use the default user tables provided by asp.net
 public class AppDbContext : IdentityDbContext<ApplicationUser>
 {
     // This constructor receives configuration for your context and passes it to the parent DbContext constructor.
@@ -31,16 +32,52 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     // public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
     // public DbSet<Notification> Notifications { get; set; }
 
+
+    // Model: EF Core's representation of your application's database structure.
+    // You generally don't call this method yourself. 
+    // You override it so EF Core can call your version at the appropriate time.
+    // Think of this method as a configuration tool that EF Core gives you while it is constructing its model.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // The keyword base means refer to the parent-class implementation.
+        // The child has added behavior while preserving the parent's behavior.
         base.OnModelCreating(modelBuilder);
 
+        // Configure the Amount column.
         modelBuilder.Entity<Transaction>()
             .Property(t => t.Amount)
             .HasPrecision(18, 2);
+
+        // User -> Category: deleting a user deletes their categories
+        modelBuilder.Entity<Category>()
+            .HasOne(c => c.ApplicationUser)
+            .WithMany()
+            .HasForeignKey(c => c.ApplicationUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // User -> Transaction: deleting a user deletes their transactions
+        modelBuilder.Entity<Transaction>()
+            .HasOne(t => t.ApplicationUser)
+            .WithMany()
+            .HasForeignKey(t => t.ApplicationUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Category -> Transaction: prevent cascade through this relationship
+        modelBuilder.Entity<Transaction>()
+            .HasOne(t => t.Category) // each transaction has one category
+            .WithMany() // One category can be associated with many transactions
+            .HasForeignKey(t => t.CategoryId) // CategoryId identifies the referenced category.
+            .OnDelete(DeleteBehavior.NoAction);         
     }
 
 }
+
+// Delete a user: Their categories and transactions are deleted through the two direct cascade relationships.
+// Delete a category: SQL Server blocks the deletion if transactions still reference it.
+// Delete a transaction: Its category and user remain.
+// Multiple cascade paths: The database won't cascade from a category to its transactions, eliminating the conflicting path.
+
+
 
 // Method provided by DbSet:
 // ToListAsync()	        Retrieve all matching records
@@ -53,3 +90,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 // Skip() / Take()	        Support pagination
 // Add() / AddAsync()	    Add a new entity to the set
 // Remove()	                Mark an entity for deletion
+// .Select()                transforms each item in a collection into something else. It doesn't primarily filter items; 
+//                          it decides what each item should become.
+
+
+
+
+// .OnDelete(DeleteBehavior.NoAction)
+// Without an explicit setting, EF Core generally configures cascade deletion for required relationships.
+//  Because CategoryId is a non-nullable int and Category is required, that relationship is required.
+// With NoAction, SQL Server does not automatically delete the transactions when someone deletes a category.
+//  If transactions still reference that category, the database prevents the category deletion.
