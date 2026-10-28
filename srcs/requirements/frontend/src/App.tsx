@@ -6,45 +6,45 @@ import { SignUpPage } from "./features/auth/SignUpPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
 
 function App() {
-  const { user } = useAuth();
-  const [showSignUp, setShowSignUp] = useState(false);
+	const { user } = useAuth();
+	const [showSignUp, setShowSignUp] = useState(false);
 
-  if (!user) {
-    return (
-      <div>
-        <Header />
+	if (!user) {
+		return (
+			<div>
+				<Header />
 
-        {showSignUp ? (
-          <>
-            <SignUpPage />
-            <p>
-              Already have an account?{" "}
-              <button type="button" onClick={() => setShowSignUp(false)}>
-                Log in
-              </button>
-            </p>
-          </>
-        ) : (
-          <>
-            <LoginPage />
-            <p>
-              Don't have an account?{" "}
-              <button type="button" onClick={() => setShowSignUp(true)}>
-                Sign up
-              </button>
-            </p>
-          </>
-        )}
-      </div>
-    );
-  }
+				{showSignUp ? (
+					<>
+						<SignUpPage />
+						<p>
+							Already have an account?{" "}
+							<button type="button" onClick={() => setShowSignUp(false)}>
+								Log in
+							</button>
+						</p>
+					</>
+				) : (
+					<>
+						<LoginPage />
+						<p>
+							Don't have an account?{" "}
+							<button type="button" onClick={() => setShowSignUp(true)}>
+								Sign up
+							</button>
+						</p>
+					</>
+				)}
+			</div>
+		);
+	}
 
-  return (
-    <div>
-      <Header />
-      <TransactionsPage />
-    </div>
-  );
+	return (
+		<div>
+			<Header />
+			<TransactionsPage />
+		</div>
+	);
 }
 
 export default App;

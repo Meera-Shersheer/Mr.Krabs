@@ -31,16 +31,22 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 
 	if (!res.ok) {
 		if (res.status === 401 && token) {
-			// the saved token is expired or invalid
 			tokenStorage.clear();
 			window.dispatchEvent(new Event("auth:logout"));
 		}
 
 		const errorData = await res.json().catch(() => null);
 
-		// Extract standard .NET error fields, checking for both camelCase and PascalCase
-		const errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
-		const errorDetails = errorData?.details ?? errorData?.Details ?? null;
+		// 1. If ASP.NET returned an array of identity errors (e.g. [{code: '...', description: '...'}])
+		let errorMessage = res.statusText;
+		if (Array.isArray(errorData)) {
+			errorMessage = errorData.map((e: any) => e.description).join(" ");
+		} else {
+			// 2. Otherwise look for standard message properties
+			errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
+		}
+
+		const errorDetails = errorData?.errors ?? null;
 
 		throw new ApiError(
 			res.status,

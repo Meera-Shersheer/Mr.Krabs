@@ -4,9 +4,9 @@ import App from "./App";
 import { AuthProvider } from "./features/auth/AuthContext";
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <AuthProvider>
-      <App />
-    </AuthProvider>
-  </StrictMode>
+	<StrictMode>
+		<AuthProvider>
+			<App />
+		</AuthProvider>
+	</StrictMode>
 );
