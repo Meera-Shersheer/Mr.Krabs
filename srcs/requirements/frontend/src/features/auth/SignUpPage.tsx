@@ -24,6 +24,31 @@ export function SignUpPage() {
       return;
     }
 
+	const hasLowercase = /[a-z]/.test(password);
+	const hasUppercase = /[A-Z]/.test(password);
+	const hasDigit = /\d/.test(password);
+	const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
+
+	if (!hasLowercase) {
+		setError("Password must contain at least one lowercase letter.");
+		return;
+	}
+	
+	if (!hasUppercase) {
+		setError("Password must contain at least one uppercase letter.");
+		return;
+	}
+	
+	if (!hasDigit) {
+		setError("Password must contain at least one number.");
+		return;
+	}
+	
+	if (!hasSpecialChar) {
+		setError("Password must contain at least one non-alphanumeric (special) character.");
+		return;
+	}
+
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
