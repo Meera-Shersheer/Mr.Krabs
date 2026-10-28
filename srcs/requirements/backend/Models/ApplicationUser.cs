@@ -6,6 +6,19 @@ namespace backend.Models;
 public class ApplicationUser : IdentityUser
 {
     public string? FullName { get; set; }
+
+    // one to many relationships
+    public ICollection<Transaction> Transactions { get; set; }
+        = new List<Transaction>();
+
+    public ICollection<Category> Categories { get; set; }
+        = new List<Category>();
+
+    public ICollection<UserSavingGoal> UserSavingGoals { get; set; }
+        = new List<UserSavingGoal>();
+
+    public ICollection<SavingGoalContribution> Contributions { get; set; }
+        = new List<SavingGoalContribution>();    
 }
 
 // Identity provides standard properties such as:
