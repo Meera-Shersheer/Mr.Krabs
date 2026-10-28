@@ -27,9 +27,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     // Represents entities in the database you can query and modify through EF Core
     public DbSet<Transaction> Transactions { get; set; }
     public DbSet<Category> Categories { get; set; }
+    public DbSet<SavingGoal> SavingGoals { get; set; }
+    public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
+    public DbSet<SavingGoalContribution> SavingGoalContribution { get; set; }
     // public DbSet<Budget> Budgets { get; set; }
-    // public DbSet<SavingGoal> SavingGoals { get; set; }
-    // public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
     // public DbSet<Notification> Notifications { get; set; }
 
 
