@@ -22,13 +22,90 @@ public class SavingGoalsController : ControllerBase
 	}   
 
 	// GET /api/savinggoals
-    // [HttpGet]
+    [HttpGet]
+	public async Task <ActionResult<List<SavingGoalDto>>> GetAllSavingGoals()
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoals = await _context.SavingGoals
+			.Where(s => s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id))
+			.Select(SavingGoalRow => new SavingGoalDto
+			{
+				Id = SavingGoalRow.Id,
+				Name = SavingGoalRow.Name,
+				TargetAmount = SavingGoalRow.TargetAmount,
+				SavedAmount = SavingGoalRow.SavedAmount,
+				IsShared = SavingGoalRow.IsShared
+			})
+			.ToListAsync();
+		// ToListAsync() returns an empty list if no goals match, which returns 200 OK with []
+		return Ok(savingGoals);
+	}
 
 	// GET /api/savinggoals/{id}
-	// [HttpGet("{id}")]
+	[HttpGet("{id}")]
+	public async Task <ActionResult<SavingGoalDto>> GetSavingGoalById(int id)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoal = await _context.SavingGoals
+			.Where(s => s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id)
+			&& s.Id == id)
+			.Select(SavingGoalRow => new SavingGoalDto
+			{
+				Id = SavingGoalRow.Id,
+				Name = SavingGoalRow.Name,
+				TargetAmount = SavingGoalRow.TargetAmount,
+				SavedAmount = SavingGoalRow.SavedAmount,
+				IsShared = SavingGoalRow.IsShared
+			})
+			.FirstOrDefaultAsync();	
+		if (savingGoal is null)
+			return NotFound();
+		return Ok (savingGoal);			
+	}
 
 	// POST /api/savinggoals
-	// [HttpPost]
+	[HttpPost]
+	public async Task <ActionResult<SavingGoalDto>> CreateSavingGoal(CreateSavingGoalDto s)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoal = new SavingGoal
+		{
+			Name = s.Name,
+			TargetAmount = s.TargetAmount,
+			SavedAmount = 0,
+			IsShared = s.IsShared,
+			OwnerId = currentUser.Id,
+			Owner = currentUser
+		};
+		var userSavingGoal = new UserSavingGoal
+		{
+			ApplicationUserId = currentUser.Id,
+			ApplicationUser = currentUser,
+			SavingGoal = savingGoal
+		};
+		await _context.SavingGoals.AddAsync(savingGoal);
+		await _context.UserSavingGoals.AddAsync(userSavingGoal);
+		await _context.SaveChangesAsync();		
+		var savingGoalDto = new SavingGoalDto
+		{
+			Id = savingGoal.Id,
+			Name = savingGoal.Name,
+			TargetAmount = savingGoal.TargetAmount,
+			SavedAmount = savingGoal.SavedAmount,
+			IsShared = savingGoal.IsShared			
+		};
+		return CreatedAtAction(
+			nameof(GetSavingGoalById),
+			new { id = savingGoalDto.Id },
+			savingGoalDto
+		);		
+	}
 
 	// PUT /api/savinggoals/{id}
 	// [HttpPut("{id}")]
