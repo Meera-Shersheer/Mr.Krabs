@@ -21,6 +21,41 @@ public class SavingGoalsController : ControllerBase
 		_userManager = userManager;
 	}   
 
+	// GET /api/savinggoals
     // [HttpGet]
+
+	// GET /api/savinggoals/{id}
+	// [HttpGet("{id}")]
+
+	// POST /api/savinggoals
+	// [HttpPost]
+
+	// PUT /api/savinggoals/{id}
+	// [HttpPut("{id}")]
+
+	// DELETE /api/savinggoals/{id}
+	// [HttpDelete("{id}")]
+
+
+	// Members endpoints
+	// GET /api/savinggoals/{id}/members
+	// [HttpGet("{id}/members")]
+
+	// POST /api/savinggoals/{id}/members
+	// [HttpPost("{id}/members)"]
+
+	// DELETE /api/savinggoals/{id}/members/{userId}
+	// [HttpDelete("{id}/members/{userId}")]
+
+
+	// Contribution endpoints
+	// GET /api/savinggoals/{id}/contributions
+	// [HttpGet("{id}/contributions")]
+
+	// POST /api/savinggoals/{id}/contributions
+	// [HttpPost("{id}/contributions")]
+
+	// DELETE /api/savinggoals/{id}/contributions/{contributionId}
+	// [HttpDelete("{id}/contributions/{contributionId}")]
  
 }
