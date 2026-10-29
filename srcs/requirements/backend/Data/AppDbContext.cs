@@ -29,7 +29,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Category> Categories { get; set; }
     public DbSet<SavingGoal> SavingGoals { get; set; }
     public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
-    public DbSet<SavingGoalContribution> SavingGoalContribution { get; set; }
+    public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
     // public DbSet<Budget> Budgets { get; set; }
     // public DbSet<Notification> Notifications { get; set; }
 
@@ -44,31 +44,91 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // The child has added behavior while preserving the parent's behavior.
         base.OnModelCreating(modelBuilder);
 
+
         // Configure the Amount column.
         modelBuilder.Entity<Transaction>()
             .Property(t => t.Amount)
             .HasPrecision(18, 2);
 
+        // Configure the TargetAmount column.
+        modelBuilder.Entity<SavingGoal>()
+            .Property(s => s.TargetAmount)
+            .HasPrecision(18, 2);
+
+        // Configure the SavedAmount column.
+        modelBuilder.Entity<SavingGoal>()
+            .Property(s => s.SavedAmount)
+            .HasPrecision(18, 2);            
+
         // User -> Category: deleting a user deletes their categories
         modelBuilder.Entity<Category>()
             .HasOne(c => c.ApplicationUser)
-            .WithMany()
+            .WithMany(u => u.Categories)
             .HasForeignKey(c => c.ApplicationUserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // User -> Transaction: deleting a user deletes their transactions
         modelBuilder.Entity<Transaction>()
             .HasOne(t => t.ApplicationUser)
-            .WithMany()
+            .WithMany(u => u.Transactions)
             .HasForeignKey(t => t.ApplicationUserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // Category -> Transaction: prevent cascade through this relationship
         modelBuilder.Entity<Transaction>()
             .HasOne(t => t.Category) // each transaction has one category
-            .WithMany() // One category can be associated with many transactions
+            .WithMany(c => c.Transactions) // One category can be associated with many transactions
             .HasForeignKey(t => t.CategoryId) // CategoryId identifies the referenced category.
-            .OnDelete(DeleteBehavior.NoAction);         
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // User -> SavingGoal: deleting a user deletes their owned saving goals
+        modelBuilder.Entity<SavingGoal>()
+            .HasOne(s => s.Owner)
+            .WithMany(u => u.SavingGoals)
+            .HasForeignKey(s => s.OwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // User -> UserSavingGoal: prevent a second cascade path through the user
+        modelBuilder.Entity<UserSavingGoal>()
+            .HasOne(usg => usg.User)
+            .WithMany(u => u.UserSavingGoals)
+            .HasForeignKey(usg => usg.ApplicationUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // SavingGoal -> UserSavingGoal: deleting a goal deletes its memberships
+        modelBuilder.Entity<UserSavingGoal>()
+            .HasOne(usg => usg.SavingGoal)
+            .WithMany(s => s.UserSavingGoals)
+            .HasForeignKey(usg => usg.SavingGoalId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // User -> SavingGoalContribution: prevent a second cascade path through the user
+        modelBuilder.Entity<SavingGoalContribution>()
+            .HasOne(c => c.User)
+            .WithMany(u => u.Contributions)
+            .HasForeignKey(c => c.ApplicationUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // SavingGoal -> SavingGoalContribution: deleting a goal deletes its contributions
+        modelBuilder.Entity<SavingGoalContribution>()
+            .HasOne(c => c.SavingGoal)
+            .WithMany(s => s.Contributions)
+            .HasForeignKey(c => c.SavingGoalId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Configure the Contribution Amount column.
+        modelBuilder.Entity<SavingGoalContribution>()
+            .Property(c => c.Amount)
+            .HasPrecision(18, 2);
+
+        // prevent the same user from joining the same saving goal more than once
+        modelBuilder.Entity<UserSavingGoal>()
+            .HasIndex(usg => new
+            {
+                usg.ApplicationUserId,
+                usg.SavingGoalId
+            })
+            .IsUnique();        
     }
 
 }

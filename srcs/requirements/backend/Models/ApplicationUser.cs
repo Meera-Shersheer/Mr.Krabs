@@ -8,17 +8,25 @@ public class ApplicationUser : IdentityUser
     public string? FullName { get; set; }
 
     // one to many relationships
+    // Transactions owned by this user
     public ICollection<Transaction> Transactions { get; set; }
         = new List<Transaction>();
 
+    // Categories owned by this user
     public ICollection<Category> Categories { get; set; }
         = new List<Category>();
 
+    // Saving goals owned by this user
+    public ICollection<SavingGoal> SavingGoals { get; set; }
+        = new List<SavingGoal>();
+
+    // Goals this user participates in
     public ICollection<UserSavingGoal> UserSavingGoals { get; set; }
         = new List<UserSavingGoal>();
 
+    // Contributions made by this user
     public ICollection<SavingGoalContribution> Contributions { get; set; }
-        = new List<SavingGoalContribution>();    
+        = new List<SavingGoalContribution>();  
 }
 
 // Identity provides standard properties such as:
