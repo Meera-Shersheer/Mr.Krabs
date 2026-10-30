@@ -155,7 +155,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 //                          it decides what each item should become.
 
 
-
+// Where(): Which records do I want?
+// FirstOrDefaultAsync(): Give me the first matching record.
 
 // .OnDelete(DeleteBehavior.NoAction)
 // Without an explicit setting, EF Core generally configures cascade deletion for required relationships.

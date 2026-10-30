@@ -108,10 +108,38 @@ public class SavingGoalsController : ControllerBase
 	}
 
 	// PUT /api/savinggoals/{id}
-	// [HttpPut("{id}")]
+	[HttpPut("{id}")]
+	public async Task <IActionResult> UpdateSavingGoal(int id, UpdateSavingGoalDto s)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();	
+		var savingGoal = await _context.SavingGoals
+			.FirstOrDefaultAsync(g => g.OwnerId == currentUser.Id && g.Id == id);
+		if (savingGoal is null)
+			return NotFound();
+		savingGoal.Name = s.Name;
+		savingGoal.TargetAmount = s.TargetAmount;
+		await _context.SaveChangesAsync();
+		return NoContent();
+	}
+
 
 	// DELETE /api/savinggoals/{id}
-	// [HttpDelete("{id}")]
+	[HttpDelete("{id}")]
+	public async Task <IActionResult> DeleteSavingGoal(int id)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();	
+		var savingGoal = await _context.SavingGoals
+			.FirstOrDefaultAsync(g => g.OwnerId == currentUser.Id && g.Id == id);
+		if (savingGoal is null)
+			return NotFound();
+		 _context.SavingGoals.Remove(savingGoal);
+		await _context.SaveChangesAsync();
+		return NoContent();
+	}
 
 
 	// Members endpoints

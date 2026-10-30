@@ -194,3 +194,9 @@ public class TransactionsController : ControllerBase
 // Invalid or expired bearer token							401 Unauthorized
 // Authenticated, but lacking required permission or role	403 Forbidden
 // Authenticated and authorized								The endpoint executes
+
+// Where()					Builds a filtered query
+// Select()					Builds a projected query
+// OrderBy()				Builds a sorted query
+// FirstOrDefaultAsync()	Executes the query and retrieves one result
+// ToListAsync()			Executes the query and retrieves a list
