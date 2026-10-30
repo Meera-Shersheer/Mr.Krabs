@@ -36,7 +36,8 @@ public class SavingGoalsController : ControllerBase
 				Name = SavingGoalRow.Name,
 				TargetAmount = SavingGoalRow.TargetAmount,
 				SavedAmount = SavingGoalRow.SavedAmount,
-				IsShared = SavingGoalRow.IsShared
+				IsShared = SavingGoalRow.IsShared,
+				IsOwner = SavingGoalRow.OwnerId == currentUser.Id
 			})
 			.ToListAsync();
 		// ToListAsync() returns an empty list if no goals match, which returns 200 OK with []
@@ -59,7 +60,8 @@ public class SavingGoalsController : ControllerBase
 				Name = SavingGoalRow.Name,
 				TargetAmount = SavingGoalRow.TargetAmount,
 				SavedAmount = SavingGoalRow.SavedAmount,
-				IsShared = SavingGoalRow.IsShared
+				IsShared = SavingGoalRow.IsShared,
+				IsOwner = SavingGoalRow.OwnerId == currentUser.Id
 			})
 			.FirstOrDefaultAsync();	
 		if (savingGoal is null)
@@ -98,7 +100,8 @@ public class SavingGoalsController : ControllerBase
 			Name = savingGoal.Name,
 			TargetAmount = savingGoal.TargetAmount,
 			SavedAmount = savingGoal.SavedAmount,
-			IsShared = savingGoal.IsShared			
+			IsShared = savingGoal.IsShared,
+			IsOwner = true			
 		};
 		return CreatedAtAction(
 			nameof(GetSavingGoalById),
@@ -145,6 +148,7 @@ public class SavingGoalsController : ControllerBase
 	// Members endpoints
 	// GET /api/savinggoals/{id}/members
 	// [HttpGet("{id}/members")]
+
 
 	// POST /api/savinggoals/{id}/members
 	// [HttpPost("{id}/members)"]

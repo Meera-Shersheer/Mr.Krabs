@@ -9,4 +9,5 @@ public class SavingGoalDto
     public decimal TargetAmount {get; set;}
     public decimal SavedAmount {get; set;}
     public bool IsShared { get; set; }
+    public bool IsOwner { get; set; }
 }
