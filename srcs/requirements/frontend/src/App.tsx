@@ -4,10 +4,14 @@ import { Header } from "./features/auth/Header";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
+import { SavingGoalsPage } from "./features/savingGoals/SavingGoalsPage";
+
+type Page = "transactions" | "goals";
 
 function App() {
 	const { user } = useAuth();
 	const [showSignUp, setShowSignUp] = useState(false);
+	const [page, setPage] = useState<Page>("transactions");
 
 	if (!user) {
 		return (
@@ -42,7 +46,26 @@ function App() {
 	return (
 		<div>
 			<Header />
-			<TransactionsPage />
+
+			<nav>
+				<button
+					type="button"
+					onClick={() => setPage("transactions")}
+					disabled={page === "transactions"}
+				>
+					Transactions
+				</button>
+				<button
+					type="button"
+					onClick={() => setPage("goals")}
+					disabled={page === "goals"}
+				>
+					Saving goals
+				</button>
+			</nav>
+
+			{page === "transactions" && <TransactionsPage />}
+			{page === "goals" && <SavingGoalsPage />}
 		</div>
 	);
 }
