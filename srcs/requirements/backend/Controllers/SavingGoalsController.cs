@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using backend.Models;
 using backend.Data;
+using System.Reflection.Metadata.Ecma335;
 
 namespace backend.Controllers;
 
@@ -147,14 +148,89 @@ public class SavingGoalsController : ControllerBase
 
 	// Members endpoints
 	// GET /api/savinggoals/{id}/members
-	// [HttpGet("{id}/members")]
+	[HttpGet("{id}/members")]
+	public async Task <ActionResult<List<SavingGoalMemberDto>>> GetSavingGoalMembers(int id)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var SavingGoalMembers = await _context.UserSavingGoals
+			.Where(s => s.SavingGoalId == id
+			&& s.SavingGoal.UserSavingGoals.Any(u => u.ApplicationUserId == currentUser.Id))
+			.Select(UserSavingGoalRow => new SavingGoalMemberDto
+			{
+				Name = UserSavingGoalRow.ApplicationUser.FullName,
+				Email = UserSavingGoalRow.ApplicationUser.Email,
+				IsOwner = UserSavingGoalRow.SavingGoal.OwnerId == currentUser.Id
+			})
+			.ToListAsync();
+			return Ok(SavingGoalMembers);
+	}
 
 
 	// POST /api/savinggoals/{id}/members
-	// [HttpPost("{id}/members)"]
+	[HttpPost("{id}/members)")]
+	public async Task <ActionResult<SavingGoalMemberDto>> AddSavingGoalMember(int id, AddSavingGoalMemberDto a)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoal = await _context.SavingGoals
+			.FirstOrDefaultAsync(s => s.Id == id && s.OwnerId == currentUser.Id);
+		if (savingGoal is null)
+			return NotFound();
+		var savingGoalMember = await _userManager.FindByEmailAsync(a.Email);
+		if (savingGoalMember is null)
+			return NotFound("User is not registered.");	
+		if (savingGoalMember.Id == currentUser.Id)
+			return BadRequest("You are already the owner.");
+		var alreadyMember = await _context.UserSavingGoals
+			.AnyAsync(usg => usg.SavingGoalId == id
+				&& usg.ApplicationUserId == savingGoalMember.Id);
+		if (alreadyMember)
+			return BadRequest("User is already a member.");			
+		var member = new UserSavingGoal
+		{
+			ApplicationUserId = savingGoalMember.Id,
+			ApplicationUser = savingGoalMember,
+			SavingGoalId = id,
+			SavingGoal = savingGoal
+		};
+		await _context.UserSavingGoals.AddAsync(member);
+		await _context.SaveChangesAsync();				
+		var memberDto = new SavingGoalMemberDto
+		{
+			UserId = savingGoalMember.Id,
+			Name = savingGoalMember.FullName,
+			Email = savingGoalMember.Email,
+			IsOwner = false
+		};
+		return CreatedAtAction(
+			nameof(GetSavingGoalMembers),
+			new { id = id },
+			memberDto
+		);			
+	}
 
 	// DELETE /api/savinggoals/{id}/members/{userId}
-	// [HttpDelete("{id}/members/{userId}")]
+	[HttpDelete("{id}/members/{userId}")]
+	public async Task <IActionResult> DeleteSavingGoalMemberById(int id, string userId)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoalMember = await _context.UserSavingGoals
+			.FirstOrDefaultAsync(s => s.SavingGoalId == id
+			&& s.SavingGoal.OwnerId == currentUser.Id
+			&& s.ApplicationUserId == userId
+			&& s.ApplicationUserId != currentUser.Id);
+		// consider more specified error messages
+		if (savingGoalMember is null)
+			return NotFound();
+		 _context.UserSavingGoals.Remove(savingGoalMember);
+		await _context.SaveChangesAsync();					
+		return NoContent();
+	}
 
 
 	// Contribution endpoints
