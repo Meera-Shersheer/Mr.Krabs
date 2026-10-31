@@ -159,6 +159,7 @@ public class SavingGoalsController : ControllerBase
 			&& s.SavingGoal.UserSavingGoals.Any(u => u.ApplicationUserId == currentUser.Id))
 			.Select(UserSavingGoalRow => new SavingGoalMemberDto
 			{
+				UserId = UserSavingGoalRow.ApplicationUserId,
 				Name = UserSavingGoalRow.ApplicationUser.FullName,
 				Email = UserSavingGoalRow.ApplicationUser.Email,
 				IsOwner = UserSavingGoalRow.SavingGoal.OwnerId == currentUser.Id

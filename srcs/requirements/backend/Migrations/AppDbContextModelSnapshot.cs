@@ -488,7 +488,7 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.UserSavingGoal", b =>
                 {
-                    b.HasOne("backend.Models.ApplicationUser", "User")
+                    b.HasOne("backend.Models.ApplicationUser", "ApplicationUser")
                         .WithMany("UserSavingGoals")
                         .HasForeignKey("ApplicationUserId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -500,9 +500,9 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("SavingGoal");
+                    b.Navigation("ApplicationUser");
 
-                    b.Navigation("User");
+                    b.Navigation("SavingGoal");
                 });
 
             modelBuilder.Entity("backend.Models.ApplicationUser", b =>
