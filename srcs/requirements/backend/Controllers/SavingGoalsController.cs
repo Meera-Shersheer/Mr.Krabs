@@ -207,7 +207,7 @@ public class SavingGoalsController : ControllerBase
 			IsOwner = false
 		};
 		return CreatedAtAction(
-			nameof(GetSavingGoalMembers),
+			nameof(GetAllSavingGoalMembers),
 			new { id = id },
 			memberDto
 		);			
@@ -263,9 +263,68 @@ public class SavingGoalsController : ControllerBase
 	}
 
 	// POST /api/savinggoals/{id}/contributions
-	// [HttpPost("{id}/contributions")]
+	[HttpPost("{id}/contributions")]
+	public async Task <ActionResult<SavingGoalContributionDto>> AddSavingGoalContribution(int id, ContributeToSavingGoalDto c)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoal = await _context.SavingGoals
+		.FirstOrDefaultAsync(s => s.Id == id 
+			&& s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id));
+		if (savingGoal is null)
+			return NotFound();	
+		if (c.Amount > savingGoal.TargetAmount - savingGoal.SavedAmount)
+			return BadRequest("Contribution exceeds the remaining goal amount.");	
+    	savingGoal.SavedAmount += c.Amount;				
+		var savingGoalContribution = new SavingGoalContribution
+		{
+			ApplicationUserId = currentUser.Id,
+			ApplicationUser = currentUser,
+			SavingGoalId = savingGoal.Id,
+			SavingGoal = savingGoal,
+			Amount = c.Amount,
+			Date = DateOnly.FromDateTime(DateTime.UtcNow)
+		};
+		await _context.SavingGoalContributions.AddAsync(savingGoalContribution);
+		await _context.SaveChangesAsync();
+		var savingGoalContributionDto = new SavingGoalContributionDto
+		{
+			Id = savingGoalContribution.Id,
+			UserId = savingGoalContribution.ApplicationUserId,
+			ContributorName = savingGoalContribution.ApplicationUser.FullName,
+			Amount = savingGoalContribution.Amount,
+			Date = savingGoalContribution.Date
+		};
+		return CreatedAtAction(
+			nameof(GetAllSavingGoalContributions),
+			new { id = id },
+			savingGoalContributionDto
+		);		
+	}
 
 	// DELETE /api/savinggoals/{id}/contributions/{contributionId}
-	// [HttpDelete("{id}/contributions/{contributionId}")]
+	[HttpDelete("{id}/contributions/{contributionId}")]
+	public async Task <IActionResult> DeleteSavingGoalContributionById(int id, int contributionId)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoal = await _context.SavingGoals
+		.FirstOrDefaultAsync(s => s.Id == id 
+			&& s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id));
+		if (savingGoal is null)
+			return NotFound();	
+		var savingGoalContribution = await _context.SavingGoalContributions
+		.FirstOrDefaultAsync(s => s.ApplicationUserId == currentUser.Id
+		&& s.SavingGoalId == savingGoal.Id
+		&& s.Id == contributionId);
+		if (savingGoalContribution is null)
+			return NotFound();		
+		savingGoal.SavedAmount -= savingGoalContribution.Amount;
+		_context.SavingGoalContributions.Remove(savingGoalContribution);
+		await _context.SaveChangesAsync();			
+		return NoContent();
+	}
  
 }

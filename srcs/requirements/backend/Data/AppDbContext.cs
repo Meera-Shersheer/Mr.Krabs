@@ -104,7 +104,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         // User -> SavingGoalContribution: prevent a second cascade path through the user
         modelBuilder.Entity<SavingGoalContribution>()
-            .HasOne(c => c.User)
+            .HasOne(c => c.ApplicationUser)
             .WithMany(u => u.Contributions)
             .HasForeignKey(c => c.ApplicationUserId)
             .OnDelete(DeleteBehavior.NoAction);
