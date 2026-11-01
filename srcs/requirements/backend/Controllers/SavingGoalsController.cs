@@ -149,7 +149,7 @@ public class SavingGoalsController : ControllerBase
 	// Members endpoints
 	// GET /api/savinggoals/{id}/members
 	[HttpGet("{id}/members")]
-	public async Task <ActionResult<List<SavingGoalMemberDto>>> GetSavingGoalMembers(int id)
+	public async Task <ActionResult<List<SavingGoalMemberDto>>> GetAllSavingGoalMembers(int id)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
@@ -162,7 +162,7 @@ public class SavingGoalsController : ControllerBase
 				UserId = UserSavingGoalRow.ApplicationUserId,
 				Name = UserSavingGoalRow.ApplicationUser.FullName,
 				Email = UserSavingGoalRow.ApplicationUser.Email,
-				IsOwner = UserSavingGoalRow.SavingGoal.OwnerId == currentUser.Id
+				IsOwner = UserSavingGoalRow.SavingGoal.OwnerId == UserSavingGoalRow.ApplicationUserId
 			})
 			.ToListAsync();
 			return Ok(SavingGoalMembers);
@@ -170,7 +170,7 @@ public class SavingGoalsController : ControllerBase
 
 
 	// POST /api/savinggoals/{id}/members
-	[HttpPost("{id}/members)")]
+	[HttpPost("{id}/members")]
 	public async Task <ActionResult<SavingGoalMemberDto>> AddSavingGoalMember(int id, AddSavingGoalMemberDto a)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
@@ -236,7 +236,31 @@ public class SavingGoalsController : ControllerBase
 
 	// Contribution endpoints
 	// GET /api/savinggoals/{id}/contributions
-	// [HttpGet("{id}/contributions")]
+	[HttpGet("{id}/contributions")]
+	public async Task <ActionResult<List<SavingGoalContributionDto>>> GetAllSavingGoalContributions(int id)
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+		var savingGoal = await _context.SavingGoals
+		.AnyAsync(s => s.Id == id 
+			&& s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id));
+		if (savingGoal is false)
+			return NotFound();			
+		var savingGoalContributions = await _context.SavingGoalContributions
+			.Where(s => s.SavingGoalId == id)
+			.OrderByDescending(s => s.Date)
+			.Select(SavingGoalContributionRow => new SavingGoalContributionDto
+			{
+				Id = SavingGoalContributionRow.Id,
+				UserId = SavingGoalContributionRow.ApplicationUserId,
+				ContributorName = SavingGoalContributionRow.ApplicationUser.FullName,
+				Amount = SavingGoalContributionRow.Amount,
+				Date = SavingGoalContributionRow.Date
+			})
+			.ToListAsync();
+		return Ok(savingGoalContributions);
+	}
 
 	// POST /api/savinggoals/{id}/contributions
 	// [HttpPost("{id}/contributions")]
