@@ -35,24 +35,41 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 			window.dispatchEvent(new Event("auth:logout"));
 		}
 
-		const errorData = await res.json().catch(() => null);
+		// const errorData = await res.json().catch(() => null);
 
-		// 1. If ASP.NET returned an array of identity errors (e.g. [{code: '...', description: '...'}])
-		let errorMessage = res.statusText;
-		if (Array.isArray(errorData)) {
-			errorMessage = errorData.map((e: any) => e.description).join(" ");
-		} else {
-			// 2. Otherwise look for standard message properties
-			errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
+		// // 1. If ASP.NET returned an array of identity errors (e.g. [{code: '...', description: '...'}])
+		// let errorMessage = res.statusText;
+		// if (Array.isArray(errorData)) {
+		// 	errorMessage = errorData.map((e: any) => e.description).join(" ");
+		// } else {
+		// 	// 2. Otherwise look for standard message properties
+		// 	errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
+		// }
+
+		// const errorDetails = errorData?.errors ?? null;
+
+		// throw new ApiError(
+		// 	res.status,
+		// 	errorMessage,
+		// 	errorDetails
+		// );
+
+		const text = await res.text();
+		let message = `Request failed with status ${res.status}`;
+
+		if (text && text.length < 200) {
+			try {
+				const problem = JSON.parse(text);
+				message =
+					typeof problem === "string"
+						? problem
+						: problem?.message ?? problem?.title ?? message;
+			} catch {
+				message = text; // plain text, like "User is already a member."
+			}
 		}
 
-		const errorDetails = errorData?.errors ?? null;
-
-		throw new ApiError(
-			res.status,
-			errorMessage,
-			errorDetails
-		);
+		throw new Error(message);
 	}
 
 	// 204 No Content (typical for DELETE / PUT)

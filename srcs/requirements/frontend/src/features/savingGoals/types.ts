@@ -17,3 +17,14 @@ export interface UpdateSavingGoalDto {
 	name: string;
 	targetAmount: number;
 }
+
+export interface SavingGoalMember {
+	userId: string;
+	name: string;
+	email: string;
+	isOwner: boolean;
+}
+
+export interface AddSavingGoalMemberDto {
+	email: string;
+}

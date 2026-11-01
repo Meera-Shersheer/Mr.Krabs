@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { SavingGoalMembers } from "./SavingGoalMembers";
 import type { SavingGoal } from "./types";
 
 interface Props {
@@ -11,6 +13,8 @@ export function SavingGoalItem({ goal, onEdit, onDelete }: Props) {
 		goal.targetAmount > 0
 			? Math.min(100, Math.round((goal.savedAmount / goal.targetAmount) * 100))
 			: 0;
+
+	const [showMembers, setShowMembers] = useState(false);
 
 	return (
 		<li>
@@ -31,6 +35,14 @@ export function SavingGoalItem({ goal, onEdit, onDelete }: Props) {
 					<button type="button" onClick={() => onDelete(goal)}>
 						Delete
 					</button>
+				</div>
+			)}
+			{goal.isShared && (
+				<div>
+					<button type="button" onClick={() => setShowMembers((v) => !v)}>
+						{showMembers ? "Hide members" : "Members"}
+					</button>
+					{showMembers && <SavingGoalMembers goal={goal} />}
 				</div>
 			)}
 		</li>
