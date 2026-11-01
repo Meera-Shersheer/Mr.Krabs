@@ -287,7 +287,16 @@ public class SavingGoalsController : ControllerBase
 			Date = DateOnly.FromDateTime(DateTime.UtcNow)
 		};
 		await _context.SavingGoalContributions.AddAsync(savingGoalContribution);
-		await _context.SaveChangesAsync();
+		try
+		{
+			await _context.SaveChangesAsync();
+		}
+		catch (DbUpdateConcurrencyException)
+		{
+			return Conflict(
+				"The saving goal was modified by another request. Please refresh and try again."
+			);
+		}		
 		var savingGoalContributionDto = new SavingGoalContributionDto
 		{
 			Id = savingGoalContribution.Id,

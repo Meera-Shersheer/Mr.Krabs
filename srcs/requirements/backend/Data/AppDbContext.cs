@@ -128,7 +128,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 usg.ApplicationUserId,
                 usg.SavingGoalId
             })
-            .IsUnique();        
+            .IsUnique();  
+             
+        // This property is a concurrency token.
+        // SQL Server generates its value.
+        // EF Core should include its original value when updating the row.
+        // If the row has changed since it was loaded, the update should fail.
+        modelBuilder.Entity<SavingGoal>()
+            .Property(s => s.RowVersion)
+            .IsRowVersion();     
     }
 
 }
