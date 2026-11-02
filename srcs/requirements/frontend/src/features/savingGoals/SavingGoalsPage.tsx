@@ -5,7 +5,7 @@ import { SavingGoalItem } from "./SavingGoalItem";
 import type { SavingGoal, CreateSavingGoalDto } from "./types";
 
 export function SavingGoalsPage() {
-	const { goals, isLoading, error, create, update, remove } = useSavingGoals();
+	const { goals, isLoading, error, create, update, remove, refresh } = useSavingGoals();
 	const [editing, setEditing] = useState<SavingGoal | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
@@ -65,6 +65,7 @@ export function SavingGoalsPage() {
 						goal={goal}
 						onEdit={setEditing}
 						onDelete={handleDelete}
+						onChanged={refresh}
 					/>
 				))}
 			</ul>

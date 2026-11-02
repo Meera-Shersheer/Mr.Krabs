@@ -28,3 +28,15 @@ export interface SavingGoalMember {
 export interface AddSavingGoalMemberDto {
 	email: string;
 }
+
+export interface SavingGoalContribution {
+  id: number;
+  userId: string;
+  contributorName: string;
+  amount: number;
+  date: string;
+}
+
+export interface ContributeToSavingGoalDto {
+  amount: number;
+}

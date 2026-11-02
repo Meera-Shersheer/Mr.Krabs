@@ -1,20 +1,23 @@
 import { useState } from "react";
 import { SavingGoalMembers } from "./SavingGoalMembers";
+import { SavingGoalContributions } from "./SavingGoalContributions";
 import type { SavingGoal } from "./types";
 
 interface Props {
 	goal: SavingGoal;
 	onEdit: (goal: SavingGoal) => void;
 	onDelete: (goal: SavingGoal) => void;
+	onChanged: () => void;
 }
 
-export function SavingGoalItem({ goal, onEdit, onDelete }: Props) {
+export function SavingGoalItem({ goal, onEdit, onDelete, onChanged }: Props) {
+	const [showMembers, setShowMembers] = useState(false);
+	const [showContributions, setShowContributions] = useState(false);
+
 	const percent =
 		goal.targetAmount > 0
 			? Math.min(100, Math.round((goal.savedAmount / goal.targetAmount) * 100))
 			: 0;
-
-	const [showMembers, setShowMembers] = useState(false);
 
 	return (
 		<li>
@@ -27,24 +30,33 @@ export function SavingGoalItem({ goal, onEdit, onDelete }: Props) {
 
 			<progress value={goal.savedAmount} max={goal.targetAmount} />
 
-			{goal.isOwner && (
-				<div>
-					<button type="button" onClick={() => onEdit(goal)}>
-						Edit
-					</button>
-					<button type="button" onClick={() => onDelete(goal)}>
-						Delete
-					</button>
-				</div>
-			)}
-			{goal.isShared && (
-				<div>
+			<div>
+				<button type="button" onClick={() => setShowContributions((v) => !v)}>
+					{showContributions ? "Hide contributions" : "Contributions"}
+				</button>
+
+				{goal.isShared && (
 					<button type="button" onClick={() => setShowMembers((v) => !v)}>
 						{showMembers ? "Hide members" : "Members"}
 					</button>
-					{showMembers && <SavingGoalMembers goal={goal} />}
-				</div>
+				)}
+
+				{goal.isOwner && (
+					<>
+						<button type="button" onClick={() => onEdit(goal)}>
+							Edit
+						</button>
+						<button type="button" onClick={() => onDelete(goal)}>
+							Delete
+						</button>
+					</>
+				)}
+			</div>
+
+			{showContributions && (
+				<SavingGoalContributions goal={goal} onChanged={onChanged} />
 			)}
+			{showMembers && <SavingGoalMembers goal={goal} />}
 		</li>
 	);
 }

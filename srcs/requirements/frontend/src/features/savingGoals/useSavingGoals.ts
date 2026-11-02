@@ -39,5 +39,5 @@ export function useSavingGoals() {
 		await refresh();
 	};
 
-	return { goals, isLoading, error, create, update, remove };
+	return { goals, isLoading, error, create, update, remove, refresh };
 }

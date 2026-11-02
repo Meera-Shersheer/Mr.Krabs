@@ -1,5 +1,13 @@
 import { http } from "../../api/http";
-import type { SavingGoal, CreateSavingGoalDto, UpdateSavingGoalDto, SavingGoalMember, AddSavingGoalMemberDto } from "./types";
+import type {
+	SavingGoal,
+	CreateSavingGoalDto,
+	UpdateSavingGoalDto,
+	SavingGoalMember,
+	AddSavingGoalMemberDto,
+	SavingGoalContribution,
+	ContributeToSavingGoalDto,
+} from "./types";
 
 const BASE = "/savinggoals";
 
@@ -39,4 +47,17 @@ export const savingGoalService = {
 			method: "DELETE",
 		}),
 
+	getContributions: (goalId: number) =>
+		http<SavingGoalContribution[]>(`${BASE}/${goalId}/contributions`),
+
+	addContribution: (goalId: number, dto: ContributeToSavingGoalDto) =>
+		http<SavingGoalContribution>(`${BASE}/${goalId}/contributions`, {
+			method: "POST",
+			body: JSON.stringify(dto),
+		}),
+
+	removeContribution: (goalId: number, contributionId: number) =>
+		http<void>(`${BASE}/${goalId}/contributions/${contributionId}`, {
+			method: "DELETE",
+		}),
 };
