@@ -1,10 +1,11 @@
-using backend.Models;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
-using backend.Data;
-using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using backend.Data;
+using backend.Models;
+using backend.Hubs;
 
 
 // builder is the object used to configure and prepare the application.
@@ -31,19 +32,13 @@ var builder = WebApplication.CreateBuilder(args);
 // - During the same request: Other components requesting that context from
 // the same DI scope generally receive the same instance.
 // - For another HTTP request: A new scope normally means a new context instance.
+
+
+// Each method registers services that ASP.NET Core can provide to your application through Dependency Injection.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("Frontend", policy =>
-    {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
-});
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
@@ -52,11 +47,6 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 	options.Lockout.AllowedForNewUsers = true; // Ensure this applies to everyone
 }).AddEntityFrameworkStores<AppDbContext>();
 
-builder.Services.AddControllers();
-builder.Services.AddAuthorization();
-
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 
 builder.Services.AddAuthentication(options =>
 {
@@ -77,17 +67,44 @@ builder.Services.AddAuthentication(options =>
 	};
 });
 
+builder.Services.AddAuthorization();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+builder.Services.AddSwaggerGen();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddControllers();
+builder.Services.AddSignalR();
+
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
 
-app.UseCors("Frontend");
+// the methods below starts with "Use" add middleware to the HTTP request pipeline
 
+// Identifies the user based on authentication information, such as a JWT or cookie and builds the user's identity
+app.UseAuthentication();
+
+// Checks whether the identified user has permission to access a resource.
+app.UseAuthorization();
+
+// Applies your configured CORS policy to requests.
+app.UseCors("Frontend");
 app.UseSwagger();
 app.UseSwaggerUI();
 
-// Validates the authentication information and builds the user's identity
-app.UseAuthentication();
-app.UseAuthorization();
+// Maps your controller actions to HTTP endpoints
+// makes routes such as /api/savinggoals accessible
 app.MapControllers();
+
+// Maps your SignalR hub to a URL endpoint
+// makes /savinggoalhub accessible for SignalR connections
+app.MapHub<SavingGoalHub>("/hubs/savinggoalhub");
+
 app.Run();
 

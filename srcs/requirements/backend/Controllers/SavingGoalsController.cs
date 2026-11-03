@@ -1,11 +1,12 @@
-using backend.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
-using backend.Models;
+using Microsoft.AspNetCore.SignalR;
 using backend.Data;
-using System.Reflection.Metadata.Ecma335;
+using backend.Models;
+using backend.Dtos;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -16,10 +17,14 @@ public class SavingGoalsController : ControllerBase
 {
 	private readonly AppDbContext _context;
 	private readonly UserManager<ApplicationUser> _userManager;
-	public SavingGoalsController(AppDbContext context, UserManager<ApplicationUser> userManager)
+
+	// IHubContext allows other parts of your application, such as controllers and services, to send messages through a Hub
+	private readonly IHubContext<SavingGoalHub> _hubContext;
+	public SavingGoalsController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<SavingGoalHub> hubContext)
 	{
 		_context = context;
 		_userManager = userManager;
+		_hubContext = hubContext;
 	}   
 
 	// GET /api/savinggoals
@@ -125,6 +130,10 @@ public class SavingGoalsController : ControllerBase
 		savingGoal.Name = s.Name;
 		savingGoal.TargetAmount = s.TargetAmount;
 		await _context.SaveChangesAsync();
+		// Notify all connections in this saving goal's group.
+		await _hubContext.Clients
+			.Group($"savinggoal_{id}")
+			.SendAsync("SavingGoalUpdated");			
 		return NoContent();
 	}
 
@@ -142,6 +151,10 @@ public class SavingGoalsController : ControllerBase
 			return NotFound();
 		 _context.SavingGoals.Remove(savingGoal);
 		await _context.SaveChangesAsync();
+		// Notify all connections in this saving goal's group.
+		await _hubContext.Clients
+			.Group($"savinggoal_{id}")
+			.SendAsync("SavingGoalDeleted");		
 		return NoContent();
 	}
 
@@ -206,6 +219,10 @@ public class SavingGoalsController : ControllerBase
 			Email = savingGoalMember.Email,
 			IsOwner = false
 		};
+		// Notify all connections in this saving goal's group.
+		await _hubContext.Clients
+			.Group($"savinggoal_{id}")
+			.SendAsync("MemberAdded", memberDto);			
 		return CreatedAtAction(
 			nameof(GetAllSavingGoalMembers),
 			new { id = id },
@@ -229,7 +246,12 @@ public class SavingGoalsController : ControllerBase
 		if (savingGoalMember is null)
 			return NotFound();
 		 _context.UserSavingGoals.Remove(savingGoalMember);
-		await _context.SaveChangesAsync();					
+		await _context.SaveChangesAsync();		
+		// Notify all connections in this saving goal's group.
+		await _hubContext.Clients
+			.Group($"savinggoal_{id}")
+			.SendAsync("MemberRemoved");
+		// check managing connection lifetimes and users with multiple connections(different browsers)
 		return NoContent();
 	}
 
@@ -296,7 +318,7 @@ public class SavingGoalsController : ControllerBase
 			return Conflict(
 				"The saving goal was modified by another request. Please refresh and try again."
 			);
-		}		
+		}			
 		var savingGoalContributionDto = new SavingGoalContributionDto
 		{
 			Id = savingGoalContribution.Id,
@@ -305,6 +327,10 @@ public class SavingGoalsController : ControllerBase
 			Amount = savingGoalContribution.Amount,
 			Date = savingGoalContribution.Date
 		};
+		// Notify all connections in this saving goal's group.
+		await _hubContext.Clients
+			.Group($"savinggoal_{id}")
+			.SendAsync("ContributionAdded", savingGoalContributionDto);		
 		return CreatedAtAction(
 			nameof(GetAllSavingGoalContributions),
 			new { id = id },
@@ -333,6 +359,10 @@ public class SavingGoalsController : ControllerBase
 		savingGoal.SavedAmount -= savingGoalContribution.Amount;
 		_context.SavingGoalContributions.Remove(savingGoalContribution);
 		await _context.SaveChangesAsync();			
+		// Notify all connections in this saving goal's group.
+		await _hubContext.Clients
+			.Group($"savinggoal_{id}")
+			.SendAsync("ContributionDeleted");				
 		return NoContent();
 	}
  
