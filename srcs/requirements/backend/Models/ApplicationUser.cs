@@ -23,4 +23,13 @@ namespace backend.Models;
 public class ApplicationUser : IdentityUser
 {
     public string? FullName { get; set; }
+    // A cryptographically secure random string
+	// used to issue new JWTs without requiring the user to log in again.
+    // Unlike the JWT (which is stateless),
+	// this must be stored in SQL Server (Stateful)
+	// to be validated against the client's request.
+    public string? RefreshToken { get; set; }
+    // The absolute UTC time when the refresh token expires.
+	// Always uses DateTime.UtcNow to prevent timezone offset bugs in SQL Server.
+    public DateTime RefreshTokenExpiryTime { get; set; }
 }

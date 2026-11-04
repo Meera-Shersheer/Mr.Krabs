@@ -6,6 +6,7 @@ using backend.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Cryptography;
 
 namespace fintracker.API.Controllers;
 
@@ -103,6 +104,17 @@ public class AuthController : ControllerBase
 		);
 
 		return new JwtSecurityTokenHandler().WriteToken(token);
+	}
+
+	// Generates a Cryptographically Secure Pseudorandom Number (CSPRNG).
+	// Standard GUIDs are predictable and insecure for authentication tokens.
+	// This generates 64 bytes (512 bits) of high-entropy randomness and converts it to a database-safe Base64 string.
+	private static string GenerateRefreshToken()
+	{
+		var randomNumber = new byte[64];
+		using var rng = RandomNumberGenerator.Create();
+		rng.GetBytes(randomNumber);
+		return Convert.ToBase64String(randomNumber);
 	}
 }
 
