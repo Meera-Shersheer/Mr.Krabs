@@ -64,11 +64,31 @@ public class AuthController : ControllerBase
 			if (passwordResult)
 			{
 				await _userManager.ResetAccessFailedCountAsync(user);
+
+				// Generate both tokens
 				var token = GenerateJwtToken(user);
-				// new {Token = token, Message = "Logged in successfully!"}
+				var refreshToken = GenerateRefreshToken();
+
+				// _ is for disarding the variable and not show a variable
+				// we save in the validity days
+				// Set Expiration (e.g., 7 days) and attach to user entity
+				// We use int.TryParse to safely fall back to 7 days if the appsettings key is missing
+				_ = int.TryParse(_config["Jwt:RefreshTokenValidityInDays"] ?? "7", out int validityDays);
+				user.RefreshToken = refreshToken;
+				user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(validityDays);
+
+				// Persist the new refresh token to SQL Server
+				var updateResult = await _userManager.UpdateAsync(user);
+				if (!updateResult.Succeeded)
+				{
+					return StatusCode(500, new { message = "Database failure while saving refresh token." });
+				}
+
+				// Return the complete payload to React
 				var response = new AuthResponseDto
 				{
 					Token = token,
+					RefreshToken = refreshToken,
 					Username = user.UserName!,
 					Email = user.Email!,
 					Id = user.Id
