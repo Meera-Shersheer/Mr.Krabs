@@ -14,7 +14,6 @@ public enum WorkspaceRole
 public class WorkspaceMember
 {
     public int Id { get; set; }
-
     public int WorkspaceId { get; set; }
     public Workspace Workspace { get; set; } = null!;
 
