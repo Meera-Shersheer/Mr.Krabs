@@ -6,6 +6,7 @@ using backend.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using backend.Data;
 
 namespace fintracker.API.Controllers;
 
@@ -17,11 +18,13 @@ public class AuthController : ControllerBase
 {
 	private readonly UserManager<ApplicationUser> _userManager;
 	private readonly IConfiguration _config;
+	private readonly AppDbContext _context;
 
-	public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config)
+	public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, AppDbContext context)
 	{
 		_userManager = userManager;
 		_config = config;
+		_context = context;
 	}
 
 // TODO: identify the role and how it works
@@ -41,6 +44,23 @@ public class AuthController : ControllerBase
 		var result = await _userManager.CreateAsync(newUser, request.Password);
 		if (result.Succeeded)
 		{
+			var personalWorkspace = new Workspace
+			{
+				Name = "My workspace",
+				Type = WorkspaceType.Personal
+			};
+
+			var workspaceMember = new WorkspaceMember
+			{
+				User = newUser,
+				Workspace = personalWorkspace,
+				Role = WorkspaceRole.Owner
+			};
+
+			_context.Workspaces.Add(personalWorkspace);
+			_context.WorkspaceMembers.Add(workspaceMember);
+			// keep for now but change later to a database transaction so all the three models are saved together or fail together
+			await _context.SaveChangesAsync();			
 			// in the dto we communicate with json so the return statment should be formated as json
 			return Ok(new { message = "Created successfully" });
 			// this statement was causing the issue
