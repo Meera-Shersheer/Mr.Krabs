@@ -1,10 +1,9 @@
-// using backend.Models;
-// using Microsoft.EntityFrameworkCore;
 
 // A database context (DbContext) in Entity Framework Core is the class that acts as
 // the bridge between your C# application and your database.
 // Think of it as the object your backend uses to communicate with SQL Server and work
 // with your database tables through C# objects.
+
 
 
 using backend.Models;
@@ -25,17 +24,20 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     }
 
     // Represents entities in the database you can query and modify through EF Core
+    public DbSet<Workspace> Workspaces { get; set; }
+    public DbSet<WorkspaceMember> WorkspaceMembers { get; set; }
+    public DbSet<WorkspaceInvitation> WorkspaceInvitations { get; set; }
     public DbSet<Transaction> Transactions { get; set; }
     public DbSet<Category> Categories { get; set; }
     public DbSet<SavingGoal> SavingGoals { get; set; }
-    public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
     public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
-    // public DbSet<Budget> Budgets { get; set; }
+    public DbSet<Budget> Budgets { get; set; }
+
     // public DbSet<Notification> Notifications { get; set; }
 
 
     // Model: EF Core's representation of your application's database structure.
-    // You generally don't call this method yourself. 
+    // You generally don't call this method yourself.
     // You override it so EF Core can call your version at the appropriate time.
     // Think of this method as a configuration tool that EF Core gives you while it is constructing its model.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -58,21 +60,78 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // Configure the SavedAmount column.
         modelBuilder.Entity<SavingGoal>()
             .Property(s => s.SavedAmount)
-            .HasPrecision(18, 2);            
+            .HasPrecision(18, 2);
 
-        // User -> Category: deleting a user deletes their categories
+        // OnDelete() tells EF Core what should happen to related database records 
+        // when the record on the principal (parent) side is deleted.
+        // Workspace -> WorkspaceMember: deleting a workspace deletes its memberships
+        modelBuilder.Entity<WorkspaceMember>()
+            .HasOne(wm => wm.Workspace)
+            .WithMany(w => w.Members)
+            .HasForeignKey(wm => wm.WorkspaceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // User -> WorkspaceMember: if you delete a user, EF Core should not automatically 
+        // delete the WorkspaceMember records associated with that user.
+        modelBuilder.Entity<WorkspaceMember>()
+            .HasOne(wm => wm.User)
+            .WithMany(u => u.WorkspaceMemberships)
+            .HasForeignKey(wm => wm.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Prevent the same user from joining the same workspace more than once
+        modelBuilder.Entity<WorkspaceMember>()
+            .HasIndex(wm => new
+            {
+                wm.WorkspaceId,
+                wm.UserId
+            })
+            .IsUnique();
+
+
+        // Workspace -> WorkspaceInvitation: deleting a workspace deletes its invitations
+        modelBuilder.Entity<WorkspaceInvitation>()
+            .HasOne(i => i.Workspace)
+            .WithMany(w => w.Invitations)
+            .HasForeignKey(i => i.WorkspaceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // User -> WorkspaceInvitation: prevent deleting an inviter from cascading through invitations
+        modelBuilder.Entity<WorkspaceInvitation>()
+            .HasOne(i => i.Inviter)
+            .WithMany(u => u.SentWorkspaceInvitations)
+            .HasForeignKey(i => i.InviterUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+
+        // Workspace -> Category: deleting a workspace deletes its categories
         modelBuilder.Entity<Category>()
-            .HasOne(c => c.ApplicationUser)
-            .WithMany(u => u.Categories)
-            .HasForeignKey(c => c.ApplicationUserId)
+            .HasOne(c => c.Workspace)
+            .WithMany(w => w.Categories)
+            .HasForeignKey(c => c.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // User -> Transaction: deleting a user deletes their transactions
+        // User -> Category: prevent deleting a user from cascading through their created categories
+        modelBuilder.Entity<Category>()
+            .HasOne(c => c.CreatedByUser)
+            .WithMany(u => u.CreatedCategories)
+            .HasForeignKey(c => c.CreatedByUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+
+        // Workspace -> Transaction: deleting a workspace deletes its transactions
         modelBuilder.Entity<Transaction>()
-            .HasOne(t => t.ApplicationUser)
-            .WithMany(u => u.Transactions)
-            .HasForeignKey(t => t.ApplicationUserId)
+            .HasOne(t => t.Workspace)
+            .WithMany(w => w.Transactions)
+            .HasForeignKey(t => t.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // User -> Transaction: prevent deleting a user from cascading through their created transactions
+        modelBuilder.Entity<Transaction>()
+            .HasOne(t => t.CreatedByUser)
+            .WithMany(u => u.CreatedTransactions)
+            .HasForeignKey(t => t.CreatedByUserId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         // Category -> Transaction: prevent cascade through this relationship
         modelBuilder.Entity<Transaction>()
@@ -81,26 +140,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(t => t.CategoryId) // CategoryId identifies the referenced category.
             .OnDelete(DeleteBehavior.NoAction);
 
-        // User -> SavingGoal: deleting a user deletes their owned saving goals
+
+        // Workspace -> SavingGoal: deleting a workspace deletes its saving goals
         modelBuilder.Entity<SavingGoal>()
-            .HasOne(s => s.Owner)
-            .WithMany(u => u.SavingGoals)
-            .HasForeignKey(s => s.OwnerId)
+            .HasOne(s => s.Workspace)
+            .WithMany(w => w.SavingGoals)
+            .HasForeignKey(s => s.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // User -> UserSavingGoal: prevent a second cascade path through the user
-        modelBuilder.Entity<UserSavingGoal>()
-            .HasOne(usg => usg.ApplicationUser)
-            .WithMany(u => u.UserSavingGoals)
-            .HasForeignKey(usg => usg.ApplicationUserId)
+        // User -> SavingGoal: prevent deleting a user from cascading through their created saving goals
+        modelBuilder.Entity<SavingGoal>()
+            .HasOne(s => s.CreatedByUser)
+            .WithMany(u => u.CreatedSavingGoals)
+            .HasForeignKey(s => s.CreatedByUserId)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // SavingGoal -> UserSavingGoal: deleting a goal deletes its memberships
-        modelBuilder.Entity<UserSavingGoal>()
-            .HasOne(usg => usg.SavingGoal)
-            .WithMany(s => s.UserSavingGoals)
-            .HasForeignKey(usg => usg.SavingGoalId)
-            .OnDelete(DeleteBehavior.Cascade);
 
         // User -> SavingGoalContribution: prevent a second cascade path through the user
         modelBuilder.Entity<SavingGoalContribution>()
@@ -121,30 +175,45 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(c => c.Amount)
             .HasPrecision(18, 2);
 
-        // prevent the same user from joining the same saving goal more than once
-        modelBuilder.Entity<UserSavingGoal>()
-            .HasIndex(usg => new
-            {
-                usg.ApplicationUserId,
-                usg.SavingGoalId
-            })
-            .IsUnique();  
-             
+
         // This property is a concurrency token.
         // SQL Server generates its value.
         // EF Core should include its original value when updating the row.
         // If the row has changed since it was loaded, the update should fail.
         modelBuilder.Entity<SavingGoal>()
             .Property(s => s.RowVersion)
-            .IsRowVersion();     
-    }
+            .IsRowVersion();
 
+        // Workspace -> Budget: deleting a workspace deletes its budgets
+        modelBuilder.Entity<Budget>()
+            .HasOne(b => b.Workspace)
+            .WithMany(w => w.Budgets)
+            .HasForeignKey(b => b.WorkspaceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Category -> Budget: prevent deleting a category that is used by a budget
+        modelBuilder.Entity<Budget>()
+            .HasOne(b => b.Category)
+            .WithMany(c => c.Budgets)
+            .HasForeignKey(b => b.CategoryId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // User -> Budget: prevent deleting a user from cascading through their budgets
+        modelBuilder.Entity<Budget>()
+            .HasOne(b => b.CreatedByUser)
+            .WithMany(u => u.CreatedBudgets)
+            .HasForeignKey(b => b.CreatedByUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Configure the MonthlyLimit column.
+        modelBuilder.Entity<Budget>()
+            .Property(b => b.MonthlyLimit)
+            .HasPrecision(18, 2);            
+    }
 }
 
-// Delete a user: Their categories and transactions are deleted through the two direct cascade relationships.
-// Delete a category: SQL Server blocks the deletion if transactions still reference it.
-// Delete a transaction: Its category and user remain.
-// Multiple cascade paths: The database won't cascade from a category to its transactions, eliminating the conflicting path.
+// Delete behavior: deleting a workspace deletes its financial records and memberships. 
+// Deleting a user does not automatically delete financial records they created.
 
 
 
@@ -166,8 +235,3 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 // Where(): Which records do I want?
 // FirstOrDefaultAsync(): Give me the first matching record.
 
-// .OnDelete(DeleteBehavior.NoAction)
-// Without an explicit setting, EF Core generally configures cascade deletion for required relationships.
-//  Because CategoryId is a non-nullable int and Category is required, that relationship is required.
-// With NoAction, SQL Server does not automatically delete the transactions when someone deletes a category.
-//  If transactions still reference that category, the database prevents the category deletion.

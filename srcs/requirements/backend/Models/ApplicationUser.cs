@@ -5,28 +5,32 @@ namespace backend.Models;
 // ident
 public class ApplicationUser : IdentityUser
 {
-    public string? FullName { get; set; }
+    public string FullName { get; set; } = string.Empty;
 
-    // one to many relationships
-    // Transactions owned by this user
-    public ICollection<Transaction> Transactions { get; set; }
+    // all the Workspaces the user is a member of
+    public ICollection<WorkspaceMember> WorkspaceMemberships { get; set; }
+        = new List<WorkspaceMember>();
+
+    // all the invitations the user sent in all workspaces
+    public ICollection<WorkspaceInvitation> SentWorkspaceInvitations { get; set; }
+        = new List<WorkspaceInvitation>();
+
+    // all the Transactions, Categories, SavingGoals, Contributions, Budgets
+    // the user created in all the workspaces
+    public ICollection<Transaction> CreatedTransactions { get; set; }
         = new List<Transaction>();
 
-    // Categories owned by this user
-    public ICollection<Category> Categories { get; set; }
+    public ICollection<Category> CreatedCategories { get; set; }
         = new List<Category>();
 
-    // Saving goals owned by this user
-    public ICollection<SavingGoal> SavingGoals { get; set; }
+    public ICollection<SavingGoal> CreatedSavingGoals { get; set; }
         = new List<SavingGoal>();
 
-    // Goals this user participates in
-    public ICollection<UserSavingGoal> UserSavingGoals { get; set; }
-        = new List<UserSavingGoal>();
-
-    // Contributions made by this user
     public ICollection<SavingGoalContribution> Contributions { get; set; }
-        = new List<SavingGoalContribution>();  
+        = new List<SavingGoalContribution>();
+
+    public ICollection<Budget> CreatedBudgets { get; set; }
+        = new List<Budget>();
 }
 
 // Identity provides standard properties such as:

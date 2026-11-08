@@ -5,7 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using backend.Data;
 using backend.Models;
-using backend.Hubs;
+// using backend.Hubs;
 
 
 // builder is the object used to configure and prepare the application.
@@ -80,7 +80,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddSwaggerGen();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddControllers();
-builder.Services.AddSignalR();
+// builder.Services.AddSignalR();
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
@@ -104,7 +104,7 @@ app.MapControllers();
 
 // Maps your SignalR hub to a URL endpoint
 // makes /savinggoalhub accessible for SignalR connections
-app.MapHub<SavingGoalHub>("/hubs/savinggoalhub");
+// app.MapHub<SavingGoalHub>("/hubs/savinggoalhub");
 
 app.Run();
 
