@@ -31,6 +31,7 @@ public class WorkspaceInvitationsController : ControllerBase
             return Unauthorized(); 
         var workspaceInvitations = await _context.WorkspaceInvitations
             .Where(i => i.InviteeEmail == currentUser.Email)
+            .OrderByDescending(i => i.CreatedAt)
             .Select(i => new WorkspaceInvitationDto
             {
                Id = i.Id,
@@ -46,8 +47,123 @@ public class WorkspaceInvitationsController : ControllerBase
         return Ok(workspaceInvitations);
     }
 
+    // the Inviter Views sent invitations
     // GET /api/workspaceinvitations/sent
+    [HttpGet("sent")]
+    public async Task<ActionResult<List<WorkspaceInvitationDto>>> GetAllSentWorkspaceInvitations()
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceInvitations = await _context.WorkspaceInvitations
+            .Where(i => i.InviterUserId == currentUser.Id)
+            .OrderByDescending(i => i.CreatedAt)
+            .Select(i => new WorkspaceInvitationDto
+            {
+               Id = i.Id,
+               WorkspaceId = i.WorkspaceId,
+               WorkspaceName = i.Workspace.Name,
+               InviterUserId = i.InviterUserId,
+               InviterName = i.Inviter.FullName,
+               InviteeEmail = i.InviteeEmail,
+               Status = i.Status,
+               CreatedAt = i.CreatedAt
+            })
+            .ToListAsync();
+        return Ok(workspaceInvitations);        
+    }
+
+    // GET /api/workspaceinvitations/{id}
+    [HttpGet("{id}")]
+    public async Task<ActionResult<WorkspaceInvitationDto>> GetWorkspaceInvitationById(int id)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceInvitation = await _context.WorkspaceInvitations
+            .Where(i => 
+            i.Id == id
+            && (i.InviterUserId == currentUser.Id 
+            || i.InviteeEmail == currentUser.Email))
+            .Select(i => new WorkspaceInvitationDto
+            {
+               Id = i.Id,
+               WorkspaceId = i.WorkspaceId,
+               WorkspaceName = i.Workspace.Name,
+               InviterUserId = i.InviterUserId,
+               InviterName = i.Inviter.FullName,
+               InviteeEmail = i.InviteeEmail,
+               Status = i.Status,
+               CreatedAt = i.CreatedAt
+            })
+            .FirstOrDefaultAsync();
+        if (workspaceInvitation is null)
+            return NotFound();
+        return Ok(workspaceInvitation);          
+    }
+
+    // the inviter send an invitation 
     // POST /api/workspaceinvitations
+    [HttpPost]
+    public async Task<ActionResult<WorkspaceInvitationDto>> CreateWorkspaceInvitation(CreateWorkspaceInvitationDto w)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+        var workspaceExist = await _context.Workspaces.AnyAsync(s => s.Id == w.WorkspaceId);
+        if (workspaceExist is false)
+            return NotFound("workspace does not exist.");
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == w.WorkspaceId &&
+                member.Workspace.Type == WorkspaceType.Organization &&
+                member.Role == WorkspaceRole.Owner);
+        if (isOwner is false)
+            return NotFound("User is not the owner of the Org");
+        var invitee = await _userManager.FindByEmailAsync(w.InviteeEmail);
+        if (invitee is null)
+            return NotFound("User is not registered.");	
+        var alreadyMember = await _context.WorkspaceMembers.AnyAsync(m => m.UserId == invitee.Id
+            && m.WorkspaceId == w.WorkspaceId);
+        if (alreadyMember is true)
+            return BadRequest("User is already a member.");
+        var pendingInvitation = await _context.WorkspaceInvitations
+        .AnyAsync(i =>
+            i.WorkspaceId == w.WorkspaceId &&
+            i.InviteeEmail == invitee.Email &&
+            i.Status == InvitationStatus.Pending);
+        if (pendingInvitation)
+            return BadRequest("A pending invitation already exists.");  
+        var invitation = new WorkspaceInvitation
+        {
+            WorkspaceId = w.WorkspaceId,
+            InviterUserId = currentUser.Id,
+            InviteeEmail = invitee.Email!,
+            Status = InvitationStatus.Pending,
+            CreatedAt = DateTime.UtcNow
+        };
+        _context.WorkspaceInvitations.Add(invitation);
+        await _context.SaveChangesAsync();  
+        var invitationDto = new WorkspaceInvitationDto
+        {
+            Id = invitation.Id,
+            WorkspaceId = invitation.WorkspaceId,
+            WorkspaceName = invitation.Workspace.Name,
+            InviterUserId = invitation.InviterUserId,
+            InviterName = invitation.Inviter.FullName,
+            InviteeEmail = invitation.InviteeEmail,
+            Status = invitation.Status,
+            CreatedAt = invitation.CreatedAt
+        };
+        return CreatedAtAction(
+            nameof(GetWorkspaceInvitationById),
+            new { id = invitation.Id },
+            invitationDto
+        );
+    }
+
+
     // POST /api/workspaceinvitations/{id}/accept
     // POST /api/workspaceinvitations/{id}/decline
     // DELETE /api/workspaceinvitations/{id}
