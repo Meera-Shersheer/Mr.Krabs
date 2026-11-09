@@ -136,6 +136,92 @@ public class AuthController : ControllerBase
 		rng.GetBytes(randomNumber);
 		return Convert.ToBase64String(randomNumber);
 	}
+
+	private ClaimsPrincipal? GetPrincipalFromExpiredToken(string? token)
+	{
+		var jwtSettings = _config.GetSection("Jwt");
+		var tokenValidationParameters = new TokenValidationParameters
+		{
+			ValidateAudience = true,
+			ValidateIssuer = true,
+			ValidAudience = jwtSettings["Audience"],
+			ValidIssuer = jwtSettings["Issuer"],
+			ValidateIssuerSigningKey = true,
+			IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!)),
+			ValidateLifetime = false // Allow expired tokens to be read
+		};
+
+		var tokenHandler = new JwtSecurityTokenHandler();
+		var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out SecurityToken securityToken);
+
+		// Ensure the token is a valid JWT and uses the correct HMAC-SHA256 algorithm
+		if (securityToken is not JwtSecurityToken jwtSecurityToken ||
+			!jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+		{
+			throw new SecurityTokenException("Invalid token format");
+		}
+
+		return principal;
+	}
+
+	[HttpPost("refresh")]
+	public async Task<IActionResult> Refresh([FromBody] TokenRequestDto request)
+	{
+		// Decode the dead JWT to find the user
+		var principal = GetPrincipalFromExpiredToken(request.AccessToken);
+		if (principal == null)
+			return BadRequest(new { message = "Invalid access token." });
+
+		// .NET maps standard "email" to the long ClaimTypes URI during validation.
+		// We check for ClaimTypes.Email first, falling back to JwtRegisteredClaimNames just in case mapping is disabled.
+		var email = principal.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value
+				?? principal.Claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Email)?.Value;
+
+		// Prevent the ArgumentNullException by verifying the claim was actually found
+		if (string.IsNullOrEmpty(email))
+		{
+			return BadRequest(new { message = "Invalid token structure: Email claim missing." });
+		}
+
+		var user = await _userManager.FindByEmailAsync(email);
+
+		// Stateful Security Validation
+		// Does the user exist?
+		// Does the refresh token from React EXACTLY match the string in SQL Server?
+		// Is the current UTC time strictly before the expiration time saved in SQL Server?
+		if (user == null ||
+			user.RefreshToken != request.RefreshToken ||
+			user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+		{
+			return BadRequest(new { message = "Invalid or expired refresh token. Please log in again." });
+		}
+
+		// Token Rotation
+		// Generate a new JWT using GenerateJwtToken.
+		// Generate a new Refresh Token using GenerateRefreshToken.
+		// Calculate the new expiration date (UtcNow + validity days).
+		// Update the user entity and save it via _userManager.UpdateAsync(user).
+
+		var newJwtToken = GenerateJwtToken(user);
+		var newRefreshToken = GenerateRefreshToken();
+		_ = int.TryParse(_config["Jwt:RefreshTokenValidityInDays"] ?? "7", out int validityDays);
+		user.RefreshToken = newRefreshToken;
+		user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(validityDays);
+		var updateResult = await _userManager.UpdateAsync(user);
+
+
+		// Return the new pair to React
+		var response = new AuthResponseDto
+		{
+			Token = newJwtToken,
+			RefreshToken = newRefreshToken,
+			Username = user.UserName!,
+			Email = user.Email!,
+			Id = user.Id
+		};
+
+		return Ok(response);
+	}
 }
 
 
