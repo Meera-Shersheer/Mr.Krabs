@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using backend.Data;
 using backend.Models;
 using backend.Dtos;
+using System.Reflection.Metadata.Ecma335;
 namespace backend.Controllers;
 
 [Authorize]
@@ -165,7 +166,108 @@ public class WorkspaceInvitationsController : ControllerBase
 
 
     // POST /api/workspaceinvitations/{id}/accept
+    [HttpPost("{id}/accept")]
+    public async Task<ActionResult<WorkspaceMemberDto>> AcceptWorkspaceInvitation(int id)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+        var invitation = await _context.WorkspaceInvitations
+            .FirstOrDefaultAsync(i => i.Id == id);
+        if (invitation is null)
+            return NotFound("invitation not found");       
+        if (invitation.InviteeEmail != currentUser.Email)
+            return Forbid();
+        if (invitation.Status == InvitationStatus.Pending)
+            invitation.Status = InvitationStatus.Accepted;
+        else
+            return BadRequest("Invitation Status is not Pending");
+        var workspaceMember = new WorkspaceMember
+        {
+            WorkspaceId = invitation.WorkspaceId,
+            UserId = currentUser.Id,
+            Role = WorkspaceRole.Member
+        };
+        _context.WorkspaceMembers.Add(workspaceMember);
+        await _context.SaveChangesAsync();
+        var member = new WorkspaceMemberDto
+        {
+            Id = workspaceMember.Id,
+            WorkspaceId = workspaceMember.WorkspaceId,
+            UserId = workspaceMember.UserId,
+            Role = workspaceMember.Role,
+            JoinedAt = workspaceMember.JoinedAt
+        };
+        return CreatedAtAction(
+            nameof(WorkspaceMembersController.GetWorkspaceMemberById),
+            "WorkspaceMembers",
+            new { id = member.Id },
+            member
+        );
+    }
+
     // POST /api/workspaceinvitations/{id}/decline
+    [HttpPost("{id}/decline")]
+    public async Task<ActionResult<WorkspaceMemberDto>> DeclineWorkspaceInvitation(int id)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+        var invitation = await _context.WorkspaceInvitations
+            .FirstOrDefaultAsync(i => i.Id == id);
+        if (invitation is null)
+            return NotFound("invitation not found");       
+        if (invitation.InviteeEmail != currentUser.Email)
+            return Forbid();
+        if (invitation.Status == InvitationStatus.Pending)
+            invitation.Status = InvitationStatus.Declined;
+        else
+            return BadRequest("Invitation Status is not Pending");
+        var workspaceMember = new WorkspaceMember
+        {
+            WorkspaceId = invitation.WorkspaceId,
+            UserId = currentUser.Id,
+            Role = WorkspaceRole.Member
+        };
+        _context.WorkspaceMembers.Add(workspaceMember);
+        await _context.SaveChangesAsync();
+        var member = new WorkspaceMemberDto
+        {
+            Id = workspaceMember.Id,
+            WorkspaceId = workspaceMember.WorkspaceId,
+            UserId = workspaceMember.UserId,
+            Role = workspaceMember.Role,
+            JoinedAt = workspaceMember.JoinedAt
+        };
+        return CreatedAtAction(
+            nameof(WorkspaceMembersController.GetWorkspaceMemberById),
+            "WorkspaceMembers",
+            new { id = member.Id },
+            member
+        );
+    }
+
+    // owner cancels an invitation
     // DELETE /api/workspaceinvitations/{id}
+    [HttpDelete("{id}")]
+    public async Task<IActionResult>  DeleteWorkspaceInvitation(int id)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+        var invitation = await _context.WorkspaceInvitations
+            .FirstOrDefaultAsync(i => i.Id == id);
+        if (invitation is null)
+            return NotFound();
+        if (invitation.InviterUserId != currentUser.Id)
+            return Forbid();
+        if (invitation.Status != InvitationStatus.Pending)
+            return BadRequest("Only pending invitations can be cancelled.");
+        // consider keeping the invitation and changing its status to cancel 
+        // invitation.Status = InvitationStatus.Cancelled;
+        _context.WorkspaceInvitations.Remove(invitation);
+        await _context.SaveChangesAsync();            
+        return NoContent();                   
+    }
     
 }
