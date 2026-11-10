@@ -126,6 +126,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(t => t.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // ensures unique category name per WorkspaceId
+        modelBuilder.Entity<Category>()
+            .HasIndex(c => new { c.WorkspaceId, c.Name })
+            .IsUnique();
+
         // User -> Transaction: prevent deleting a user from cascading through their created transactions
         modelBuilder.Entity<Transaction>()
             .HasOne(t => t.CreatedByUser)

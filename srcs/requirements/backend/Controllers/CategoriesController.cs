@@ -1,59 +1,217 @@
-// using Microsoft.AspNetCore.Mvc;
-// using Microsoft.EntityFrameworkCore;
-// using Microsoft.AspNetCore.Identity;
-// using Microsoft.AspNetCore.Authorization;
-// using backend.Models;
-// using backend.Data;
-// using backend.Dtos;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
+using backend.Models;
+using backend.Data;
+using backend.Dtos;
 
-// namespace backend.Controllers;
+namespace backend.Controllers;
 
-// [Authorize] 
-// [Route("api/[controller]")]
-// [ApiController]
-// public class CategoriesController : ControllerBase
-// {
-// 	private readonly AppDbContext _context;
-// 	private readonly UserManager<ApplicationUser> _userManager;
-// 	public CategoriesController(AppDbContext context, UserManager<ApplicationUser> userManager)
-// 	{
-// 		_context = context;
-// 		_userManager = userManager;
-// 	}
+[Authorize] 
+[Route("api/workspaces/{workspaceId}/categories")]
+[ApiController]
+public class CategoriesController : ControllerBase
+{
+	private readonly AppDbContext _context;
+	private readonly UserManager<ApplicationUser> _userManager;
+	public CategoriesController(AppDbContext context, UserManager<ApplicationUser> userManager)
+	{
+		_context = context;
+		_userManager = userManager;
+	}
 
-// 	// GET /api/categories
-// 	[HttpGet]
-// 	public async Task <ActionResult<List <CategoryDto>>> GetAllCategories()
-//     {
-        
-//     }
+    // the member of the workspace can get all the categories
+    // GET /api/workspaces/{workspaceId}/categories	
+    [HttpGet]
+	public async Task <ActionResult<List <CategoryDto>>> GetAllCategories(int workspaceId)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+        var categories = await _context.Categories
+            .Where(c => c.WorkspaceId == workspaceId)
+            .Select(categoryRow => new CategoryDto
+            {
+                Id = categoryRow.Id,
+                WorkspaceId = categoryRow.WorkspaceId,
+                CreatedByUserId = categoryRow.CreatedByUserId,
+                Name = categoryRow.Name
+            })
+            .ToListAsync();
+        return Ok(categories);
+    }
 
-//     // GET /api/categories/{id}
-//     [HttpGet("{id}")]
-// 	public async Task <ActionResult<CategoryDto>> GetCategoryById(int id)
-//     {
-        
-//     }
+    // // GET /api/workspaces/{workspaceId}/categories/{id}
+    [HttpGet("{id}")]
+	public async Task <ActionResult<CategoryDto>> GetCategoryById(int workspaceId, int id)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+        var category = await _context.Categories
+            .Where(c => c.WorkspaceId == workspaceId
+            && c.Id == id)
+            .Select(categoryRow => new CategoryDto
+            {
+                Id = categoryRow.Id,
+                WorkspaceId = categoryRow.WorkspaceId,
+                CreatedByUserId = categoryRow.CreatedByUserId,
+                Name = categoryRow.Name
+            })
+            .FirstOrDefaultAsync();
+        if (category is null)
+            return NotFound("Category not found.");
+        return Ok(category);        
+    }
 
-// 	// POST /api/categories
-// 	[HttpPost]
-// 	public async Task <ActionResult<SavingGoalDto>> CreateCategory(CreateCategoryDto c)
-//     {
-        
-//     }   
+	// POST /api/workspaces/{workspaceId}/categories
+	[HttpPost]
+	public async Task <ActionResult<CategoryDto>> CreateCategory(int workspaceId, CreateCategoryDto c)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+        var categoryExists = await _context.Categories
+            .AnyAsync(e =>
+                e.WorkspaceId == workspaceId &&
+                e.Name == c.Name);
+        if (categoryExists is true )
+            return Conflict("Category already exists.");
+        var category = new Category
+        {
+            WorkspaceId = workspaceId,
+            CreatedByUserId = currentUser.Id,
+            Name = c.Name        
+        };
+        _context.Categories.Add(category);
+        await _context.SaveChangesAsync();
+        var categoryDto = new CategoryDto
+        {
+            Id = category.Id,
+            WorkspaceId = category.WorkspaceId,
+            CreatedByUserId = category.CreatedByUserId,
+            Name = category.Name        
+        };
+		return CreatedAtAction(
+			nameof(GetCategoryById),
+			new {workspace_Id = workspaceId, id = category.Id},
+			categoryDto);              
+    }   
 
-// 	// PUT /api/categories/{id}
-// 	[HttpPut("{id}")]
-// 	public async Task <IActionResult> UpdateCategory(int id, UpdateCategoryDto c)
-//     {
-        
-//     }
+	// PUT /api/workspaces/{workspaceId}/categories/{id}
+	[HttpPut("{id}")]
+	public async Task <IActionResult> UpdateCategory(int workspaceId, int id, UpdateCategoryDto c)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+        var category = await _context.Categories
+            .FirstOrDefaultAsync(c =>
+                c.Id == id &&
+                c.WorkspaceId == workspaceId);
+        if (category is null)
+            return NotFound("Category not found.");
+        var isCreator = category.CreatedByUserId == currentUser.Id;
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isCreator && !isOwner)
+            return Forbid();
+        var categoryExists = await _context.Categories
+            .AnyAsync(existing =>
+                existing.WorkspaceId == workspaceId &&
+                existing.Name == c.Name &&
+                existing.Id != id);
+        if (categoryExists)
+            return Conflict("Category already exists.");    
+        category.Name = c.Name;
+        await _context.SaveChangesAsync();
+        return NoContent(); 
+    }
 
-// 	// DELETE /api/categories/{id}
-// 	[HttpDelete("{id}")]
-// 	public async Task <IActionResult> DeleteCategory(int id)
-//     {
-        
-//     }    
+	// // DELETE /api/workspaces/{workspaceId}/categories/{id}
+	[HttpDelete("{id}")]
+	public async Task <IActionResult> DeleteCategory(int workspaceId, int id)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized(); 
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+        var category = await _context.Categories
+            .FirstOrDefaultAsync(c =>
+                c.Id == id &&
+                c.WorkspaceId == workspaceId);
+        if (category is null)
+            return NotFound("Category not found.");
+        var isCreator = category.CreatedByUserId == currentUser.Id;
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isCreator && !isOwner)
+            return Forbid();  
+        var hasTransactions = await _context.Transactions
+            .AnyAsync(t => t.CategoryId == id);
+        var hasBudgets = await _context.Budgets
+            .AnyAsync(b => b.CategoryId == id);
+        if (hasTransactions || hasBudgets)
+            return Conflict("Cannot delete a category associated with transactions or budgets.");            
+        _context.Categories.Remove(category);
+        await _context.SaveChangesAsync();      
+        return NoContent();         
+    }    
 
-// }
+}
