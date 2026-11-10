@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using backend.Models;
 
 namespace backend.Dtos;
 
@@ -23,6 +24,6 @@ public class UpdateTransactionDto
     [Required]
     [RegularExpression("^(income|expense)$",
         ErrorMessage = "Type must be income or expense.")]
-    public required string Type { get; set; }
+    public TransactionType Type { get; set; }
 }
 
