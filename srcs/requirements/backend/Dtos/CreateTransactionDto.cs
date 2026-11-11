@@ -20,8 +20,6 @@ public class CreateTransactionDto
     public DateOnly Date { get; set; }
 
     [Required]
-    [RegularExpression("^(income|expense)$",
-        ErrorMessage = "Type must be income or expense.")]
     public TransactionType Type { get; set; }
 }
 

@@ -125,7 +125,7 @@ public class CategoriesController : ControllerBase
         };
 		return CreatedAtAction(
 			nameof(GetCategoryById),
-			new {workspace_Id = workspaceId, id = category.Id},
+			new {workspaceId = workspaceId, id = category.Id},
 			categoryDto);              
     }   
 

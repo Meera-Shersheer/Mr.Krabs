@@ -104,84 +104,102 @@ public class TransactionsController : ControllerBase
             })
             .FirstOrDefaultAsync();
         if (transaction is null)
-            return NotFound();
+			return NotFound("Transaction not found");
         return Ok(transaction);
 	}
 
+	// /api/workspaces/{workspaceId}/transactions
 	[HttpPost]
-	public async Task <ActionResult<TransactionDto>> CreateTransaction(CreateTransactionDto t)
+	public async Task <ActionResult<TransactionDto>> CreateTransaction(int workspaceId, CreateTransactionDto t)
 	{
-		// GetUserAsync() uses the authenticated user's identity to retrieve the corresponding CreatedByUserentity
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
-		var CategoryRow = await _context.Categories.FirstOrDefaultAsync(c => c.CreatedByUserId == currentUser.Id && c.Name == t.CategoryName);
-		if (CategoryRow is null)
-		{
-			CategoryRow = new Category
-			{
-				Name = t.CategoryName,
-				CreatedByUserId = currentUser.Id,
-				CreatedByUser= currentUser				
-			};
-			await _context.Categories.AddAsync(CategoryRow);
-		}
-
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+		var category = await _context.Categories
+			.FirstOrDefaultAsync(c =>
+				c.Name == t.CategoryName &&
+				c.WorkspaceId == workspaceId);
+		if (category is null)
+			return NotFound("Category not found.");
 		var transaction = new Transaction
 		{
 			Name = t.Name,
-			CreatedByUserId = currentUser.Id,
-			CreatedByUser= currentUser,
-			CategoryId = CategoryRow.Id,
-			Category = CategoryRow,
 			Amount = t.Amount,
 			Date = t.Date,
-			Type = t.Type
+			Type = t.Type,
+			WorkspaceId = workspaceId,
+			CategoryId = category.Id,
+			CreatedByUserId = currentUser.Id	
 		};
-		await _context.Transactions.AddAsync(transaction);
+		_context.Transactions.Add(transaction);
 		await _context.SaveChangesAsync();
 		var transactionDto = new TransactionDto
 		{
 			Id = transaction.Id,
 			Name = transaction.Name,
-			CategoryId = transaction.CategoryId,
-			CategoryName = transaction.Category.Name,
 			Amount = transaction.Amount,
 			Date = transaction.Date,
-			Type = transaction.Type
+			Type = transaction.Type,
+			WorkspaceId = transaction.WorkspaceId,
+			CategoryId = transaction.CategoryId,
+			CategoryName = transaction.Category.Name,
+			CreatedByUserId = transaction.CreatedByUserId			
 		};
-
 		return CreatedAtAction(
 			nameof(GetTransactionById),
-			new { id = transactionDto.Id},
-			transactionDto
-		);
+			new {workspaceId = workspaceId, id = transactionDto.Id},
+			transactionDto);		
 	}
 
+	// /api/workspaces/{workspaceId}/transactions/{id}
 	[HttpPut("{id}")]
-	public async Task <IActionResult> UpdateTransaction(int id, UpdateTransactionDto d)
+	public async Task <IActionResult> UpdateTransaction(int workspaceId, int id, UpdateTransactionDto d)
 	{
-		// GetUserAsync() uses the authenticated user's identity to retrieve the corresponding CreatedByUserentity
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
-			return Unauthorized();		
-		var TransactionRow = await _context.Transactions.FirstOrDefaultAsync(t => t.CreatedByUserId == currentUser.Id && t.Id == id);
+			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+		var category = await _context.Categories
+			.FirstOrDefaultAsync(c =>
+				c.Name == d.CategoryName &&
+				c.WorkspaceId == workspaceId);
+		if (category is null)
+			return NotFound("Category not found.");
+		var TransactionRow = await _context.Transactions
+		.FirstOrDefaultAsync(t => 
+			t.Id == id &&
+			t.WorkspaceId == workspaceId);
 		if (TransactionRow is null)
-			return NotFound();
-		var CategoryRow = await _context.Categories.FirstOrDefaultAsync(c => c.CreatedByUserId == currentUser.Id && c.Name == d.CategoryName);
-		if (CategoryRow is null)
-		{
-			CategoryRow = new Category
-			{
-				Name = d.CategoryName,
-				CreatedByUserId = currentUser.Id,
-				CreatedByUser= currentUser
-			};
-			await _context.Categories.AddAsync(CategoryRow);
-		}
+			return NotFound("Transaction not found");
+        var isCreator = TransactionRow.CreatedByUserId == currentUser.Id;
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isCreator && !isOwner)
+            return Forbid();
 		TransactionRow.Name = d.Name;
-		TransactionRow.CategoryId = CategoryRow.Id;
-		TransactionRow.Category = CategoryRow;
+		TransactionRow.CategoryId = category.Id;
 		TransactionRow.Amount = d.Amount;
 		TransactionRow.Date = d.Date;
 		TransactionRow.Type = d.Type;
@@ -189,16 +207,37 @@ public class TransactionsController : ControllerBase
 		return NoContent();
 	}
 
+	// /api/workspaces/{workspaceId}/transactions/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteTransaction(int id)
+	public async Task <IActionResult> DeleteTransaction(int workspaceId, int id)
 	{
-		// GetUserAsync() uses the authenticated user's identity to retrieve the corresponding CreatedByUserentity
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
-			return Unauthorized();		
-		var TransactionRow = await _context.Transactions.FirstOrDefaultAsync(t => t.CreatedByUserId == currentUser.Id && t.Id == id);
+			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+		var TransactionRow = await _context.Transactions
+		.FirstOrDefaultAsync(t => 
+			t.Id == id &&
+			t.WorkspaceId == workspaceId);
 		if (TransactionRow is null)
-			return NotFound();
+			return NotFound("Transaction not found");
+        var isCreator = TransactionRow.CreatedByUserId == currentUser.Id;
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isCreator && !isOwner)
+            return Forbid();
 		_context.Transactions.Remove(TransactionRow);
 		await _context.SaveChangesAsync();
 		return NoContent();
