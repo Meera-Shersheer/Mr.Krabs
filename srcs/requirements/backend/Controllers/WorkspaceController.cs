@@ -31,7 +31,8 @@ public class WorkspacesController : ControllerBase
         if (currentUser is null)
             return Unauthorized(); 
         var personalWorkspace = await _context.WorkspaceMembers
-            .Where(member => member.UserId == currentUser.Id 
+            .Where(member => 
+            member.UserId == currentUser.Id 
             && member.Workspace.Type == WorkspaceType.Personal)
             .Select(member => new WorkspaceDto
             {
@@ -56,7 +57,8 @@ public class WorkspacesController : ControllerBase
         if (currentUser is null)
             return Unauthorized();
         var OrgWorkspaces = await _context.WorkspaceMembers
-            .Where(member => member.UserId == currentUser.Id
+            .Where(member => 
+            member.UserId == currentUser.Id
             && member.Workspace.Type == WorkspaceType.Organization)
             .Select(member => new WorkspaceDto
             {
@@ -69,18 +71,22 @@ public class WorkspacesController : ControllerBase
         return Ok(OrgWorkspaces); 
     }
     
-    // Get a specific organization workspace
-    // GET	/api/workspaces/organizations/{id}
-    [HttpGet("organizations/{id}")]
-    public async Task<ActionResult<WorkspaceDto>> GetOrganizationWorkspaceById(int id)
+    // Get a workspace by id
+    // GET	/api/workspaces/{id}
+    [HttpGet("{id}")]
+    public async Task<ActionResult<WorkspaceDto>> GetWorkspaceById(int id)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
-        var orgWorkspace = await _context.WorkspaceMembers
-            .Where(member => member.UserId == currentUser.Id
-            && member.WorkspaceId == id
-            && member.Workspace.Type == WorkspaceType.Organization)
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == id);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");         
+        var workspace = await _context.WorkspaceMembers
+            .Where(member => 
+            member.UserId == currentUser.Id
+            && member.WorkspaceId == id)
             .Select(member => new WorkspaceDto
             {
                 Id = member.Workspace.Id,
@@ -89,14 +95,14 @@ public class WorkspacesController : ControllerBase
                 CreatedAt = member.Workspace.CreatedAt                
             })
             .FirstOrDefaultAsync();
-        if (orgWorkspace is null)
-            return NotFound();                 
-        return Ok(orgWorkspace);                         
+        if (workspace is null)
+            return Forbid(); // user is not a member             
+        return Ok(workspace);                         
     }
 
     // Create an organization workspace
-    // POST	/api/workspaces/organizations
-    [HttpPost("organizations")]
+    // POST	/api/workspaces
+    [HttpPost]
     public async Task <ActionResult<WorkspaceDto>> CreateWorkspace(CreateWorkspaceDto w)
     {
         var currentUser = await _userManager.GetUserAsync(User);
@@ -109,7 +115,7 @@ public class WorkspacesController : ControllerBase
         };
         var member = new WorkspaceMember
         {
-            Workspace = workspace,
+            Workspace = workspace, //because the id is not generated yet and i need to reference it
             UserId = currentUser.Id,
             Role = WorkspaceRole.Owner
         };
@@ -124,13 +130,13 @@ public class WorkspacesController : ControllerBase
             CreatedAt = workspace.CreatedAt               
         };
         return CreatedAtAction(
-            nameof(GetOrganizationWorkspaceById),
+            nameof(GetWorkspaceById),
             new { id = workspaceDto.Id},
             workspaceDto
         );            
     }
 
-    // Update personal and org workspace details
+    // Update workspace details
     // PUT	/api/workspaces/{id}
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateWorkspace(int id, UpdateWorkspaceDto w)
@@ -138,14 +144,19 @@ public class WorkspacesController : ControllerBase
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == id);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");         
         var workspace = await _context.WorkspaceMembers
-            .Where(member => member.UserId == currentUser.Id
+            .Where(member => 
+            member.UserId == currentUser.Id
             && member.WorkspaceId == id
             && member.Role == WorkspaceRole.Owner)
             .Select(member => member.Workspace)
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return NotFound();
+            return Forbid(); // User is not the workspace owner              
         workspace.Name = w.Name;
         await _context.SaveChangesAsync();   
         return NoContent();            
@@ -159,15 +170,20 @@ public class WorkspacesController : ControllerBase
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == id);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");         
         var workspace = await _context.WorkspaceMembers
-            .Where(member => member.UserId == currentUser.Id
+            .Where(member => 
+            member.UserId == currentUser.Id
             && member.WorkspaceId == id
             && member.Role == WorkspaceRole.Owner
             && member.Workspace.Type == WorkspaceType.Organization)
             .Select(member => member.Workspace)
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return NotFound();
+            return Forbid(); // User is not the workspace owner or  not org workspace              
         _context.Workspaces.Remove(workspace);
         await _context.SaveChangesAsync();   
         return NoContent();            

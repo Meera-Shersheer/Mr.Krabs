@@ -369,10 +369,3 @@
 // }
 
 
-// // to be implemented
-// // POST /api/savinggoals/{id}/invitations						Inviter
-// // GET /api/savinggoals/invitations/received					    Invitee
-// // GET /api/savinggoals/{id}/invitations/sent					Inviter
-// // POST /api/savinggoals/invitations/{invitationId}/accept		Invitee
-// // POST /api/savinggoals/invitations/{invitationId}/decline		Invitee
-// // DELETE /api/savinggoals/invitations/{invitationId}/sent		Inviter (cancel)
