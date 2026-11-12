@@ -5,3 +5,5 @@ srcs/requirements/backend/obj/
 srcs/requirements/backend/bin/
 srcs/requirements/frontend/node_modules/
 srcs/requirements/frontend/dist/
+**/.env.example
+**/appsettings.json
