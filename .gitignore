@@ -8,3 +8,5 @@ srcs/.env
 *:Zone.Identifier
 **/*:Zone.Identifier
 **/frontend/.env
+**/.env.example
+**/appsettings.json
