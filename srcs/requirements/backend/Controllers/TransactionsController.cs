@@ -131,6 +131,8 @@ public class TransactionsController : ControllerBase
 				c.WorkspaceId == workspaceId);
 		if (category is null)
 			return NotFound("Category not found.");
+		if (t.Date > DateOnly.FromDateTime(DateTime.UtcNow))
+    		return BadRequest("Transaction date cannot be in the future.");			
 		var transaction = new Transaction
 		{
 			Name = t.Name,
@@ -198,6 +200,8 @@ public class TransactionsController : ControllerBase
                 m.Role == WorkspaceRole.Owner);
         if (!isCreator && !isOwner)
             return Forbid();
+		if (d.Date > DateOnly.FromDateTime(DateTime.UtcNow))
+    		return BadRequest("Transaction date cannot be in the future.");				
 		TransactionRow.Name = d.Name;
 		TransactionRow.CategoryId = category.Id;
 		TransactionRow.Amount = d.Amount;

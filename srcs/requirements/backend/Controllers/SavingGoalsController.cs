@@ -224,124 +224,38 @@ public class SavingGoalsController : ControllerBase
 	}
 
 
-	// Members endpoints
-	// GET /api/savinggoals/{id}/members
-	[HttpGet("{id}/members")]
-	public async Task <ActionResult<List<SavingGoalMemberDto>>> GetAllSavingGoalMembers(int id)
-	{
-		var currentUser = await _userManager.GetUserAsync(User);
-		if (currentUser is null)
-			return Unauthorized();
-		var SavingGoalMembers = await _context.UserSavingGoals
-			.Where(s => s.SavingGoalId == id
-			&& s.SavingGoal.UserSavingGoals.Any(u => u.ApplicationUserId == currentUser.Id))
-			.Select(UserSavingGoalRow => new SavingGoalMemberDto
-			{
-				UserId = UserSavingGoalRow.ApplicationUserId,
-				Name = UserSavingGoalRow.ApplicationUser.FullName,
-				Email = UserSavingGoalRow.ApplicationUser.Email,
-				IsOwner = UserSavingGoalRow.SavingGoal.OwnerId == UserSavingGoalRow.ApplicationUserId
-			})
-			.ToListAsync();
-			return Ok(SavingGoalMembers);
-	}
-
-
-	// POST /api/savinggoals/{id}/members
-	[HttpPost("{id}/members")]
-	public async Task <ActionResult<SavingGoalMemberDto>> AddSavingGoalMember(int id, AddSavingGoalMemberDto a)
-	{
-		var currentUser = await _userManager.GetUserAsync(User);
-		if (currentUser is null)
-			return Unauthorized();
-		var savingGoal = await _context.SavingGoals
-			.FirstOrDefaultAsync(s => s.Id == id && s.OwnerId == currentUser.Id);
-		if (savingGoal is null)
-			return NotFound();
-		var savingGoalMember = await _userManager.FindByEmailAsync(a.Email);
-		if (savingGoalMember is null)
-			return NotFound("User is not registered.");	
-		if (savingGoalMember.Id == currentUser.Id)
-			return BadRequest("You are already the owner.");
-		var alreadyMember = await _context.UserSavingGoals
-			.AnyAsync(usg => usg.SavingGoalId == id
-				&& usg.ApplicationUserId == savingGoalMember.Id);
-		if (alreadyMember)
-			return BadRequest("User is already a member.");			
-		var member = new UserSavingGoal
-		{
-			ApplicationUserId = savingGoalMember.Id,
-			ApplicationUser = savingGoalMember,
-			SavingGoalId = id,
-			SavingGoal = savingGoal
-		};
-		await _context.UserSavingGoals.AddAsync(member);
-		await _context.SaveChangesAsync();				
-		var memberDto = new SavingGoalMemberDto
-		{
-			UserId = savingGoalMember.Id,
-			Name = savingGoalMember.FullName,
-			Email = savingGoalMember.Email,
-			IsOwner = false
-		};
-		// // Notify all connections in this saving goal's group.
-		// await _hubContext.Clients
-		// 	.Group($"savinggoal_{id}")
-		// 	.SendAsync("MemberAdded", memberDto);			
-		return CreatedAtAction(
-			nameof(GetAllSavingGoalMembers),
-			new { id = id },
-			memberDto
-		);			
-	}
-
-	// DELETE /api/savinggoals/{id}/members/{userId}
-	[HttpDelete("{id}/members/{userId}")]
-	public async Task <IActionResult> DeleteSavingGoalMemberById(int id, string userId)
-	{
-		var currentUser = await _userManager.GetUserAsync(User);
-		if (currentUser is null)
-			return Unauthorized();
-		var savingGoalMember = await _context.UserSavingGoals
-			.FirstOrDefaultAsync(s => s.SavingGoalId == id
-			&& s.SavingGoal.OwnerId == currentUser.Id
-			&& s.ApplicationUserId == userId
-			&& s.ApplicationUserId != currentUser.Id);
-		// consider more specified error messages
-		if (savingGoalMember is null)
-			return NotFound();
-		 _context.UserSavingGoals.Remove(savingGoalMember);
-		await _context.SaveChangesAsync();		
-		// Notify all connections in this saving goal's group.
-		await _hubContext.Clients
-			.Group($"savinggoal_{id}")
-			.SendAsync("MemberRemoved");
-		// check managing connection lifetimes and users with multiple connections(different browsers)
-		return NoContent();
-	}
-
-
 	// Contribution endpoints
-	// GET /api/savinggoals/{id}/contributions
+	// GET api/workspaces/{workspaceId}/saving-goals/{id}/contributions
 	[HttpGet("{id}/contributions")]
-	public async Task <ActionResult<List<SavingGoalContributionDto>>> GetAllSavingGoalContributions(int id)
+	public async Task <ActionResult<List<SavingGoalContributionDto>>> GetAllSavingGoalContributions(int workspaceId, int id)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+            .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var member = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (member is false)
+            return Forbid();  
 		var savingGoal = await _context.SavingGoals
-		.AnyAsync(s => s.Id == id 
-			&& s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id));
+			.AnyAsync(g =>
+			g.WorkspaceId == workspaceId &&
+			g.Id == id);
 		if (savingGoal is false)
-			return NotFound();			
+			return NotFound("saving Goal not found");		
 		var savingGoalContributions = await _context.SavingGoalContributions
 			.Where(s => s.SavingGoalId == id)
 			.OrderByDescending(s => s.Date)
 			.Select(SavingGoalContributionRow => new SavingGoalContributionDto
 			{
 				Id = SavingGoalContributionRow.Id,
-				UserId = SavingGoalContributionRow.ApplicationUserId,
-				ContributorName = SavingGoalContributionRow.ApplicationUser.FullName,
+				CreatedByUserId = SavingGoalContributionRow.CreatedByUserId,
+				CreatedByUserName = SavingGoalContributionRow.CreatedByUser.FullName,
 				Amount = SavingGoalContributionRow.Amount,
 				Date = SavingGoalContributionRow.Date
 			})
@@ -349,31 +263,42 @@ public class SavingGoalsController : ControllerBase
 		return Ok(savingGoalContributions);
 	}
 
-	// POST /api/savinggoals/{id}/contributions
+	// POST api/workspaces/{workspaceId}/saving-goals/{id}/contributions
 	[HttpPost("{id}/contributions")]
-	public async Task <ActionResult<SavingGoalContributionDto>> AddSavingGoalContribution(int id, ContributeToSavingGoalDto c)
+	public async Task <ActionResult<SavingGoalContributionDto>> AddSavingGoalContribution(int workspaceId, int id, ContributeToSavingGoalDto c)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+            .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var member = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (member is false)
+            return Forbid();  
 		var savingGoal = await _context.SavingGoals
-		.FirstOrDefaultAsync(s => s.Id == id 
-			&& s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id));
+			.FirstOrDefaultAsync(g =>
+			g.WorkspaceId == workspaceId &&
+			g.Id == id);
 		if (savingGoal is null)
-			return NotFound();	
+			return NotFound("saving Goal not found");
 		if (c.Amount > savingGoal.TargetAmount - savingGoal.SavedAmount)
 			return BadRequest("Contribution exceeds the remaining goal amount.");	
+		if (c.Date > DateOnly.FromDateTime(DateTime.UtcNow))
+    		return BadRequest("Contribution date cannot be in the future.");
     	savingGoal.SavedAmount += c.Amount;				
 		var savingGoalContribution = new SavingGoalContribution
 		{
-			ApplicationUserId = currentUser.Id,
-			ApplicationUser = currentUser,
+			CreatedByUserId = currentUser.Id,
 			SavingGoalId = savingGoal.Id,
-			SavingGoal = savingGoal,
 			Amount = c.Amount,
-			Date = DateOnly.FromDateTime(DateTime.UtcNow)
+			Date = c.Date
 		};
-		await _context.SavingGoalContributions.AddAsync(savingGoalContribution);
+		_context.SavingGoalContributions.Add(savingGoalContribution);
 		try
 		{
 			await _context.SaveChangesAsync();
@@ -387,47 +312,63 @@ public class SavingGoalsController : ControllerBase
 		var savingGoalContributionDto = new SavingGoalContributionDto
 		{
 			Id = savingGoalContribution.Id,
-			UserId = savingGoalContribution.ApplicationUserId,
-			ContributorName = savingGoalContribution.ApplicationUser.FullName,
+			SavingGoalId = id,
+			CreatedByUserId = savingGoalContribution.CreatedByUserId,
+			CreatedByUserName = savingGoalContribution.CreatedByUser.FullName,
 			Amount = savingGoalContribution.Amount,
 			Date = savingGoalContribution.Date
 		};
-		// Notify all connections in this saving goal's group.
-		await _hubContext.Clients
-			.Group($"savinggoal_{id}")
-			.SendAsync("ContributionAdded", savingGoalContributionDto);		
+		// // Notify all connections in this saving goal's group.
+		// await _hubContext.Clients
+		// 	.Group($"savinggoal_{id}")
+		// 	.SendAsync("ContributionAdded", savingGoalContributionDto);		
 		return CreatedAtAction(
 			nameof(GetAllSavingGoalContributions),
-			new { id = id },
+			new { workspaceId = workspaceId, id = id },
 			savingGoalContributionDto
 		);		
 	}
 
-	// DELETE /api/savinggoals/{id}/contributions/{contributionId}
+	// DELETE api/workspaces/{workspaceId}/saving-goals/{id}/contributions/{contributionId}
 	[HttpDelete("{id}/contributions/{contributionId}")]
-	public async Task <IActionResult> DeleteSavingGoalContributionById(int id, int contributionId)
+	public async Task <IActionResult> DeleteSavingGoalContributionById(int workspaceId, int id, int contributionId)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+            .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var member = await _context.WorkspaceMembers
+            .FirstOrDefaultAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (member is null)
+            return Forbid();  
 		var savingGoal = await _context.SavingGoals
-		.FirstOrDefaultAsync(s => s.Id == id 
-			&& s.UserSavingGoals.Any(usg => usg.ApplicationUserId == currentUser.Id));
+			.FirstOrDefaultAsync(g =>
+			g.WorkspaceId == workspaceId &&
+			g.Id == id);
 		if (savingGoal is null)
-			return NotFound();	
+			return NotFound("saving Goal not found");
 		var savingGoalContribution = await _context.SavingGoalContributions
-		.FirstOrDefaultAsync(s => s.ApplicationUserId == currentUser.Id
-		&& s.SavingGoalId == savingGoal.Id
-		&& s.Id == contributionId);
+			.FirstOrDefaultAsync(c => 
+			c.SavingGoal.WorkspaceId == workspaceId &&
+			c.SavingGoalId == id &&
+			c.Id == contributionId);
 		if (savingGoalContribution is null)
-			return NotFound();		
+			return NotFound("saving Goal Contribution not found");
+		if (!(savingGoalContribution.CreatedByUserId == currentUser.Id ||
+			member.Role == WorkspaceRole.Owner))
+			return Forbid();		
 		savingGoal.SavedAmount -= savingGoalContribution.Amount;
 		_context.SavingGoalContributions.Remove(savingGoalContribution);
 		await _context.SaveChangesAsync();			
-		// Notify all connections in this saving goal's group.
-		await _hubContext.Clients
-			.Group($"savinggoal_{id}")
-			.SendAsync("ContributionDeleted");				
+		// // Notify all connections in this saving goal's group.
+		// await _hubContext.Clients
+		// 	.Group($"savinggoal_{id}")
+		// 	.SendAsync("ContributionDeleted");				
 		return NoContent();
 	}
  
