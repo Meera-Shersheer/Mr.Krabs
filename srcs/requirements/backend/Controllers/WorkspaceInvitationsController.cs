@@ -266,7 +266,7 @@ public class WorkspaceInvitationsController : ControllerBase
         var invitation = await _context.WorkspaceInvitations
             .FirstOrDefaultAsync(i => i.WorkspaceId == workspaceId && i.Id == id);
         if (invitation is null)
-            return NotFound();
+            return NotFound("invitation not found");
         if (invitation.InviterUserId != currentUser.Id)
             return Forbid();
         if (invitation.Status != InvitationStatus.Pending)

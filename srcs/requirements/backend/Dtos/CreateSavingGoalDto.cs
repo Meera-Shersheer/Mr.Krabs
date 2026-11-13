@@ -10,5 +10,4 @@ public class CreateSavingGoalDto
     
     [Range(typeof(decimal), "0.01", "1000000000")]
     public decimal TargetAmount {get; set;}
-    public bool IsShared { get; set; } = false;
 }

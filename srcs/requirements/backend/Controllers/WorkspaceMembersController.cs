@@ -91,8 +91,9 @@ public class WorkspaceMembersController : ControllerBase
     }    
 
     // transfer ownership
-    // PUT /api/workspaces/{workspaceId}/members/{userId}/owner
-    [HttpPut("{userId}/owner")]
+    // POST is used here because the endpoint is performing an operation
+    // POST /api/workspaces/{workspaceId}/members/{userId}/owner
+    [HttpPost("{userId}/owner")]
     public async Task<IActionResult> UpdateWorkspaceMember(int workspaceId, string userId)
     {
         var currentUser = await _userManager.GetUserAsync(User);
@@ -160,7 +161,7 @@ public class WorkspaceMembersController : ControllerBase
                 member.Workspace.Type == WorkspaceType.Organization &&
                 member.Role == WorkspaceRole.Member);
         if (workspaceMember is null)
-            return NotFound(); 
+            return NotFound("workspace Member not found"); 
         _context.WorkspaceMembers.Remove(workspaceMember);
         await _context.SaveChangesAsync();   
         return NoContent();            
@@ -187,7 +188,7 @@ public class WorkspaceMembersController : ControllerBase
                 member.Workspace.Type == WorkspaceType.Organization &&
                 member.Role == WorkspaceRole.Member);
         if (workspaceMember is null)
-            return NotFound(); 
+            return NotFound("workspace Member not found"); 
         _context.WorkspaceMembers.Remove(workspaceMember);
         await _context.SaveChangesAsync();                     
         return NoContent();                    

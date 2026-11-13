@@ -179,7 +179,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<SavingGoalContribution>()
             .Property(c => c.Amount)
             .HasPrecision(18, 2);
-
+            
+        modelBuilder.Entity<SavingGoal>()
+            .HasIndex(sg => new { sg.WorkspaceId, sg.Name })
+            .IsUnique();
 
         // This property is a concurrency token.
         // SQL Server generates its value.

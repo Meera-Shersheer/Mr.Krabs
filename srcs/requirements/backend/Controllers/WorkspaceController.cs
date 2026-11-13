@@ -43,7 +43,7 @@ public class WorkspacesController : ControllerBase
             })
             .FirstOrDefaultAsync();
         if (personalWorkspace is null)
-            return NotFound();
+            return NotFound("personal Workspace not found.");
         return Ok(personalWorkspace);  
     }
 

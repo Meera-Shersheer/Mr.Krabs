@@ -35,10 +35,20 @@ var builder = WebApplication.CreateBuilder(args);
 
 
 // Each method registers services that ASP.NET Core can provide to your application through Dependency Injection.
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
-
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
@@ -46,7 +56,6 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 	options.Lockout.MaxFailedAccessAttempts = 5; // Lock out after 5 failed logins
 	options.Lockout.AllowedForNewUsers = true; // Ensure this applies to everyone
 }).AddEntityFrameworkStores<AppDbContext>();
-
 
 builder.Services.AddAuthentication(options =>
 {
@@ -68,15 +77,6 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("Frontend", policy =>
-    {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
-});
 builder.Services.AddSwaggerGen();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddControllers();
@@ -87,14 +87,15 @@ var app = builder.Build();
 
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
 
+// Applies your configured CORS policy to requests.
+app.UseCors("Frontend");
+
 // Identifies the user based on authentication information, such as a JWT or cookie and builds the user's identity
 app.UseAuthentication();
 
 // Checks whether the identified user has permission to access a resource.
 app.UseAuthorization();
 
-// Applies your configured CORS policy to requests.
-app.UseCors("Frontend");
 app.UseSwagger();
 app.UseSwaggerUI();
 
