@@ -163,9 +163,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         // User -> SavingGoalContribution: prevent a second cascade path through the user
         modelBuilder.Entity<SavingGoalContribution>()
-            .HasOne(c => c.ApplicationUser)
+            .HasOne(c => c.CreatedByUser)
             .WithMany(u => u.Contributions)
-            .HasForeignKey(c => c.ApplicationUserId)
+            .HasForeignKey(c => c.CreatedByUserId)
             .OnDelete(DeleteBehavior.NoAction);
 
         // SavingGoal -> SavingGoalContribution: deleting a goal deletes its contributions
