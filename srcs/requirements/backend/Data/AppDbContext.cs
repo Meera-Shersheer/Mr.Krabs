@@ -216,7 +216,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // Configure the MonthlyLimit column.
         modelBuilder.Entity<Budget>()
             .Property(b => b.MonthlyLimit)
-            .HasPrecision(18, 2);            
+            .HasPrecision(18, 2);  
+
+        // A database constraint protects against the race condition, 
+        // although the endpoint have checks but the requests can 
+        // arrive at the same time and therefore bypass them
+        modelBuilder.Entity<Budget>()
+            .HasIndex(b => new { b.WorkspaceId, b.CategoryId, b.Date })
+            .IsUnique();    
     }
 }
 

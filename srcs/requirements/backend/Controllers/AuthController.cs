@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using backend.Data;
 
-namespace fintracker.API.Controllers;
+namespace backend.Controllers;
 
 
 [ApiController]

@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using backend.Models;
 using backend.Data;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 
 namespace backend.Controllers;
 
+[Authorize]
 [Route("/api/workspaces/{workspaceId}/budgets")]
 [ApiController]
 public class BudgetsController : ControllerBase
@@ -117,7 +119,72 @@ public class BudgetsController : ControllerBase
     }
 
     // POST /api/workspaces/{workspaceId}/budgets
-    // [HttpPost]
+    [HttpPost]
+	public async Task <ActionResult<BudgetDto>> CreateBudget(int workspaceId, CreateBudgetDto d)
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var memberExists = await _context.WorkspaceMembers
+            .AnyAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (memberExists is false)
+            return Forbid();
+		var category = await _context.Categories
+			.FirstOrDefaultAsync(c =>
+				c.Name == d.CategoryName &&
+				c.WorkspaceId == workspaceId);
+		if (category is null)            
+			return NotFound("Category not found.");
+        if (d.Date.Day != 1)
+            return BadRequest("Day should be 1");   
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (d.Date < today.AddYears(-50) || d.Date > today.AddYears(50))
+            return BadRequest("year out of range");   
+        var budget = await _context.Budgets
+            .AnyAsync(b =>
+                b.WorkspaceId == workspaceId &&
+                b.CategoryId == category.Id &&
+                b.Date == d.Date);
+        if (budget is true)
+            return Conflict("Budget already exist for this category and date");
+        var newBudget = new Budget
+        {
+            CategoryId = category.Id,
+            MonthlyLimit = d.MonthlyLimit,
+            Date = d.Date,
+            WorkspaceId = workspaceId,
+            CreatedByUserId = currentUser.Id    
+        };  
+        _context.Budgets.Add(newBudget);
+        await _context.SaveChangesAsync();
+        var amountSpent = await _context.Transactions
+                .Where(t => 
+                t.WorkspaceId == newBudget.WorkspaceId &&
+                t.CategoryId == newBudget.CategoryId &&
+                t.Type == TransactionType.Expense &&
+                t.Date.Year == newBudget.Date.Year &&
+                t.Date.Month == newBudget.Date.Month)
+                .SumAsync(t => t.Amount);
+        var remainingAmount = newBudget.MonthlyLimit - amountSpent;
+        var budgetDto = new BudgetDto
+        {
+            Id = newBudget.Id,
+            CategoryId = newBudget.CategoryId,
+            CategoryName = category.Name,
+            AmountSpent = amountSpent,
+            RemainingAmount = remainingAmount
+        };
+		return CreatedAtAction(
+			nameof(GetBudgetById),
+			new {workspaceId = workspaceId, id = budgetDto.Id},
+			budgetDto);        
+    }
 
 
     // PUT /api/workspaces/{workspaceId}/budgets/{id}
