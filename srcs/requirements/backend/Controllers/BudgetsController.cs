@@ -188,9 +188,84 @@ public class BudgetsController : ControllerBase
 
 
     // PUT /api/workspaces/{workspaceId}/budgets/{id}
-    // [HttpPut("{id}")]
+    [HttpPut("{id}")]
+	public async Task <IActionResult> UpdateBudget(int workspaceId, int id, UpdateBudgetDto d)
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var member = await _context.WorkspaceMembers
+            .FirstOrDefaultAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (member is null)
+            return Forbid();
+        var budget = await _context.Budgets
+            .FirstOrDefaultAsync(b => 
+            b.WorkspaceId == workspaceId &&
+            b.Id == id);
+        if (budget is null)
+            return NotFound("budget not found");
+        if (!(budget.CreatedByUserId == currentUser.Id || member.Role == WorkspaceRole.Owner)) 
+            return Forbid();           
+		var category = await _context.Categories
+			.FirstOrDefaultAsync(c =>
+				c.Name == d.CategoryName &&
+				c.WorkspaceId == workspaceId);
+		if (category is null)            
+			return NotFound("Category not found.");
+        if (d.Date.Day != 1)
+            return BadRequest("Day should be 1");   
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (d.Date < today.AddYears(-50) || d.Date > today.AddYears(50))
+            return BadRequest("year out of range");   
+        var dubBudget = await _context.Budgets
+            .AnyAsync(b =>
+                b.WorkspaceId == workspaceId &&
+                b.CategoryId == category.Id &&
+                b.Date == d.Date &&
+                b.Id != id);
+        if (dubBudget is true)
+            return Conflict("Budget already exist for this category and date");
+        budget.CategoryId = category.Id;
+        budget.MonthlyLimit = d.MonthlyLimit;
+        budget.Date = d.Date;
+        await _context.SaveChangesAsync();
+        return NoContent();        
+    }
 
 
     // DELETE /api/workspaces/{workspaceId}/budgets/{id}
-	// [HttpDelete("{id}")]
+	[HttpDelete("{id}")]
+	public async Task <IActionResult> DeleteBudget(int workspaceId, int id)
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var workspaceExists = await _context.Workspaces
+        .AnyAsync(w => w.Id == workspaceId);
+        if (workspaceExists is false)
+            return NotFound("Workspace not found.");
+        var member = await _context.WorkspaceMembers
+            .FirstOrDefaultAsync(member =>
+                member.UserId == currentUser.Id &&
+                member.WorkspaceId == workspaceId);
+        if (member is null)
+            return Forbid();
+        var budget = await _context.Budgets
+            .FirstOrDefaultAsync(b => 
+            b.WorkspaceId == workspaceId &&
+            b.Id == id);
+        if (budget is null)
+            return NotFound("budget not found");
+        if (!(budget.CreatedByUserId == currentUser.Id || member.Role == WorkspaceRole.Owner)) 
+            return Forbid();           
+        _context.Budgets.Remove(budget);
+        await _context.SaveChangesAsync();
+        return NoContent();        
+    }
 }
