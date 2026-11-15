@@ -42,6 +42,7 @@ public class AuthController : ControllerBase
 		var result = await _userManager.CreateAsync(newUser, request.Password);
 		if (result.Succeeded)
 		{
+			await _userManager.AddToRoleAsync(newUser, "User");
 			// in the dto we communicate with json so the return statment should be formated as json
 			return Ok(new { message = "Created successfully" });
 			// this statement was causing the issue
@@ -66,7 +67,7 @@ public class AuthController : ControllerBase
 				await _userManager.ResetAccessFailedCountAsync(user);
 
 				// Generate both tokens
-				var token = GenerateJwtToken(user);
+				var token = await GenerateJwtToken(user);
 				var refreshToken = GenerateRefreshToken();
 
 				// _ is for disarding the variable and not show a variable
@@ -101,10 +102,11 @@ public class AuthController : ControllerBase
 		return Unauthorized(new {message = "Invalid Credentials"});
 	}
 
-	private string GenerateJwtToken(ApplicationUser user)
+	private async Task<string> GenerateJwtToken(ApplicationUser user)
 	{
 		var jwtSettings = _config.GetSection("Jwt");
 		var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
+
 
 		var claims = new List<Claim>
 		{
@@ -113,6 +115,11 @@ public class AuthController : ControllerBase
 			new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
 		};
 
+		var userRoles = await _userManager.GetRolesAsync(user);
+		foreach (var role in userRoles)
+		{
+			claims.Add(new Claim(ClaimTypes.Role, role));
+		}
 		var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
 		var token = new JwtSecurityToken(
@@ -202,7 +209,7 @@ public class AuthController : ControllerBase
 		// Calculate the new expiration date (UtcNow + validity days).
 		// Update the user entity and save it via _userManager.UpdateAsync(user).
 
-		var newJwtToken = GenerateJwtToken(user);
+		var newJwtToken = await GenerateJwtToken(user);
 		var newRefreshToken = GenerateRefreshToken();
 		_ = int.TryParse(_config["Jwt:RefreshTokenValidityInDays"] ?? "7", out int validityDays);
 		user.RefreshToken = newRefreshToken;

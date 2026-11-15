@@ -9,4 +9,5 @@ public record class AuthResponseDto
 	public string RefreshToken { get; set; }
 	public required string Email {get; init;}
 	public required string Username {get; init;}
+	public IList<string> Roles { get; init; } = [];
 }
