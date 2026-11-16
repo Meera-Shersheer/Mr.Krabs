@@ -6,10 +6,10 @@ public class WorkspaceInvitationDto
 {
     public int Id { get; set; }
     public int WorkspaceId { get; set; }
-    public string WorkspaceName { get; set; } = string.Empty;
-    public string InviterUserId { get; set; } = string.Empty;
-    public string InviterName { get; set; } = string.Empty;    
-    public string InviteeEmail { get; set; } = string.Empty;
+    public required string WorkspaceName { get; set; }
+    public required string InviterUserId { get; set; }
+    public required string InviterName { get; set; }
+    public required string InviteeEmail { get; set; }
     public InvitationStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
 }

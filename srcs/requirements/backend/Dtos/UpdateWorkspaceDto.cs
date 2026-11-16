@@ -1,4 +1,3 @@
-
 using System.ComponentModel.DataAnnotations;
 
 namespace backend.Dtos;
@@ -6,6 +5,6 @@ namespace backend.Dtos;
 public class UpdateWorkspaceDto
 {
     [Required]
-    [StringLength(100)]
-    public string Name { get; set; } = string.Empty;
+    [StringLength(100, MinimumLength = 2)]
+    public required string Name { get; set; }
 }

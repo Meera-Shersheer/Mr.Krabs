@@ -3,8 +3,6 @@ using backend.Models;
 
 namespace backend.Dtos;
 
-// the Dto coming from the frontend
-
 public class UpdateTransactionDto
 {
     [Required]
@@ -18,10 +16,8 @@ public class UpdateTransactionDto
     [Range(typeof(decimal), "0.01", "1000000")]
     public decimal Amount { get; set; }
 
-    [Required]
     public DateOnly Date { get; set; }
 
-    [Required]
+    [EnumDataType(typeof(TransactionType))]
     public TransactionType Type { get; set; }
 }
-

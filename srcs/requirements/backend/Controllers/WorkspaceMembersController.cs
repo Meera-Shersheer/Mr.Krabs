@@ -47,6 +47,8 @@ public class WorkspaceMembersController : ControllerBase
                 Id = member.Id,
                 WorkspaceId = member.WorkspaceId,
                 UserId = member.UserId,
+                Name = member.User.FullName,
+                Email = member.User.Email!,                
                 Role = member.Role,
                 JoinedAt = member.JoinedAt
             })    
@@ -81,6 +83,8 @@ public class WorkspaceMembersController : ControllerBase
                 Id = member.Id,
                 WorkspaceId = member.WorkspaceId,
                 UserId = member.UserId,
+                Name = member.User.FullName,
+                Email = member.User.Email!,                 
                 Role = member.Role,
                 JoinedAt = member.JoinedAt
             })    

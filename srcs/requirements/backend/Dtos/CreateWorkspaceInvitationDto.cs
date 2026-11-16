@@ -1,7 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 
 namespace backend.Dtos;
 
 public class CreateWorkspaceInvitationDto
 {
-    public string InviteeEmail { get; set; } = string.Empty;
+    [Required]
+    [EmailAddress]
+    [StringLength(256)]
+    public required string InviteeEmail { get; set; }
 }

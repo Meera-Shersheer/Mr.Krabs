@@ -8,7 +8,11 @@ public class WorkspaceMemberDto
 
     public int WorkspaceId { get; set; }
 
-    public string UserId { get; set; } = string.Empty;
+    public required string UserId { get; set; }
+
+    public required string Name { get; set; }
+
+    public required string Email { get; set; }
 
     public WorkspaceRole Role { get; set; }
 

@@ -58,11 +58,16 @@ public class WorkspaceInvitationsController : ControllerBase
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)
-            return NotFound("Workspace not found.");               
+            return NotFound("Workspace not found.");
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isOwner)
+            return Forbid();                           
         var workspaceInvitations = await _context.WorkspaceInvitations
-            .Where(i => 
-            i.WorkspaceId == workspaceId &&
-            i.InviterUserId == currentUser.Id) // in the POST method, only the owner can send invitations
+            .Where(i => i.WorkspaceId == workspaceId)
             .OrderByDescending(i => i.CreatedAt)
             .Select(i => new WorkspaceInvitationDto
             {
@@ -109,7 +114,12 @@ public class WorkspaceInvitationsController : ControllerBase
             .FirstOrDefaultAsync();
         if (workspaceInvitation is null)
             return NotFound("Workspace invitation not found.");
-        if (workspaceInvitation.InviterUserId != currentUser.Id)
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isOwner)
             return Forbid();
         return Ok(workspaceInvitation);          
     }
@@ -218,6 +228,8 @@ public class WorkspaceInvitationsController : ControllerBase
             Id = workspaceMember.Id,
             WorkspaceId = workspaceMember.WorkspaceId,
             UserId = workspaceMember.UserId,
+            Name = workspaceMember.User.FullName,
+            Email = workspaceMember.User.Email!,
             Role = workspaceMember.Role,
             JoinedAt = workspaceMember.JoinedAt
         };
@@ -267,7 +279,12 @@ public class WorkspaceInvitationsController : ControllerBase
             .FirstOrDefaultAsync(i => i.WorkspaceId == workspaceId && i.Id == id);
         if (invitation is null)
             return NotFound("invitation not found");
-        if (invitation.InviterUserId != currentUser.Id)
+        var isOwner = await _context.WorkspaceMembers
+            .AnyAsync(m =>
+                m.WorkspaceId == workspaceId &&
+                m.UserId == currentUser.Id &&
+                m.Role == WorkspaceRole.Owner);
+        if (!isOwner)
             return Forbid();
         if (invitation.Status != InvitationStatus.Pending)
             return Conflict("Only pending invitations can be cancelled.");

@@ -1,7 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 
 namespace backend.Dtos;
 
 public class CreateWorkspaceDto
 {
-    public string Name { get; set; } = string.Empty;
+    [Required]
+    [StringLength(100, MinimumLength = 2)]
+    public required string Name { get; set; }
 }

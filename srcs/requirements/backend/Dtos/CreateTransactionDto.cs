@@ -17,10 +17,11 @@ public class CreateTransactionDto
     public decimal Amount { get; set; }
 
     [Required]
-    public DateOnly Date { get; set; }
+    public required DateOnly Date { get; set; }
 
     [Required]
-    public TransactionType Type { get; set; }
+    [EnumDataType(typeof(TransactionType))]
+    public required TransactionType Type { get; set; }
 }
 
 

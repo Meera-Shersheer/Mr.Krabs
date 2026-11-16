@@ -39,6 +39,7 @@ public class WorkspacesController : ControllerBase
                 Id = member.Workspace.Id,
                 Name = member.Workspace.Name,
                 Type = member.Workspace.Type,
+                IsOwner = member.Role == WorkspaceRole.Owner,
                 CreatedAt = member.Workspace.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -65,6 +66,7 @@ public class WorkspacesController : ControllerBase
                 Id = member.Workspace.Id,
                 Name = member.Workspace.Name,
                 Type = member.Workspace.Type,
+                IsOwner = member.Role == WorkspaceRole.Owner,
                 CreatedAt = member.Workspace.CreatedAt                
             })
             .ToListAsync(); 
@@ -92,6 +94,7 @@ public class WorkspacesController : ControllerBase
                 Id = member.Workspace.Id,
                 Name = member.Workspace.Name,
                 Type = member.Workspace.Type,
+                IsOwner = member.Role == WorkspaceRole.Owner,
                 CreatedAt = member.Workspace.CreatedAt                
             })
             .FirstOrDefaultAsync();
@@ -127,6 +130,7 @@ public class WorkspacesController : ControllerBase
             Id = workspace.Id,
             Name = workspace.Name,
             Type = workspace.Type,
+            IsOwner = member.Role == WorkspaceRole.Owner,
             CreatedAt = workspace.CreatedAt               
         };
         return CreatedAtAction(
