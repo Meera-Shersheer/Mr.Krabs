@@ -52,7 +52,7 @@ public class SavingGoalsController : ControllerBase
 				Name = SavingGoalRow.Name,
 				TargetAmount = SavingGoalRow.TargetAmount,
 				SavedAmount = SavingGoalRow.SavedAmount,
-				IsOwner = SavingGoalRow.CreatedByUserId == currentUser.Id
+				CreatedByUserId = SavingGoalRow.CreatedByUserId
 			})
 			.ToListAsync();
 		// ToListAsync() returns an empty list if no goals match, which returns 200 OK with []
@@ -86,7 +86,7 @@ public class SavingGoalsController : ControllerBase
 				Name = SavingGoalRow.Name,
 				TargetAmount = SavingGoalRow.TargetAmount,
 				SavedAmount = SavingGoalRow.SavedAmount,
-				IsOwner = SavingGoalRow.CreatedByUserId == currentUser.Id
+				CreatedByUserId = SavingGoalRow.CreatedByUserId
 			})
 			.FirstOrDefaultAsync();	
 		if (savingGoal is null)
@@ -133,7 +133,7 @@ public class SavingGoalsController : ControllerBase
 			Name = savingGoal.Name,
 			TargetAmount = savingGoal.TargetAmount,
 			SavedAmount = savingGoal.SavedAmount,
-			IsOwner = true			
+			CreatedByUserId = savingGoal.CreatedByUserId		
 		};
 		return CreatedAtAction(
 			nameof(GetSavingGoalById),

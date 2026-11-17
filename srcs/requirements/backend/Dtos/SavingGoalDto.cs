@@ -6,5 +6,5 @@ public class SavingGoalDto
     public required string Name { get; set; }
     public decimal TargetAmount { get; set; }
     public decimal SavedAmount { get; set; }
-    public bool IsOwner { get; set; }
+    public required string CreatedByUserId { get; set; }
 }
