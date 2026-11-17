@@ -40,7 +40,8 @@ public class WorkspacesController : ControllerBase
                 Name = member.Workspace.Name,
                 Type = member.Workspace.Type,
                 IsOwner = member.Role == WorkspaceRole.Owner,
-                CreatedAt = member.Workspace.CreatedAt
+                CreatedAt = member.Workspace.CreatedAt,
+                RowVersion = member.Workspace.RowVersion
             })
             .FirstOrDefaultAsync();
         if (personalWorkspace is null)
@@ -67,7 +68,8 @@ public class WorkspacesController : ControllerBase
                 Name = member.Workspace.Name,
                 Type = member.Workspace.Type,
                 IsOwner = member.Role == WorkspaceRole.Owner,
-                CreatedAt = member.Workspace.CreatedAt                
+                CreatedAt = member.Workspace.CreatedAt,
+                RowVersion = member.Workspace.RowVersion                
             })
             .ToListAsync(); 
         return Ok(OrgWorkspaces); 
@@ -95,7 +97,8 @@ public class WorkspacesController : ControllerBase
                 Name = member.Workspace.Name,
                 Type = member.Workspace.Type,
                 IsOwner = member.Role == WorkspaceRole.Owner,
-                CreatedAt = member.Workspace.CreatedAt                
+                CreatedAt = member.Workspace.CreatedAt,
+                RowVersion = member.Workspace.RowVersion                
             })
             .FirstOrDefaultAsync();
         if (workspace is null)
@@ -125,13 +128,16 @@ public class WorkspacesController : ControllerBase
         _context.Workspaces.Add(workspace);
         _context.WorkspaceMembers.Add(member);
         await _context.SaveChangesAsync();
+        // SQL Server generates the initial RowVersion when the workspace is inserted.
+        // EF Core retrieves it after SaveChangesAsync().
         var workspaceDto = new WorkspaceDto
         {
             Id = workspace.Id,
             Name = workspace.Name,
             Type = workspace.Type,
             IsOwner = member.Role == WorkspaceRole.Owner,
-            CreatedAt = workspace.CreatedAt               
+            CreatedAt = workspace.CreatedAt,
+            RowVersion = workspace.RowVersion               
         };
         return CreatedAtAction(
             nameof(GetWorkspaceById),
@@ -160,16 +166,30 @@ public class WorkspacesController : ControllerBase
             .Select(member => member.Workspace)
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return Forbid(); // User is not the workspace owner              
+            return Forbid(); // User is not the workspace owner   
+        if (w.RowVersion is null || w.RowVersion.Length == 0)
+            return BadRequest("Workspace version is required.");
+        // telling ef core to use the version received from the frontend
+        _context.Entry(workspace)
+            .Property(ws => ws.RowVersion)
+            .OriginalValue = w.RowVersion;                       
         workspace.Name = w.Name;
-        await _context.SaveChangesAsync();   
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("Workspace was modified by another request. Please refresh and try again.");
+        }        
         return NoContent();            
     }
 
     // Delete an organization workspace
     // user cant delete a personal workspace
+    // DELETE /api/workspaces/{id}?rowVersion=...
     [HttpDelete("{id}")]
-    public async Task<IActionResult>  DeleteWorkspace(int id)
+    public async Task<IActionResult>  DeleteWorkspace(int id, [FromQuery] byte[] rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -187,10 +207,23 @@ public class WorkspacesController : ControllerBase
             .Select(member => member.Workspace)
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return Forbid(); // User is not the workspace owner or  not org workspace              
-        _context.Workspaces.Remove(workspace);
-        await _context.SaveChangesAsync();   
-        return NoContent();            
+            return Forbid(); // User is not the workspace owner or  not org workspace  
+        if (rowVersion is null || rowVersion.Length == 0)
+            return BadRequest("Workspace version is required.");
+        // Use the version received from the frontend
+        _context.Entry(workspace)
+            .Property(ws => ws.RowVersion)
+            .OriginalValue = rowVersion;
+        try
+        {
+            _context.Workspaces.Remove(workspace);
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("Workspace was modified or deleted by another request. Please refresh and try again.");
+        }
+        return NoContent();           
     }        
 
 }

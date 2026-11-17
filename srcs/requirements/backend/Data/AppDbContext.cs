@@ -62,6 +62,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(s => s.SavedAmount)
             .HasPrecision(18, 2);
 
+        modelBuilder.Entity<Workspace>()
+            .Property(w => w.RowVersion)
+            .IsRowVersion();
+
         // OnDelete() tells EF Core what should happen to related database records 
         // when the record on the principal (parent) side is deleted.
         // Workspace -> WorkspaceMember: deleting a workspace deletes its memberships

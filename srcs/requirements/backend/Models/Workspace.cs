@@ -1,4 +1,6 @@
 
+using System.ComponentModel.DataAnnotations;
+
 namespace backend.Models;
 
 public enum WorkspaceType
@@ -9,9 +11,11 @@ public enum WorkspaceType
 
 public class Workspace
 {
+    public byte[] RowVersion { get; set; } = null!;
+
     public int Id { get; set; }
 
-    public string Name { get; set; } = string.Empty;
+    public required string Name { get; set; }
 
     public WorkspaceType Type { get; set; }
 
