@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using backend.Models;
 using backend.Data;
 using backend.Dtos;
+using Microsoft.Data.SqlClient;
 
 namespace backend.Controllers;
 
@@ -46,7 +47,8 @@ public class CategoriesController : ControllerBase
                 Id = categoryRow.Id,
                 WorkspaceId = categoryRow.WorkspaceId,
                 CreatedByUserId = categoryRow.CreatedByUserId,
-                Name = categoryRow.Name
+                Name = categoryRow.Name,
+                RowVersion = categoryRow.RowVersion
             })
             .ToListAsync();
         return Ok(categories);
@@ -77,7 +79,8 @@ public class CategoriesController : ControllerBase
                 Id = categoryRow.Id,
                 WorkspaceId = categoryRow.WorkspaceId,
                 CreatedByUserId = categoryRow.CreatedByUserId,
-                Name = categoryRow.Name
+                Name = categoryRow.Name,
+                RowVersion = categoryRow.RowVersion
             })
             .FirstOrDefaultAsync();
         if (category is null)
@@ -115,13 +118,24 @@ public class CategoriesController : ControllerBase
             Name = c.Name        
         };
         _context.Categories.Add(category);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqlException sqlException &&
+                (sqlException.Number == 2601 ||
+                sqlException.Number == 2627))
+        {
+            return Conflict("Category already exists.");
+        }
         var categoryDto = new CategoryDto
         {
             Id = category.Id,
             WorkspaceId = category.WorkspaceId,
             CreatedByUserId = category.CreatedByUserId,
-            Name = category.Name        
+            Name = category.Name,
+            RowVersion = category.RowVersion        
         };
 		return CreatedAtAction(
 			nameof(GetCategoryById),
@@ -166,15 +180,21 @@ public class CategoriesController : ControllerBase
                 existing.Name == c.Name &&
                 existing.Id != id);
         if (categoryExists)
-            return Conflict("Category already exists.");    
+            return Conflict("Category already exists."); 
+        if (c.RowVersion is null || c.RowVersion.Length != 8)
+            return BadRequest("Invalid category RowVersion."); 
+        _context.Entry(category)
+            .Property(c => c.RowVersion)
+            .OriginalValue = c.RowVersion;                  
         category.Name = c.Name;
-        await _context.SaveChangesAsync();
-        return NoContent(); 
+        if (!await TrySaveChangesAsync())
+            return Conflict("This category was modified by another request.");
+        return NoContent();
     }
 
 	// // DELETE /api/workspaces/{workspaceId}/categories/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteCategory(int workspaceId, int id)
+	public async Task <IActionResult> DeleteCategory(int workspaceId, int id, [FromQuery] byte[] rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -208,10 +228,27 @@ public class CategoriesController : ControllerBase
         var hasBudgets = await _context.Budgets
             .AnyAsync(b => b.CategoryId == id);
         if (hasTransactions || hasBudgets)
-            return Conflict("Cannot delete a category associated with transactions or budgets.");            
+            return Conflict("Cannot delete a category associated with transactions or budgets.");   
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("Invalid category RowVersion.");
+        _context.Entry(category)
+            .Property(c => c.RowVersion)
+            .OriginalValue = rowVersion;                         
         _context.Categories.Remove(category);
-        await _context.SaveChangesAsync();      
-        return NoContent();         
+        if (!await TrySaveChangesAsync())
+            return Conflict("This category was modified by another request.");
+        return NoContent();      
     }    
-
+    private async Task<bool> TrySaveChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    } 
 }

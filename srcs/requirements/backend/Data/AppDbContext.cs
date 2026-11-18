@@ -136,11 +136,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(u => u.CreatedCategories)
             .HasForeignKey(c => c.CreatedByUserId)
             .OnDelete(DeleteBehavior.NoAction);
-            
+
         // ensures unique category name per WorkspaceId
         modelBuilder.Entity<Category>()
             .HasIndex(c => new { c.WorkspaceId, c.Name })
             .IsUnique();
+
+        modelBuilder.Entity<Category>()
+            .Property(i => i.RowVersion)
+            .IsRowVersion();            
 
         // Workspace -> Transaction: deleting a workspace deletes its transactions
         modelBuilder.Entity<Transaction>()

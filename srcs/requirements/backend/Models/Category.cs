@@ -11,6 +11,7 @@ public class Category
 
     public string CreatedByUserId { get; set; } = string.Empty;
     public ApplicationUser CreatedByUser { get; set; } = null!;
+    public byte[] RowVersion { get; set; } = null!;
 
     public ICollection<Transaction> Transactions { get; set; }
         = new List<Transaction>();

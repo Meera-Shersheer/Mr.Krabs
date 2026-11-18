@@ -306,7 +306,7 @@ public class WorkspaceInvitationsController : ControllerBase
     // owner cancels an invitation
     // DELETE /api/workspaces/{workspaceId}/invitations/{id}
     [HttpDelete("workspaces/{workspaceId}/invitations/{id}")]
-    public async Task<IActionResult>  DeleteWorkspaceInvitation(int workspaceId, int id, byte[] rowVersion)
+    public async Task<IActionResult>  DeleteWorkspaceInvitation(int workspaceId, int id, [FromQuery] byte[] rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
