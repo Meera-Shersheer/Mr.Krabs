@@ -62,7 +62,8 @@ public class TransactionsController : ControllerBase
                 WorkspaceId = TransactionRow.WorkspaceId,
 				CategoryId = TransactionRow.CategoryId,
 				CategoryName = TransactionRow.Category.Name,
-                CreatedByUserId = TransactionRow.CreatedByUserId
+                CreatedByUserId = TransactionRow.CreatedByUserId,
+				RowVersion = TransactionRow.RowVersion
 
 			}).ToListAsync();
 		// ok method creates and returns OkObjectResult containing transactions
@@ -100,7 +101,8 @@ public class TransactionsController : ControllerBase
                 WorkspaceId = t.WorkspaceId,
                 CategoryId = t.CategoryId,
                 CategoryName = t.Category.Name,
-                CreatedByUserId = t.CreatedByUserId
+                CreatedByUserId = t.CreatedByUserId,
+				RowVersion  = t.RowVersion 
             })
             .FirstOrDefaultAsync();
         if (transaction is null)
@@ -155,7 +157,8 @@ public class TransactionsController : ControllerBase
 			WorkspaceId = transaction.WorkspaceId,
 			CategoryId = transaction.CategoryId,
 			CategoryName = transaction.Category.Name,
-			CreatedByUserId = transaction.CreatedByUserId			
+			CreatedByUserId = transaction.CreatedByUserId,
+			RowVersion = transaction.RowVersion 			
 		};
 		return CreatedAtAction(
 			nameof(GetTransactionById),
@@ -201,19 +204,25 @@ public class TransactionsController : ControllerBase
         if (!isCreator && !isOwner)
             return Forbid();
 		if (d.Date > DateOnly.FromDateTime(DateTime.UtcNow))
-    		return BadRequest("Transaction date cannot be in the future.");				
+    		return BadRequest("Transaction date cannot be in the future.");
+		if (d.RowVersion is null || d.RowVersion.Length != 8)
+			return BadRequest("Invalid transaction RowVersion.");	
+		_context.Entry(TransactionRow)
+			.Property(t => t.RowVersion)
+			.OriginalValue = d.RowVersion;					
 		TransactionRow.Name = d.Name;
 		TransactionRow.CategoryId = category.Id;
 		TransactionRow.Amount = d.Amount;
 		TransactionRow.Date = d.Date;
 		TransactionRow.Type = d.Type;
-		await _context.SaveChangesAsync();
+		if (!await TrySaveChangesAsync())
+			return Conflict("This transaction was modified by another request.");
 		return NoContent();
 	}
 
 	// /api/workspaces/{workspaceId}/transactions/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteTransaction(int workspaceId, int id)
+	public async Task <IActionResult> DeleteTransaction(int workspaceId, int id, byte[] rowVersion)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
@@ -242,10 +251,28 @@ public class TransactionsController : ControllerBase
                 m.Role == WorkspaceRole.Owner);
         if (!isCreator && !isOwner)
             return Forbid();
+		if (rowVersion is null || rowVersion.Length != 8)
+			return BadRequest("Invalid transaction RowVersion.");			
+		_context.Entry(TransactionRow)
+			.Property(t => t.RowVersion)
+			.OriginalValue = rowVersion;
 		_context.Transactions.Remove(TransactionRow);
-		await _context.SaveChangesAsync();
+		if (!await TrySaveChangesAsync())
+			return Conflict("This transaction was modified by another request.");
 		return NoContent();
 	}
+    private async Task<bool> TrySaveChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    } 	
 }
 
 

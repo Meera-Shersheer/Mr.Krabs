@@ -122,6 +122,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             })
             .IsUnique()
             .HasFilter("[Status] = 0");
+
         // Workspace -> Category: deleting a workspace deletes its categories
         modelBuilder.Entity<Category>()
             .HasOne(c => c.Workspace)
@@ -135,7 +136,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(u => u.CreatedCategories)
             .HasForeignKey(c => c.CreatedByUserId)
             .OnDelete(DeleteBehavior.NoAction);
-
+            
+        // ensures unique category name per WorkspaceId
+        modelBuilder.Entity<Category>()
+            .HasIndex(c => new { c.WorkspaceId, c.Name })
+            .IsUnique();
 
         // Workspace -> Transaction: deleting a workspace deletes its transactions
         modelBuilder.Entity<Transaction>()
@@ -143,11 +148,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(w => w.Transactions)
             .HasForeignKey(t => t.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
-
-        // ensures unique category name per WorkspaceId
-        modelBuilder.Entity<Category>()
-            .HasIndex(c => new { c.WorkspaceId, c.Name })
-            .IsUnique();
 
         // User -> Transaction: prevent deleting a user from cascading through their created transactions
         modelBuilder.Entity<Transaction>()
@@ -162,7 +162,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(c => c.Transactions) // One category can be associated with many transactions
             .HasForeignKey(t => t.CategoryId) // CategoryId identifies the referenced category.
             .OnDelete(DeleteBehavior.NoAction);
-
+        
+        modelBuilder.Entity<Transaction>()
+            .Property(i => i.RowVersion)
+            .IsRowVersion();
 
         // Workspace -> SavingGoal: deleting a workspace deletes its saving goals
         modelBuilder.Entity<SavingGoal>()

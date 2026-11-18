@@ -228,6 +228,8 @@ public class WorkspaceInvitationsController : ControllerBase
                 m.UserId == currentUser.Id);
         if (alreadyMember)
             return Conflict("You are already a member of this workspace."); 
+        if (dto.RowVersion is null || dto.RowVersion.Length != 8)
+            return BadRequest("Invalid workspace invitation RowVersion.");            
         _context.Entry(invitation)
             .Property(i => i.RowVersion)
             .OriginalValue = dto.RowVersion;    
@@ -290,6 +292,8 @@ public class WorkspaceInvitationsController : ControllerBase
             return Forbid();
         if (invitation.Status != InvitationStatus.Pending)
             return Conflict("This invitation is no longer pending.");
+        if (dto.RowVersion is null || dto.RowVersion.Length != 8)
+            return BadRequest("Invalid workspace invitation RowVersion.");               
         _context.Entry(invitation)
             .Property(i => i.RowVersion)
             .OriginalValue = dto.RowVersion;
@@ -326,8 +330,8 @@ public class WorkspaceInvitationsController : ControllerBase
             return Conflict("Only pending invitations can be cancelled.");
         // consider keeping the invitation and changing its status to cancel 
         // invitation.Status = InvitationStatus.Cancelled;
-        if (rowVersion is null || rowVersion.Length == 0)
-            return BadRequest("A valid RowVersion is required.");
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("Invalid workspace invitation RowVersion.");   
         _context.Entry(invitation)
             .Property(i => i.RowVersion)
             .OriginalValue = rowVersion;

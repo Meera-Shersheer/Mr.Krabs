@@ -14,6 +14,6 @@ public class WorkspaceDto
 
     public DateTime CreatedAt { get; set; }
 
-    public byte[] RowVersion { get; set; } = null!;
+    public required byte[] RowVersion { get; set; }
 
 }

@@ -129,6 +129,10 @@ public class WorkspaceMembersController : ControllerBase
                 member.Role == WorkspaceRole.Member);
         if (newOwner is null)
             return NotFound("Target user is not a member of this workspace.");
+		if (dto.CurrentOwnerRowVersion is null || dto.CurrentOwnerRowVersion.Length != 8)
+			return BadRequest("Invalid CurrentOwner RowVersion.");	          
+		if (dto.NewOwnerRowVersion is null || dto.NewOwnerRowVersion.Length != 8)
+			return BadRequest("Invalid NewOwner RowVersion.");	                 
         _context.Entry(currentOwner)
             .Property(member => member.RowVersion)
             .OriginalValue = dto.CurrentOwnerRowVersion;
@@ -175,8 +179,8 @@ public class WorkspaceMembersController : ControllerBase
                 member.Role == WorkspaceRole.Member);
         if (workspaceMember is null)
             return NotFound("workspace Member not found"); 
-        if (rowVersion is null || rowVersion.Length == 0)
-            return BadRequest("A valid RowVersion is required.");
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("Invalid workspace Member RowVersion.");
         _context.Entry(workspaceMember)
             .Property(member => member.RowVersion)
             .OriginalValue = rowVersion;
@@ -208,8 +212,8 @@ public class WorkspaceMembersController : ControllerBase
                 member.Role == WorkspaceRole.Member);
         if (workspaceMember is null)
             return NotFound("workspace Member not found"); 
-        if (rowVersion is null || rowVersion.Length == 0)
-            return BadRequest("A valid RowVersion is required.");
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("Invalid workspace Member RowVersion.");
         _context.Entry(workspaceMember)
             .Property(member => member.RowVersion)
             .OriginalValue = rowVersion;

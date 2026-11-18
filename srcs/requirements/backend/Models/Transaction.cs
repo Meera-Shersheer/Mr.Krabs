@@ -22,4 +22,5 @@ public class Transaction
     // who created this transaction
     public string CreatedByUserId { get; set; } = string.Empty;
     public ApplicationUser CreatedByUser { get; set; } = null!;
+    public byte[] RowVersion { get; set; } = null!;
 }

@@ -167,8 +167,8 @@ public class WorkspacesController : ControllerBase
             .FirstOrDefaultAsync();
         if (workspace is null)
             return Forbid(); // User is not the workspace owner   
-        if (w.RowVersion is null || w.RowVersion.Length == 0)
-            return BadRequest("Workspace version is required.");
+		if (w.RowVersion is null || w.RowVersion.Length != 8)
+			return BadRequest("Invalid workspace RowVersion.");	
         // telling ef core to use the version received from the frontend
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)
@@ -208,8 +208,8 @@ public class WorkspacesController : ControllerBase
             .FirstOrDefaultAsync();
         if (workspace is null)
             return Forbid(); // User is not the workspace owner or  not org workspace  
-        if (rowVersion is null || rowVersion.Length == 0)
-            return BadRequest("Workspace version is required.");
+        if (rowVersion is null || rowVersion.Length != 8)
+			return BadRequest("Invalid workspace RowVersion.");	
         // Use the version received from the frontend
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)

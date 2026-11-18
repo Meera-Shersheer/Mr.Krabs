@@ -20,4 +20,6 @@ public class UpdateTransactionDto
 
     [EnumDataType(typeof(TransactionType))]
     public TransactionType Type { get; set; }
+
+    public required byte[] RowVersion { get; set; }
 }
