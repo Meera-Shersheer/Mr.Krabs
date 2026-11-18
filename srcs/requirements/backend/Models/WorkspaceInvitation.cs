@@ -10,6 +10,7 @@ public enum InvitationStatus
 
 public class WorkspaceInvitation
 {
+    public byte[] RowVersion { get; set; } = null!;
     public int Id { get; set; }
 
     public int WorkspaceId { get; set; }

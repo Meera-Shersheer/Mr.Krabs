@@ -91,7 +91,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 wm.UserId
             })
             .IsUnique();
-
+            
+        modelBuilder.Entity<WorkspaceMember>()
+            .Property(i => i.RowVersion)
+            .IsRowVersion();
 
         // Workspace -> WorkspaceInvitation: deleting a workspace deletes its invitations
         modelBuilder.Entity<WorkspaceInvitation>()
@@ -107,7 +110,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(i => i.InviterUserId)
             .OnDelete(DeleteBehavior.NoAction);
 
+        modelBuilder.Entity<WorkspaceInvitation>()
+            .Property(i => i.RowVersion)
+            .IsRowVersion();
 
+        modelBuilder.Entity<WorkspaceInvitation>()
+            .HasIndex(i => new
+            {
+                i.WorkspaceId,
+                i.InviteeEmail
+            })
+            .IsUnique()
+            .HasFilter("[Status] = 0");
         // Workspace -> Category: deleting a workspace deletes its categories
         modelBuilder.Entity<Category>()
             .HasOne(c => c.Workspace)

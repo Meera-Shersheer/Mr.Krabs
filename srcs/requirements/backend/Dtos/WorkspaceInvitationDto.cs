@@ -12,4 +12,5 @@ public class WorkspaceInvitationDto
     public required string InviteeEmail { get; set; }
     public InvitationStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
+    public required byte[] RowVersion { get; set; }
 }

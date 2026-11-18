@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Data.SqlClient;
 using backend.Data;
 using backend.Models;
 using backend.Dtos;
@@ -41,7 +42,8 @@ public class WorkspaceInvitationsController : ControllerBase
                InviterName = i.Inviter.FullName,
                InviteeEmail = i.InviteeEmail,
                Status = i.Status,
-               CreatedAt = i.CreatedAt
+               CreatedAt = i.CreatedAt,
+               RowVersion = i.RowVersion
             })
             .ToListAsync();
         return Ok(workspaceInvitations);
@@ -78,7 +80,8 @@ public class WorkspaceInvitationsController : ControllerBase
                InviterName = i.Inviter.FullName,
                InviteeEmail = i.InviteeEmail,
                Status = i.Status,
-               CreatedAt = i.CreatedAt
+               CreatedAt = i.CreatedAt,
+               RowVersion = i.RowVersion
             })
             .ToListAsync();
         return Ok(workspaceInvitations);        
@@ -109,7 +112,8 @@ public class WorkspaceInvitationsController : ControllerBase
                InviterName = i.Inviter.FullName,
                InviteeEmail = i.InviteeEmail,
                Status = i.Status,
-               CreatedAt = i.CreatedAt
+               CreatedAt = i.CreatedAt,
+               RowVersion = i.RowVersion
             })
             .FirstOrDefaultAsync();
         if (workspaceInvitation is null)
@@ -172,7 +176,17 @@ public class WorkspaceInvitationsController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
         _context.WorkspaceInvitations.Add(invitation);
-        await _context.SaveChangesAsync();  
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqlException sqlException &&
+                (sqlException.Number == 2601 ||
+                sqlException.Number == 2627))
+        {
+            return Conflict("A pending invitation already exists.");
+        }
         var invitationDto = new WorkspaceInvitationDto
         {
             Id = invitation.Id,
@@ -182,7 +196,8 @@ public class WorkspaceInvitationsController : ControllerBase
             InviterName = invitation.Inviter.FullName,
             InviteeEmail = invitation.InviteeEmail,
             Status = invitation.Status,
-            CreatedAt = invitation.CreatedAt
+            CreatedAt = invitation.CreatedAt,
+            RowVersion = invitation.RowVersion
         };
         return CreatedAtAction(
             nameof(GetWorkspaceInvitationById),
@@ -194,7 +209,7 @@ public class WorkspaceInvitationsController : ControllerBase
     // POST is used here because the endpoint is performing an operation and creating a new resource
     // POST /api/workspace-invitations/{id}/accept
     [HttpPost("workspace-invitations/{id}/accept")]
-    public async Task<ActionResult<WorkspaceMemberDto>> AcceptWorkspaceInvitation(int id)
+    public async Task<ActionResult<WorkspaceMemberDto>> AcceptWorkspaceInvitation(int id, WorkspaceInvitationActionDto dto)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -205,24 +220,41 @@ public class WorkspaceInvitationsController : ControllerBase
             return NotFound("invitation not found");       
         if (invitation.InviteeEmail != currentUser.Email)
             return Forbid();
-        if (invitation.Status == InvitationStatus.Pending)
-            invitation.Status = InvitationStatus.Accepted;
-        else
+        if (invitation.Status != InvitationStatus.Pending)
             return Conflict("This invitation is no longer pending.");
         var alreadyMember = await _context.WorkspaceMembers
             .AnyAsync(m =>
                 m.WorkspaceId == invitation.WorkspaceId &&
                 m.UserId == currentUser.Id);
         if (alreadyMember)
-            return Conflict("You are already a member of this workspace.");            
+            return Conflict("You are already a member of this workspace."); 
+        _context.Entry(invitation)
+            .Property(i => i.RowVersion)
+            .OriginalValue = dto.RowVersion;    
+        invitation.Status = InvitationStatus.Accepted;           
         var workspaceMember = new WorkspaceMember
         {
             WorkspaceId = invitation.WorkspaceId,
             UserId = currentUser.Id,
+            User = currentUser,
             Role = WorkspaceRole.Member
         };
         _context.WorkspaceMembers.Add(workspaceMember);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException) // another request modified the invitation (RowVersion conflict)
+        {
+            return Conflict("This invitation was modified by another request.");
+        }
+        catch (DbUpdateException ex) // another request already created the same workspace membership (unique index violation)
+            when (ex.InnerException is SqlException sqlException &&
+                (sqlException.Number == 2601 ||
+                sqlException.Number == 2627))
+        {
+            return Conflict("You are already a member of this workspace.");
+        }
         var member = new WorkspaceMemberDto
         {
             Id = workspaceMember.Id,
@@ -231,7 +263,8 @@ public class WorkspaceInvitationsController : ControllerBase
             Name = workspaceMember.User.FullName,
             Email = workspaceMember.User.Email!,
             Role = workspaceMember.Role,
-            JoinedAt = workspaceMember.JoinedAt
+            JoinedAt = workspaceMember.JoinedAt,
+            RowVersion = workspaceMember.RowVersion
         };
         return CreatedAtAction(
             nameof(WorkspaceMembersController.GetWorkspaceMemberById),
@@ -244,7 +277,7 @@ public class WorkspaceInvitationsController : ControllerBase
     // POST is used here because the endpoint is performing an operation
     // POST /api/workspace-invitations/{id}/decline
     [HttpPost("workspace-invitations/{id}/decline")]
-    public async Task<IActionResult> DeclineWorkspaceInvitation(int id)
+    public async Task<IActionResult> DeclineWorkspaceInvitation(int id, WorkspaceInvitationActionDto dto)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -255,18 +288,21 @@ public class WorkspaceInvitationsController : ControllerBase
             return NotFound("invitation not found");       
         if (invitation.InviteeEmail != currentUser.Email)
             return Forbid();
-        if (invitation.Status == InvitationStatus.Pending)
-            invitation.Status = InvitationStatus.Declined;
-        else
+        if (invitation.Status != InvitationStatus.Pending)
             return Conflict("This invitation is no longer pending.");
-        await _context.SaveChangesAsync();
+        _context.Entry(invitation)
+            .Property(i => i.RowVersion)
+            .OriginalValue = dto.RowVersion;
+        invitation.Status = InvitationStatus.Declined;
+        if (!await TrySaveChangesAsync())
+            return Conflict("This invitation was modified by another request.");
         return NoContent();
     }
 
     // owner cancels an invitation
     // DELETE /api/workspaces/{workspaceId}/invitations/{id}
     [HttpDelete("workspaces/{workspaceId}/invitations/{id}")]
-    public async Task<IActionResult>  DeleteWorkspaceInvitation(int workspaceId, int id)
+    public async Task<IActionResult>  DeleteWorkspaceInvitation(int workspaceId, int id, byte[] rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -290,11 +326,28 @@ public class WorkspaceInvitationsController : ControllerBase
             return Conflict("Only pending invitations can be cancelled.");
         // consider keeping the invitation and changing its status to cancel 
         // invitation.Status = InvitationStatus.Cancelled;
+        if (rowVersion is null || rowVersion.Length == 0)
+            return BadRequest("A valid RowVersion is required.");
+        _context.Entry(invitation)
+            .Property(i => i.RowVersion)
+            .OriginalValue = rowVersion;
         _context.WorkspaceInvitations.Remove(invitation);
-        await _context.SaveChangesAsync();            
-        return NoContent();                   
+        if (!await TrySaveChangesAsync())
+            return Conflict("This invitation was modified by another request.");
+        return NoContent();               
     }
-    
+    private async Task<bool> TrySaveChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }      
 }
 
 // - Workspace-scoped (inviter):
