@@ -17,10 +17,11 @@ public class WorkspaceMember
     public int WorkspaceId { get; set; }
     public Workspace Workspace { get; set; } = null!;
 
-    public string UserId { get; set; } = string.Empty;
+    public required string UserId { get; set; }
     public ApplicationUser User { get; set; } = null!;
 
     public WorkspaceRole Role { get; set; }
 
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
+    public byte[] RowVersion { get; set; } = null!;
 }

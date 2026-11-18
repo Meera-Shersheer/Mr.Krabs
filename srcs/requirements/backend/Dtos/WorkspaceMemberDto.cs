@@ -17,4 +17,5 @@ public class WorkspaceMemberDto
     public WorkspaceRole Role { get; set; }
 
     public DateTime JoinedAt { get; set; }
+    public required byte[] RowVersion { get; set; }
 }

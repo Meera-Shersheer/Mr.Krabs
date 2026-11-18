@@ -50,7 +50,8 @@ public class WorkspaceMembersController : ControllerBase
                 Name = member.User.FullName,
                 Email = member.User.Email!,                
                 Role = member.Role,
-                JoinedAt = member.JoinedAt
+                JoinedAt = member.JoinedAt,
+                RowVersion = member.RowVersion
             })    
             .ToListAsync();
         return Ok(members);
@@ -86,7 +87,8 @@ public class WorkspaceMembersController : ControllerBase
                 Name = member.User.FullName,
                 Email = member.User.Email!,                 
                 Role = member.Role,
-                JoinedAt = member.JoinedAt
+                JoinedAt = member.JoinedAt,
+                RowVersion = member.RowVersion
             })    
             .FirstOrDefaultAsync();
         if (workspaceMember is null)
@@ -98,7 +100,7 @@ public class WorkspaceMembersController : ControllerBase
     // POST is used here because the endpoint is performing an operation
     // POST /api/workspaces/{workspaceId}/members/{userId}/owner
     [HttpPost("{userId}/owner")]
-    public async Task<IActionResult> UpdateWorkspaceMember(int workspaceId, string userId)
+    public async Task<IActionResult> UpdateWorkspaceMember(int workspaceId, string userId, TransferWorkspaceOwnershipDto dto)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -126,18 +128,25 @@ public class WorkspaceMembersController : ControllerBase
                 member.Workspace.Type == WorkspaceType.Organization &&
                 member.Role == WorkspaceRole.Member);
         if (newOwner is null)
-            return NotFound("Target user is not a member of this workspace.");                 
+            return NotFound("Target user is not a member of this workspace.");
+        _context.Entry(currentOwner)
+            .Property(member => member.RowVersion)
+            .OriginalValue = dto.CurrentOwnerRowVersion;
+        _context.Entry(newOwner)
+            .Property(member => member.RowVersion)
+            .OriginalValue = dto.NewOwnerRowVersion;
         currentOwner.Role = WorkspaceRole.Member;
         newOwner.Role = WorkspaceRole.Owner;
-        await _context.SaveChangesAsync();
-        return NoContent();        
+        if (!await TrySaveChangesAsync())
+            return Conflict("Workspace ownership was modified by another request.");
+        return NoContent();   
     }
 
     // The Owner removes members 
     // The Owner cannot remove themselves through this endpoint
     // DELETE /api/workspaces/{workspaceId}/members/{userId}
     [HttpDelete("{userId}")]
-    public async Task<IActionResult>  DeleteWorkspaceMemberByRemoving(int workspaceId, string userId)
+    public async Task<IActionResult>  DeleteWorkspaceMemberByRemoving(int workspaceId, string userId, [FromQuery] byte[] rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -166,15 +175,21 @@ public class WorkspaceMembersController : ControllerBase
                 member.Role == WorkspaceRole.Member);
         if (workspaceMember is null)
             return NotFound("workspace Member not found"); 
+        if (rowVersion is null || rowVersion.Length == 0)
+            return BadRequest("A valid RowVersion is required.");
+        _context.Entry(workspaceMember)
+            .Property(member => member.RowVersion)
+            .OriginalValue = rowVersion;
         _context.WorkspaceMembers.Remove(workspaceMember);
-        await _context.SaveChangesAsync();   
-        return NoContent();            
+        if (!await TrySaveChangesAsync())
+            return Conflict("The workspace member was modified by another request.");
+        return NoContent();  
     }     
 
     // members leaving
     // DELETE /api/workspaces/{workspaceId}/members/me
     [HttpDelete("me")]
-    public async Task<IActionResult>  DeleteWorkspaceMemberByLeaving(int workspaceId)
+    public async Task<IActionResult>  DeleteWorkspaceMemberByLeaving(int workspaceId, [FromQuery] byte[] rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -193,10 +208,28 @@ public class WorkspaceMembersController : ControllerBase
                 member.Role == WorkspaceRole.Member);
         if (workspaceMember is null)
             return NotFound("workspace Member not found"); 
+        if (rowVersion is null || rowVersion.Length == 0)
+            return BadRequest("A valid RowVersion is required.");
+        _context.Entry(workspaceMember)
+            .Property(member => member.RowVersion)
+            .OriginalValue = rowVersion;
         _context.WorkspaceMembers.Remove(workspaceMember);
-        await _context.SaveChangesAsync();                     
-        return NoContent();                    
+        if (!await TrySaveChangesAsync())
+            return Conflict("Your workspace membership was modified by another request.");
+        return NoContent();                
     }
+    private async Task<bool> TrySaveChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }    
 }
 
 

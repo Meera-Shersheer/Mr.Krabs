@@ -52,7 +52,7 @@ public class AuthController : ControllerBase
 
 			var workspaceMember = new WorkspaceMember
 			{
-				User = newUser,
+				UserId = newUser.Id,
 				Workspace = personalWorkspace,
 				Role = WorkspaceRole.Owner
 			};

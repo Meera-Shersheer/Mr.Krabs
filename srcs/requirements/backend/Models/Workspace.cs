@@ -11,8 +11,6 @@ public enum WorkspaceType
 
 public class Workspace
 {
-    public byte[] RowVersion { get; set; } = null!;
-
     public int Id { get; set; }
 
     public required string Name { get; set; }
@@ -20,6 +18,7 @@ public class Workspace
     public WorkspaceType Type { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public byte[] RowVersion { get; set; } = null!;
 
     // Members
     public ICollection<WorkspaceMember> Members { get; set; }
