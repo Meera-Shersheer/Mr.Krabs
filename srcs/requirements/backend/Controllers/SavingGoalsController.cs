@@ -52,7 +52,8 @@ public class SavingGoalsController : ControllerBase
 				Name = SavingGoalRow.Name,
 				TargetAmount = SavingGoalRow.TargetAmount,
 				SavedAmount = SavingGoalRow.SavedAmount,
-				CreatedByUserId = SavingGoalRow.CreatedByUserId
+				CreatedByUserId = SavingGoalRow.CreatedByUserId,
+				RowVersion = SavingGoalRow.RowVersion
 			})
 			.ToListAsync();
 		// ToListAsync() returns an empty list if no goals match, which returns 200 OK with []
@@ -86,7 +87,8 @@ public class SavingGoalsController : ControllerBase
 				Name = SavingGoalRow.Name,
 				TargetAmount = SavingGoalRow.TargetAmount,
 				SavedAmount = SavingGoalRow.SavedAmount,
-				CreatedByUserId = SavingGoalRow.CreatedByUserId
+				CreatedByUserId = SavingGoalRow.CreatedByUserId,
+				RowVersion = SavingGoalRow.RowVersion
 			})
 			.FirstOrDefaultAsync();	
 		if (savingGoal is null)
@@ -126,14 +128,23 @@ public class SavingGoalsController : ControllerBase
 			CreatedByUserId = currentUser.Id
 		};
 		_context.SavingGoals.Add(savingGoal);
-		await _context.SaveChangesAsync();		
-		var savingGoalDto = new SavingGoalDto
+		try
+		{
+			await _context.SaveChangesAsync();
+		}
+		catch (DbUpdateException ex)
+			when (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx
+				&& (sqlEx.Number == 2601 || sqlEx.Number == 2627))
+		{
+			return Conflict("Saving goal name already exists.");
+}		var savingGoalDto = new SavingGoalDto
 		{
 			Id = savingGoal.Id,
 			Name = savingGoal.Name,
 			TargetAmount = savingGoal.TargetAmount,
 			SavedAmount = savingGoal.SavedAmount,
-			CreatedByUserId = savingGoal.CreatedByUserId		
+			CreatedByUserId = savingGoal.CreatedByUserId,
+			RowVersion = savingGoal.RowVersion		
 		};
 		return CreatedAtAction(
 			nameof(GetSavingGoalById),
@@ -176,10 +187,26 @@ public class SavingGoalsController : ControllerBase
 		if (savingGoalExists is true)
 			return Conflict("Saving goal name already exists");
 		if (s.TargetAmount < savingGoal.SavedAmount)
-			return BadRequest("Target amount cannot be less than the amount already saved.");			   
+			return BadRequest("Target amount cannot be less than the amount already saved.");	
+		_context.Entry(savingGoal)
+			.Property(sg => sg.RowVersion)
+			.OriginalValue = s.RowVersion;					   
 		savingGoal.Name = s.Name;
 		savingGoal.TargetAmount = s.TargetAmount;
-		await _context.SaveChangesAsync();
+		try
+		{
+			await _context.SaveChangesAsync();
+		}
+		catch (DbUpdateException ex)
+			when (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx
+				&& (sqlEx.Number == 2601 || sqlEx.Number == 2627))
+		{
+			return Conflict("Saving goal name already exists.");
+		}
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
+        }		
 		// // Notify all connections in this saving goal's group.
 		// await _hubContext.Clients
 		// 	.Group($"savinggoal_{id}")
@@ -190,7 +217,7 @@ public class SavingGoalsController : ControllerBase
 
 	// DELETE api/workspaces/{workspaceId}/saving-goals/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteSavingGoal(int workspaceId, int id)
+	public async Task <IActionResult> DeleteSavingGoal(int workspaceId, int id, [FromQuery] byte[] rowVersion)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
@@ -214,8 +241,12 @@ public class SavingGoalsController : ControllerBase
 		if (!(savingGoal.CreatedByUserId == currentUser.Id || 
 			member.Role == WorkspaceRole.Owner))
 			return Forbid();
-		 _context.SavingGoals.Remove(savingGoal);
-		await _context.SaveChangesAsync();
+		_context.Entry(savingGoal)
+			.Property(sg => sg.RowVersion)
+			.OriginalValue = rowVersion;					   
+		_context.SavingGoals.Remove(savingGoal);
+        if (!await TrySaveChangesAsync())
+            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
 		// // Notify all connections in this saving goal's group.
 		// await _hubContext.Clients
 		// 	.Group($"savinggoal_{id}")
@@ -299,22 +330,14 @@ public class SavingGoalsController : ControllerBase
 			Date = c.Date
 		};
 		_context.SavingGoalContributions.Add(savingGoalContribution);
-		try
-		{
-			await _context.SaveChangesAsync();
-		}
-		catch (DbUpdateConcurrencyException)
-		{
-			return Conflict(
-				"The saving goal was modified by another request. Please refresh and try again."
-			);
-		}			
+        if (!await TrySaveChangesAsync())
+            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");			
 		var savingGoalContributionDto = new SavingGoalContributionDto
 		{
 			Id = savingGoalContribution.Id,
 			SavingGoalId = id,
 			CreatedByUserId = savingGoalContribution.CreatedByUserId,
-			CreatedByUserName = savingGoalContribution.CreatedByUser.FullName,
+			CreatedByUserName = currentUser.FullName,
 			Amount = savingGoalContribution.Amount,
 			Date = savingGoalContribution.Date
 		};
@@ -364,14 +387,33 @@ public class SavingGoalsController : ControllerBase
 			return Forbid();		
 		savingGoal.SavedAmount -= savingGoalContribution.Amount;
 		_context.SavingGoalContributions.Remove(savingGoalContribution);
-		await _context.SaveChangesAsync();			
+        if (!await TrySaveChangesAsync())
+            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
 		// // Notify all connections in this saving goal's group.
 		// await _hubContext.Clients
 		// 	.Group($"savinggoal_{id}")
 		// 	.SendAsync("ContributionDeleted");				
 		return NoContent();
 	}
- 
+    private async Task<bool> TrySaveChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }  
 }
 
 
+// Why don't we need RowVersion on the contribution?
+// Because deleting the contribution also modifies its parent saving goal.
+// The parent's RowVersion protects the operation.
+// One important distinction: 
+// This works because every contribution deletion also updates SavingGoal.SavedAmount. 
+// If you had a contribution deletion endpoint that didn't modify the parent, 
+// the parent's RowVersion wouldn't protect that deletion.

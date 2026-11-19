@@ -10,4 +10,6 @@ public class UpdateSavingGoalDto
 
     [Range(typeof(decimal), "0.01", "1000000000")]
     public decimal TargetAmount { get; set; }
+    public required byte[] RowVersion { get; set; }
+
 }
