@@ -217,7 +217,7 @@ public class SavingGoalsController : ControllerBase
 
 	// DELETE api/workspaces/{workspaceId}/saving-goals/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteSavingGoal(int workspaceId, int id, [FromQuery] byte[] rowVersion)
+	public async Task <IActionResult> DeleteSavingGoal(int workspaceId, int id, [FromQuery] byte[]? rowVersion)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
@@ -241,6 +241,8 @@ public class SavingGoalsController : ControllerBase
 		if (!(savingGoal.CreatedByUserId == currentUser.Id || 
 			member.Role == WorkspaceRole.Owner))
 			return Forbid();
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("A valid RowVersion is required.");    			
 		_context.Entry(savingGoal)
 			.Property(sg => sg.RowVersion)
 			.OriginalValue = rowVersion;					   

@@ -189,7 +189,7 @@ public class WorkspacesController : ControllerBase
     // user cant delete a personal workspace
     // DELETE /api/workspaces/{id}?rowVersion=...
     [HttpDelete("{id}")]
-    public async Task<IActionResult>  DeleteWorkspace(int id, [FromQuery] byte[] rowVersion)
+    public async Task<IActionResult>  DeleteWorkspace(int id, [FromQuery] byte[]? rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)

@@ -150,7 +150,7 @@ public class WorkspaceMembersController : ControllerBase
     // The Owner cannot remove themselves through this endpoint
     // DELETE /api/workspaces/{workspaceId}/members/{userId}
     [HttpDelete("{userId}")]
-    public async Task<IActionResult>  DeleteWorkspaceMemberByRemoving(int workspaceId, string userId, [FromQuery] byte[] rowVersion)
+    public async Task<IActionResult>  DeleteWorkspaceMemberByRemoving(int workspaceId, string userId, [FromQuery] byte[]? rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
@@ -193,7 +193,7 @@ public class WorkspaceMembersController : ControllerBase
     // members leaving
     // DELETE /api/workspaces/{workspaceId}/members/me
     [HttpDelete("me")]
-    public async Task<IActionResult>  DeleteWorkspaceMemberByLeaving(int workspaceId, [FromQuery] byte[] rowVersion)
+    public async Task<IActionResult>  DeleteWorkspaceMemberByLeaving(int workspaceId, [FromQuery] byte[]? rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)

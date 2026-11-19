@@ -222,7 +222,7 @@ public class TransactionsController : ControllerBase
 
 	// /api/workspaces/{workspaceId}/transactions/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteTransaction(int workspaceId, int id, [FromQuery] byte[] rowVersion)
+	public async Task <IActionResult> DeleteTransaction(int workspaceId, int id, [FromQuery] byte[]? rowVersion)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)

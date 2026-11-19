@@ -12,4 +12,7 @@ public class UpdateBudgetDto
     public decimal MonthlyLimit { get; set; }
 
     public DateOnly Date { get; set; }
+
+    public required byte[] RowVersion { get; set; }
+
 }

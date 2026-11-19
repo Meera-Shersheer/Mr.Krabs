@@ -194,7 +194,7 @@ public class CategoriesController : ControllerBase
 
 	// // DELETE /api/workspaces/{workspaceId}/categories/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteCategory(int workspaceId, int id, [FromQuery] byte[] rowVersion)
+	public async Task <IActionResult> DeleteCategory(int workspaceId, int id, [FromQuery] byte[]? rowVersion)
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)

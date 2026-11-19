@@ -249,6 +249,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<Budget>()
             .HasIndex(b => new { b.WorkspaceId, b.CategoryId, b.Date })
             .IsUnique();    
+        modelBuilder.Entity<Budget>()
+            .Property(b => b.RowVersion)
+            .IsRowVersion();    
     }
 }
 

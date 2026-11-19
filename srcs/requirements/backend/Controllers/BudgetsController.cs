@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using backend.Models;
 using backend.Data;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
+using Microsoft.Data.SqlClient;
 
 namespace backend.Controllers;
 
@@ -45,9 +46,11 @@ public class BudgetsController : ControllerBase
             .OrderByDescending(t => t.Date)
             .Select(b => new BudgetDto
             {
+                Id = b.Id,
                 CategoryId = b.CategoryId,
                 CategoryName = b.Category.Name,
                 MonthlyLimit = b.MonthlyLimit,
+                Date = b.Date,
                 AmountSpent = _context.Transactions
                     .Where(t => 
                     t.WorkspaceId == b.WorkspaceId &&
@@ -64,7 +67,8 @@ public class BudgetsController : ControllerBase
                         t.Type == TransactionType.Expense &&
                         t.Date.Year == b.Date.Year &&
                         t.Date.Month == b.Date.Month)
-                        .Sum(t => t.Amount)
+                        .Sum(t => t.Amount),
+                RowVersion = b.RowVersion        
             }).ToListAsync();
         return Ok(budgets);
     }
@@ -92,9 +96,11 @@ public class BudgetsController : ControllerBase
             b.Id == id)            
             .Select(b => new BudgetDto
             {
+                Id = b.Id,
                 CategoryId = b.CategoryId,
                 CategoryName = b.Category.Name,
                 MonthlyLimit = b.MonthlyLimit,
+                Date = b.Date,
                 AmountSpent = _context.Transactions
                     .Where(t => 
                     t.WorkspaceId == b.WorkspaceId &&
@@ -111,7 +117,8 @@ public class BudgetsController : ControllerBase
                         t.Type == TransactionType.Expense &&
                         t.Date.Year == b.Date.Year &&
                         t.Date.Month == b.Date.Month)
-                        .Sum(t => t.Amount)
+                        .Sum(t => t.Amount),
+                RowVersion = b.RowVersion
             }).FirstOrDefaultAsync();
         if (budget is null)
             return NotFound("budget not found");
@@ -162,7 +169,16 @@ public class BudgetsController : ControllerBase
             CreatedByUserId = currentUser.Id    
         };  
         _context.Budgets.Add(newBudget);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException sqlEx &&
+            (sqlEx.Number == 2601 || sqlEx.Number == 2627))
+        {
+            return Conflict("A budget already exists for this category and date.");
+        }
         var amountSpent = await _context.Transactions
                 .Where(t => 
                 t.WorkspaceId == newBudget.WorkspaceId &&
@@ -177,8 +193,11 @@ public class BudgetsController : ControllerBase
             Id = newBudget.Id,
             CategoryId = newBudget.CategoryId,
             CategoryName = category.Name,
+            MonthlyLimit = newBudget.MonthlyLimit,
+            Date = newBudget.Date,
             AmountSpent = amountSpent,
-            RemainingAmount = remainingAmount
+            RemainingAmount = remainingAmount,
+            RowVersion = newBudget.RowVersion
         };
 		return CreatedAtAction(
 			nameof(GetBudgetById),
@@ -231,17 +250,33 @@ public class BudgetsController : ControllerBase
                 b.Id != id);
         if (dubBudget is true)
             return Conflict("Budget already exist for this category and date");
+        _context.Entry(budget)
+            .Property(b => b.RowVersion)
+            .OriginalValue = d.RowVersion;    
         budget.CategoryId = category.Id;
         budget.MonthlyLimit = d.MonthlyLimit;
         budget.Date = d.Date;
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The budget was modified by another user. Please refresh and try again.");
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException sqlEx &&
+            (sqlEx.Number == 2601 || sqlEx.Number == 2627))
+        {
+            return Conflict("A budget already exists for this category and date.");
+        }        
         return NoContent();        
     }
 
 
     // DELETE /api/workspaces/{workspaceId}/budgets/{id}
 	[HttpDelete("{id}")]
-	public async Task <IActionResult> DeleteBudget(int workspaceId, int id)
+	public async Task <IActionResult> DeleteBudget(int workspaceId, int id, [FromQuery] byte[]? rowVersion)
     {
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
@@ -263,9 +298,21 @@ public class BudgetsController : ControllerBase
         if (budget is null)
             return NotFound("budget not found");
         if (!(budget.CreatedByUserId == currentUser.Id || member.Role == WorkspaceRole.Owner)) 
-            return Forbid();           
+            return Forbid(); 
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("A valid RowVersion is required.");    
+        _context.Entry(budget)
+            .Property(b => b.RowVersion)
+            .OriginalValue = rowVersion;              
         _context.Budgets.Remove(budget);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("The budget was modified by another user. Please refresh and try again.");
+        }
         return NoContent();        
     }
 }

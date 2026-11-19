@@ -11,5 +11,7 @@ public class Budget
     public int WorkspaceId { get; set; }
     public Workspace Workspace { get; set; } = null!;
     public string CreatedByUserId { get; set; } = string.Empty;
-    public ApplicationUser CreatedByUser { get; set; } = null!;    
+    public ApplicationUser CreatedByUser { get; set; } = null!; 
+    public byte[] RowVersion { get; set; } = null!;
+   
 }
