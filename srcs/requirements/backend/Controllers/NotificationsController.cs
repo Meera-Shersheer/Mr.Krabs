@@ -1,0 +1,139 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
+using backend.Models;
+using backend.Data;
+using backend.Dtos;
+
+namespace backend.Controllers;
+
+[Authorize]
+[Route("api/[controller]")]
+[ApiController]
+public class NotificationsController : ControllerBase
+{
+    private readonly AppDbContext _context;
+    private readonly UserManager<ApplicationUser> _userManager; 
+
+	public NotificationsController(AppDbContext context, UserManager<ApplicationUser> userManager)
+	{
+		_context = context;
+		_userManager = userManager;
+	}  
+
+    // GET /api/notifications
+	[HttpGet]
+	public async Task <ActionResult<List <NotificationDto>>> GetAllNotifications()
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var notifications = await _context.Notifications
+            .Where(n => n.RecipientUserId == currentUser.Id)
+            .OrderByDescending(n => n.CreatedAt)
+            .Select(n => new NotificationDto
+            {
+                Id = n.Id,
+                RecipientUserId = n.RecipientUserId,
+                ActorUserId = n.ActorUserId,
+                ActorUserFullName = n.ActorUser.FullName,
+                Msg = n.Msg,
+                CreatedAt = n.CreatedAt,
+                IsRead = n.IsRead,
+                RowVersion = n.RowVersion
+            })
+            .ToListAsync();
+        return Ok(notifications);            
+    }
+
+    // GET /api/notifications/{id}
+	[HttpGet("{id}")]
+	public async Task <ActionResult<NotificationDto>> GetNotificationById(int id)
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var notification = await _context.Notifications
+            .Where(n => n.Id == id)
+            .Select(n => new NotificationDto
+            {
+                Id = n.Id,
+                RecipientUserId = n.RecipientUserId,
+                ActorUserId = n.ActorUserId,
+                ActorUserFullName = n.ActorUser.FullName,
+                Msg = n.Msg,
+                CreatedAt = n.CreatedAt,
+                IsRead = n.IsRead,
+                RowVersion = n.RowVersion
+            })
+            .FirstOrDefaultAsync();
+        if (notification is null)
+            return NotFound("notification not found");
+        if (notification.RecipientUserId != currentUser.Id)
+            return Forbid();    
+        return Ok(notification);            
+    }
+
+    // PATCH	/api/notifications/{id}/read
+    [HttpPatch("{id}/read")]
+	public async Task <IActionResult> UpdateNotificationReadStatus(int id, NotificationIsReadDto dto)
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var notification = await _context.Notifications
+            .FirstOrDefaultAsync(n => n.Id == id);            
+        if (notification is null)
+            return NotFound("notification not found");
+        if (notification.RecipientUserId != currentUser.Id)
+            return Forbid();
+        if (dto.RowVersion is null || dto.RowVersion.Length != 8)
+            return BadRequest("A valid RowVersion is required.");            
+        _context.Entry(notification)
+            .Property(n => n.RowVersion)
+            .OriginalValue = dto.RowVersion;                 
+        notification.IsRead = dto.IsRead;
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("Notification was modified or deleted by another request.");
+        }
+        return NoContent();                       
+    }
+
+
+    // DELETE	/api/notifications/{id}
+    [HttpDelete("{id}")]
+	public async Task <IActionResult> DeleteNotification(int id, [FromQuery] byte[]? rowVersion)
+    {
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+        var notification = await _context.Notifications
+            .FirstOrDefaultAsync(n => n.Id == id);            
+        if (notification is null)
+            return NotFound("notification not found");
+        if (notification.RecipientUserId != currentUser.Id)
+            return Forbid();
+        if (rowVersion is null || rowVersion.Length != 8)
+            return BadRequest("A valid RowVersion is required.");    
+        _context.Entry(notification)
+            .Property(n => n.RowVersion)
+            .OriginalValue = rowVersion;               
+        _context.Remove(notification); 
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict("Notification was modified or deleted by another request.");
+        }
+        return NoContent();               
+    }
+
+}

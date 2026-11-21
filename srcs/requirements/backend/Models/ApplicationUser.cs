@@ -31,6 +31,12 @@ public class ApplicationUser : IdentityUser
 
     public ICollection<Budget> CreatedBudgets { get; set; }
         = new List<Budget>();
+    
+    public ICollection<Notification> ReceivedNotifications { get; set; }
+        = new List<Notification>();
+
+    public ICollection<Notification> SentNotifications { get; set; }
+        = new List<Notification>(); 
 }
 
 // Identity provides standard properties such as:

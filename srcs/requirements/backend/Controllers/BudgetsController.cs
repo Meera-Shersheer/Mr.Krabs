@@ -250,6 +250,8 @@ public class BudgetsController : ControllerBase
                 b.Id != id);
         if (dubBudget is true)
             return Conflict("Budget already exist for this category and date");
+        if (d.RowVersion is null || d.RowVersion.Length != 8)
+            return BadRequest("A valid RowVersion is required.");            
         _context.Entry(budget)
             .Property(b => b.RowVersion)
             .OriginalValue = d.RowVersion;    

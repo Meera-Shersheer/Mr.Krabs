@@ -32,8 +32,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SavingGoal> SavingGoals { get; set; }
     public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
     public DbSet<Budget> Budgets { get; set; }
-
-    // public DbSet<Notification> Notifications { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 
 
     // Model: EF Core's representation of your application's database structure.
@@ -248,10 +247,28 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // arrive at the same time and therefore bypass them
         modelBuilder.Entity<Budget>()
             .HasIndex(b => new { b.WorkspaceId, b.CategoryId, b.Date })
-            .IsUnique();    
+            .IsUnique();  
+
         modelBuilder.Entity<Budget>()
             .Property(b => b.RowVersion)
-            .IsRowVersion();    
+            .IsRowVersion(); 
+
+        modelBuilder.Entity<Notification>()
+            .HasOne(n => n.RecipientUser)
+            .WithMany(u => u.ReceivedNotifications)
+            .HasForeignKey(n => n.RecipientUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Notification>()
+            .HasOne(n => n.ActorUser)
+            .WithMany(u => u.SentNotifications)
+            .HasForeignKey(n => n.ActorUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Notification>()
+            .Property(n => n.RowVersion)
+            .IsRowVersion(); 
+                               
     }
 }
 
