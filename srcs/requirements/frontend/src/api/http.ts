@@ -35,41 +35,42 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 			window.dispatchEvent(new Event("auth:logout"));
 		}
 
-		// const errorData = await res.json().catch(() => null);
+		const errorData = await res.json().catch(() => null);
 
-		// // 1. If ASP.NET returned an array of identity errors (e.g. [{code: '...', description: '...'}])
-		// let errorMessage = res.statusText;
-		// if (Array.isArray(errorData)) {
-		// 	errorMessage = errorData.map((e: any) => e.description).join(" ");
-		// } else {
-		// 	// 2. Otherwise look for standard message properties
-		// 	errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
-		// }
+		let errorMessage = res.statusText;
 
-		// const errorDetails = errorData?.errors ?? null;
-
-		// throw new ApiError(
-		// 	res.status,
-		// 	errorMessage,
-		// 	errorDetails
-		// );
-
-		const text = await res.text();
-		let message = `Request failed with status ${res.status}`;
-
-		if (text && text.length < 200) {
-			try {
-				const problem = JSON.parse(text);
-				message =
-					typeof problem === "string"
-						? problem
-						: problem?.message ?? problem?.title ?? message;
-			} catch {
-				message = text; // plain text, like "User is already a member."
+		// ASP.NET can return several error shapes:
+		// 1. a plain string from Conflict("...") / BadRequest("...")
+		// 2. an array of Identity errors: [{ code, description }]
+		// 3. a validation ProblemDetails object: { title, errors: { Field: [msg] } }
+		// 4. a custom object: { message: "..." }
+		if (typeof errorData === "string") {
+			errorMessage = errorData;
+		} else if (Array.isArray(errorData)) {
+			errorMessage = errorData
+				.map((e) => e?.description ?? e?.message ?? String(e))
+				.join(" ");
+		} else if (errorData && typeof errorData === "object") {
+			const fieldErrors = errorData.errors;
+			if (fieldErrors && typeof fieldErrors === "object") {
+				const messages = Object.values(fieldErrors as Record<string, string[]>)
+					.flat()
+					.filter((message): message is string => typeof message === "string");
+				if (messages.length > 0) errorMessage = messages.join(" ");
+			}
+			if (errorMessage === res.statusText) {
+				errorMessage =
+					errorData.message ?? errorData.Message ?? errorData.title ?? res.statusText;
 			}
 		}
 
-		throw new Error(message);
+		const errorDetails = errorData?.errors ?? null;
+
+		throw new ApiError(
+			res.status,
+			errorMessage,
+			errorDetails
+		);
 	}
 
 	// 204 No Content (typical for DELETE / PUT)

@@ -1,42 +1,35 @@
+// features/savingGoals/types.ts
+
+// Backend: SavingGoalDto
 export interface SavingGoal {
 	id: number;
 	name: string;
 	targetAmount: number;
 	savedAmount: number;
-	isShared: boolean;
-	isOwner: boolean;
+	createdByUserId: string;
 }
 
+// Backend: CreateSavingGoalDto
 export interface CreateSavingGoalDto {
 	name: string;
 	targetAmount: number;
-	isShared: boolean;
 }
 
-export interface UpdateSavingGoalDto {
-	name: string;
-	targetAmount: number;
-}
+// Backend: UpdateSavingGoalDto (same shape as create)
+export type UpdateSavingGoalDto = CreateSavingGoalDto;
 
-export interface SavingGoalMember {
-	userId: string;
-	name: string;
-	email: string;
-	isOwner: boolean;
-}
-
-export interface AddSavingGoalMemberDto {
-	email: string;
-}
-
+// Backend: SavingGoalContributionDto
 export interface SavingGoalContribution {
-  id: number;
-  userId: string;
-  contributorName: string;
-  amount: number;
-  date: string;
+	id: number;
+	savingGoalId: number;
+	createdByUserId: string;
+	createdByUserName: string;
+	amount: number;
+	date: string; // DateOnly -> "YYYY-MM-DD"
 }
 
+// Backend: ContributeToSavingGoalDto
 export interface ContributeToSavingGoalDto {
-  amount: number;
+	amount: number;
+	date: string; // "YYYY-MM-DD"
 }

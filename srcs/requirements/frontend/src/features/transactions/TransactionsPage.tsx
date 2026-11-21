@@ -1,11 +1,27 @@
-import { useState } from "react";
-import { useTransactions } from "./useTransactions";
+import { useEffect, useState } from "react";
+import { formatDate, formatMoney } from "../../lib/format";
+import { useCategories } from "../categories/useCategories";
+import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { TransactionForm } from "./TransactionForm";
-import type { Transaction, CreateTransactionDto } from "./types";
+import { useTransactions } from "./useTransactions";
+import type { CreateTransactionDto, Transaction } from "./types";
 
 export function TransactionsPage() {
-	const { transactions, isLoading, error, create, update, remove } = useTransactions();
+	const { workspace } = useWorkspace();
+	const workspaceId = workspace?.id ?? null;
+	const { transactions, isLoading, error, create, update, remove } =
+		useTransactions(workspaceId);
+	const { categories } = useCategories(workspaceId);
 	const [editing, setEditing] = useState<Transaction | null>(null);
+
+	// Editing state belongs to the old workspace; drop it when switching.
+	useEffect(() => {
+		setEditing(null);
+	}, [workspaceId]);
+
+	if (!workspace) {
+		return <p>Select a workspace to manage its transactions.</p>;
+	}
 
 	const handleUpdate = async (dto: CreateTransactionDto) => {
 		if (!editing) return;
@@ -13,36 +29,45 @@ export function TransactionsPage() {
 		setEditing(null); // close the edit form after saving
 	};
 
+	const handleDelete = async (transaction: Transaction) => {
+		if (!window.confirm("Delete this transaction?")) return;
+		await remove(transaction.id);
+	};
+
 	return (
 		<div>
+			<h2>Transactions — {workspace.name}</h2>
+
+			<h3>{editing ? "Edit transaction" : "Add transaction"}</h3>
 			{editing ? (
-				<>
-					<h2>Edit transaction</h2>
-					<TransactionForm
-						key={editing.id}
-						initialValues={editing}
-						onSubmit={handleUpdate}
-						submitLabel="Save changes"
-						onCancel={() => setEditing(null)}
-					/>
-				</>
+				<TransactionForm
+					key={editing.id}
+					categories={categories}
+					initialValues={editing}
+					onSubmit={handleUpdate}
+					submitLabel="Save changes"
+					onCancel={() => setEditing(null)}
+				/>
 			) : (
-				<>
-					<h2>Add transaction</h2>
-					<TransactionForm onSubmit={create} />
-				</>
+				<TransactionForm categories={categories} onSubmit={create} />
 			)}
 
-			<h2>Transactions</h2>
+			<h3>Transactions</h3>
 			{isLoading && <p>Loading...</p>}
-			{error && <p>Error: {error}</p>}
+			{error && <p style={{ color: "red" }}>Error: {error}</p>}
 
 			<ul>
-				{transactions.map((t) => (
-					<li key={t.id}>
-						{t.name} - {t.categoryName} - {t.amount} - {t.date}
-						<button onClick={() => setEditing(t)}>Edit</button>
-						<button onClick={() => remove(t.id)}>Delete</button>
+				{transactions.map((transaction) => (
+					<li key={transaction.id}>
+						<strong>{transaction.name}</strong> — {transaction.categoryName} —{" "}
+						{formatMoney(transaction.amount)} — {formatDate(transaction.date)} —{" "}
+						{transaction.type}
+						<button type="button" onClick={() => setEditing(transaction)}>
+							Edit
+						</button>
+						<button type="button" onClick={() => handleDelete(transaction)}>
+							Delete
+						</button>
 					</li>
 				))}
 			</ul>

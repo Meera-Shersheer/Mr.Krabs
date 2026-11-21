@@ -1,74 +1,102 @@
-import { useState } from "react";
-import { useSavingGoals } from "./useSavingGoals";
+import { useEffect, useState } from "react";
+import { formatMoney } from "../../lib/format";
+import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { SavingGoalContributions } from "./SavingGoalContributions";
 import { SavingGoalForm } from "./SavingGoalForm";
-import { SavingGoalItem } from "./SavingGoalItem";
-import type { SavingGoal, CreateSavingGoalDto } from "./types";
+import { useSavingGoals } from "./useSavingGoals";
+import type { CreateSavingGoalDto, SavingGoal } from "./types";
 
 export function SavingGoalsPage() {
-	const { goals, isLoading, error, create, update, remove, refresh } = useSavingGoals();
+	const { workspace } = useWorkspace();
+	const workspaceId = workspace?.id ?? null;
+	const { goals, isLoading, error, refresh, create, update, remove } =
+		useSavingGoals(workspaceId);
+
 	const [editing, setEditing] = useState<SavingGoal | null>(null);
-	const [actionError, setActionError] = useState<string | null>(null);
+	const [selectedId, setSelectedId] = useState<number | null>(null);
+
+	// Editing/expanded state belongs to the old workspace; drop it on switch.
+	useEffect(() => {
+		setEditing(null);
+		setSelectedId(null);
+	}, [workspaceId]);
+
+	if (!workspace) {
+		return <p>Select a workspace to manage its saving goals.</p>;
+	}
+
+	const selectedGoal = goals.find((goal) => goal.id === selectedId) ?? null;
 
 	const handleUpdate = async (dto: CreateSavingGoalDto) => {
 		if (!editing) return;
-		await update(editing.id, {
-			name: dto.name,
-			targetAmount: dto.targetAmount,
-		});
+		await update(editing.id, dto);
 		setEditing(null);
 	};
 
 	const handleDelete = async (goal: SavingGoal) => {
-		if (!window.confirm(`Delete "${goal.name}"?`)) return;
-		setActionError(null);
-		try {
-			await remove(goal.id);
-			if (editing?.id === goal.id) setEditing(null);
-		} catch (err) {
-			setActionError(err instanceof Error ? err.message : "Could not delete the goal");
+		if (!window.confirm(`Delete saving goal "${goal.name}" and its contributions?`)) {
+			return;
 		}
+		await remove(goal.id);
+		if (selectedId === goal.id) setSelectedId(null);
 	};
 
 	return (
 		<div>
+			<h2>Saving goals — {workspace.name}</h2>
+
+			<h3>{editing ? "Edit saving goal" : "Add saving goal"}</h3>
 			{editing ? (
-				<>
-					<h2>Edit goal</h2>
-					<SavingGoalForm
-						key={editing.id}
-						initialValues={editing}
-						onSubmit={handleUpdate}
-						submitLabel="Save changes"
-						onCancel={() => setEditing(null)}
-					/>
-				</>
+				<SavingGoalForm
+					key={editing.id}
+					initialValues={editing}
+					onSubmit={handleUpdate}
+					submitLabel="Save changes"
+					onCancel={() => setEditing(null)}
+				/>
 			) : (
-				<>
-					<h2>New saving goal</h2>
-					<SavingGoalForm onSubmit={create} />
-				</>
+				<SavingGoalForm onSubmit={create} />
 			)}
 
-			<h2>My saving goals</h2>
+			<h3>Saving goals</h3>
 			{isLoading && <p>Loading...</p>}
 			{error && <p style={{ color: "red" }}>Error: {error}</p>}
-			{actionError && <p style={{ color: "red" }}>{actionError}</p>}
-
-			{!isLoading && !error && goals.length === 0 && (
-				<p>You don't have any saving goals yet.</p>
-			)}
 
 			<ul>
-				{goals.map((goal) => (
-					<SavingGoalItem
-						key={goal.id}
-						goal={goal}
-						onEdit={setEditing}
-						onDelete={handleDelete}
-						onChanged={refresh}
-					/>
-				))}
+				{goals.map((goal) => {
+					const progress = Math.min(
+						100,
+						Math.round((goal.savedAmount / goal.targetAmount) * 100)
+					);
+					return (
+						<li key={goal.id}>
+							<strong>{goal.name}</strong> — {formatMoney(goal.savedAmount)} /{" "}
+							{formatMoney(goal.targetAmount)} ({progress}%)
+							<button type="button" onClick={() => setEditing(goal)}>
+								Edit
+							</button>
+							<button type="button" onClick={() => handleDelete(goal)}>
+								Delete
+							</button>
+							<button
+								type="button"
+								onClick={() => setSelectedId(selectedId === goal.id ? null : goal.id)}
+							>
+								{selectedId === goal.id ? "Hide contributions" : "Contributions"}
+							</button>
+						</li>
+					);
+				})}
 			</ul>
+
+			{selectedGoal && (
+				<SavingGoalContributions
+					key={selectedGoal.id}
+					workspaceId={workspace.id}
+					goal={selectedGoal}
+					onChanged={refresh}
+				/>
+			)}
 		</div>
 	);
 }

@@ -11,16 +11,13 @@ interface Props {
 export function SavingGoalForm({
 	onSubmit,
 	initialValues,
-	submitLabel = "Add goal",
+	submitLabel = "Add saving goal",
 	onCancel,
 }: Props) {
-	const isEditing = !!initialValues;
-
 	const [name, setName] = useState(initialValues?.name ?? "");
 	const [targetAmount, setTargetAmount] = useState(
 		initialValues ? String(initialValues.targetAmount) : ""
 	);
-	const [isShared, setIsShared] = useState(initialValues?.isShared ?? false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -28,31 +25,29 @@ export function SavingGoalForm({
 		e.preventDefault();
 		setError(null);
 
-		const trimmedName = name.trim();
-		if (trimmedName.length < 2 || trimmedName.length > 100) {
-			setError("Name must be between 2 and 100 characters.");
+		const trimmed = name.trim();
+		if (trimmed.length < 2 || trimmed.length > 100) {
+			setError("Goal name must be between 2 and 100 characters.");
 			return;
 		}
 
-		const numericTarget = Number(targetAmount);
-		if (Number.isNaN(numericTarget) || numericTarget < 0.01) {
-			setError("Target amount must be at least 0.01.");
+		const target = Number(targetAmount);
+		if (Number.isNaN(target) || target <= 0) {
+			setError("Target amount must be a number greater than 0.");
+			return;
+		}
+
+		if (initialValues && target < initialValues.savedAmount) {
+			setError("Target amount cannot be less than the amount already saved.");
 			return;
 		}
 
 		setIsSaving(true);
 		try {
-			await onSubmit({
-				name: trimmedName,
-				targetAmount: numericTarget,
-				isShared,
-			});
-
-			// only clear the form when ADDING
-			if (!isEditing) {
+			await onSubmit({ name: trimmed, targetAmount: target });
+			if (!initialValues) {
 				setName("");
 				setTargetAmount("");
-				setIsShared(false);
 			}
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Something went wrong");
@@ -64,18 +59,18 @@ export function SavingGoalForm({
 	return (
 		<form onSubmit={handleSubmit}>
 			<div>
-				<label htmlFor="goalName">Name</label>
+				<label htmlFor="goal-name">Name</label>
 				<input
-					id="goalName"
+					id="goal-name"
 					value={name}
 					onChange={(e) => setName(e.target.value)}
 				/>
 			</div>
 
 			<div>
-				<label htmlFor="goalTarget">Target amount</label>
+				<label htmlFor="goal-target">Target amount</label>
 				<input
-					id="goalTarget"
+					id="goal-target"
 					type="number"
 					step="0.01"
 					value={targetAmount}
@@ -83,25 +78,11 @@ export function SavingGoalForm({
 				/>
 			</div>
 
-			<div>
-				<label>
-					<input
-						type="checkbox"
-						checked={isShared}
-						disabled={isEditing}
-						onChange={(e) => setIsShared(e.target.checked)}
-					/>{" "}
-					Shared goal
-				</label>
-				{isEditing && <small> (can't be changed after creation)</small>}
-			</div>
-
 			{error && <p style={{ color: "red" }}>{error}</p>}
 
 			<button type="submit" disabled={isSaving}>
 				{isSaving ? "Saving..." : submitLabel}
 			</button>
-
 			{onCancel && (
 				<button type="button" onClick={onCancel}>
 					Cancel

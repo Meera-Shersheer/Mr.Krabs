@@ -2,26 +2,26 @@
 import { http } from "../../api/http";
 import type { Transaction, CreateTransactionDto, UpdateTransactionDto } from "./types";
 
-const BASE = "/transactions";
+const base = (workspaceId: number) => `/workspaces/${workspaceId}/transactions`;
 
 export const transactionService = {
-	getAll: () => http<Transaction[]>(BASE),
+	getAll: (workspaceId: number) => http<Transaction[]>(base(workspaceId)),
 
-	getById: (id: number) => http<Transaction>(`${BASE}/${id}`),
+	getById: (workspaceId: number, id: number) =>
+		http<Transaction>(`${base(workspaceId)}/${id}`),
 
-	create: (dto: CreateTransactionDto) =>
-		http<Transaction>(BASE, {
+	create: (workspaceId: number, dto: CreateTransactionDto) =>
+		http<Transaction>(base(workspaceId), {
 			method: "POST",
-			body: JSON.stringify(dto)
+			body: JSON.stringify(dto),
 		}),
 
-	update: (id: number, dto: UpdateTransactionDto) =>
-		http<Transaction | void>(`${BASE}/${id}`, {
+	update: (workspaceId: number, id: number, dto: UpdateTransactionDto) =>
+		http<Transaction | void>(`${base(workspaceId)}/${id}`, {
 			method: "PUT",
-			body: JSON.stringify(dto)
+			body: JSON.stringify(dto),
 		}),
 
-	remove: (id: number) => http<void>(`${BASE}/${id}`, {
-		method: "DELETE"
-	}),
+	remove: (workspaceId: number, id: number) =>
+		http<void>(`${base(workspaceId)}/${id}`, { method: "DELETE" }),
 };

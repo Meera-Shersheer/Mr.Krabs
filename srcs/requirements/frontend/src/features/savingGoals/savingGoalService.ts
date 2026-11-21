@@ -1,63 +1,51 @@
+// features/savingGoals/savingGoalService.ts
 import { http } from "../../api/http";
 import type {
 	SavingGoal,
 	CreateSavingGoalDto,
 	UpdateSavingGoalDto,
-	SavingGoalMember,
-	AddSavingGoalMemberDto,
 	SavingGoalContribution,
 	ContributeToSavingGoalDto,
 } from "./types";
 
-const BASE = "/savinggoals";
+const base = (workspaceId: number) => `/workspaces/${workspaceId}/saving-goals`;
 
 export const savingGoalService = {
-	getAll: () => http<SavingGoal[]>(BASE),
+	getAll: (workspaceId: number) => http<SavingGoal[]>(base(workspaceId)),
 
-	getById: (id: number) => http<SavingGoal>(`${BASE}/${id}`),
+	getById: (workspaceId: number, id: number) =>
+		http<SavingGoal>(`${base(workspaceId)}/${id}`),
 
-	create: (dto: CreateSavingGoalDto) =>
-		http<SavingGoal>(BASE, {
+	create: (workspaceId: number, dto: CreateSavingGoalDto) =>
+		http<SavingGoal>(base(workspaceId), {
 			method: "POST",
 			body: JSON.stringify(dto),
 		}),
 
-	update: (id: number, dto: UpdateSavingGoalDto) =>
-		http<void>(`${BASE}/${id}`, {
+	update: (workspaceId: number, id: number, dto: UpdateSavingGoalDto) =>
+		http<void>(`${base(workspaceId)}/${id}`, {
 			method: "PUT",
 			body: JSON.stringify(dto),
 		}),
 
-	remove: (id: number) =>
-		http<void>(`${BASE}/${id}`, {
-			method: "DELETE",
-		}),
+	remove: (workspaceId: number, id: number) =>
+		http<void>(`${base(workspaceId)}/${id}`, { method: "DELETE" }),
 
-	getMembers: (goalId: number) =>
-		http<SavingGoalMember[]>(`${BASE}/${goalId}/members`),
+	getContributions: (workspaceId: number, id: number) =>
+		http<SavingGoalContribution[]>(`${base(workspaceId)}/${id}/contributions`),
 
-	addMember: (goalId: number, dto: AddSavingGoalMemberDto) =>
-		http<SavingGoalMember>(`${BASE}/${goalId}/members`, {
+	addContribution: (
+		workspaceId: number,
+		id: number,
+		dto: ContributeToSavingGoalDto
+	) =>
+		http<SavingGoalContribution>(`${base(workspaceId)}/${id}/contributions`, {
 			method: "POST",
 			body: JSON.stringify(dto),
 		}),
 
-	removeMember: (goalId: number, userId: string) =>
-		http<void>(`${BASE}/${goalId}/members/${encodeURIComponent(userId)}`, {
-			method: "DELETE",
-		}),
-
-	getContributions: (goalId: number) =>
-		http<SavingGoalContribution[]>(`${BASE}/${goalId}/contributions`),
-
-	addContribution: (goalId: number, dto: ContributeToSavingGoalDto) =>
-		http<SavingGoalContribution>(`${BASE}/${goalId}/contributions`, {
-			method: "POST",
-			body: JSON.stringify(dto),
-		}),
-
-	removeContribution: (goalId: number, contributionId: number) =>
-		http<void>(`${BASE}/${goalId}/contributions/${contributionId}`, {
+	removeContribution: (workspaceId: number, id: number, contributionId: number) =>
+		http<void>(`${base(workspaceId)}/${id}/contributions/${contributionId}`, {
 			method: "DELETE",
 		}),
 };

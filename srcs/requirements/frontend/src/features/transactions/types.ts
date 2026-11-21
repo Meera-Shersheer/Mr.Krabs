@@ -1,23 +1,27 @@
 // features/transactions/types.ts
-export type TransactionType = "income" | "expense";
+
+// Backend sends enums as strings (JsonStringEnumConverter).
+export type TransactionType = "Income" | "Expense";
 
 // Backend: TransactionDto
 export interface Transaction {
 	id: number;
-	name: string | null;      // description
+	name: string;
+	amount: number; // decimal -> number
+	date: string; // DateOnly -> "YYYY-MM-DD"
+	type: TransactionType;
+	workspaceId: number;
 	categoryId: number;
 	categoryName: string;
-	amount: number;           // decimal -> number
-	date: string;             // DateOnly -> "YYYY-MM-DD"
-	type: TransactionType | null;
+	createdByUserId: string;
 }
 
 // Backend: CreateTransactionDto
 export interface CreateTransactionDto {
-	name?: string | null;
+	name: string;
 	categoryName: string;
 	amount: number;
-	date: string;             // "YYYY-MM-DD"
+	date: string; // "YYYY-MM-DD"
 	type: TransactionType;
 }
 

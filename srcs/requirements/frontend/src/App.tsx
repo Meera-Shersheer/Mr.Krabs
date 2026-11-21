@@ -1,72 +1,71 @@
-import { useState } from "react";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { AppLayout } from "./components/layout/AppLayout";
 import { useAuth } from "./features/auth/AuthContext";
 import { Header } from "./features/auth/Header";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
-import { TransactionsPage } from "./features/transactions/TransactionsPage";
+import { BudgetsPage } from "./features/budgets/BudgetsPage";
+import { CategoriesPage } from "./features/categories/CategoriesPage";
 import { SavingGoalsPage } from "./features/savingGoals/SavingGoalsPage";
-
-type Page = "transactions" | "goals";
+import { TransactionsPage } from "./features/transactions/TransactionsPage";
+import { WorkspacePage } from "./features/workspaces/WorkspacePage";
+import { WorkspaceSwitcher } from "./features/workspaces/WorkspaceSwitcher";
 
 function App() {
 	const { user } = useAuth();
-	const [showSignUp, setShowSignUp] = useState(false);
-	const [page, setPage] = useState<Page>("transactions");
 
 	if (!user) {
 		return (
 			<div>
 				<Header />
 
-				{showSignUp ? (
-					<>
-						<SignUpPage />
-						<p>
-							Already have an account?{" "}
-							<button type="button" onClick={() => setShowSignUp(false)}>
-								Log in
-							</button>
-						</p>
-					</>
-				) : (
-					<>
-						<LoginPage />
-						<p>
-							Don't have an account?{" "}
-							<button type="button" onClick={() => setShowSignUp(true)}>
-								Sign up
-							</button>
-						</p>
-					</>
-				)}
+				<Routes>
+					<Route
+						path="/signup"
+						element={
+							<>
+								<SignUpPage />
+								<p>
+									Already have an account? <Link to="/login">Log in</Link>
+								</p>
+							</>
+						}
+					/>
+					<Route
+						path="*"
+						element={
+							<>
+								<LoginPage />
+								<p>
+									Don't have an account? <Link to="/signup">Sign up</Link>
+								</p>
+							</>
+						}
+					/>
+				</Routes>
 			</div>
 		);
 	}
 
 	return (
-		<div>
-			<Header />
-
-			<nav>
-				<button
-					type="button"
-					onClick={() => setPage("transactions")}
-					disabled={page === "transactions"}
-				>
-					Transactions
-				</button>
-				<button
-					type="button"
-					onClick={() => setPage("goals")}
-					disabled={page === "goals"}
-				>
-					Saving goals
-				</button>
-			</nav>
-
-			{page === "transactions" && <TransactionsPage />}
-			{page === "goals" && <SavingGoalsPage />}
-		</div>
+		<AppLayout
+			header={
+				<div>
+					<Header />
+					<WorkspaceSwitcher />
+				</div>
+			}
+		>
+			<Routes>
+				<Route path="/" element={<Navigate to="/transactions" replace />} />
+				<Route path="/transactions" element={<TransactionsPage />} />
+				<Route path="/categories" element={<CategoriesPage />} />
+				<Route path="/saving-goals" element={<SavingGoalsPage />} />
+				<Route path="/budgets" element={<BudgetsPage />} />
+				<Route path="/workspaces" element={<WorkspacePage />} />
+				<Route path="*" element={<Navigate to="/transactions" replace />} />
+			</Routes>
+		</AppLayout>
 	);
 }
 
