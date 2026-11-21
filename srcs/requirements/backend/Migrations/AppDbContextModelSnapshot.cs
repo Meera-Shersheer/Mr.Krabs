@@ -246,6 +246,12 @@ namespace backend.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<int>("WorkspaceId")
                         .HasColumnType("int");
 
@@ -255,7 +261,8 @@ namespace backend.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
-                    b.HasIndex("WorkspaceId");
+                    b.HasIndex("WorkspaceId", "CategoryId", "Date")
+                        .IsUnique();
 
                     b.ToTable("Budgets");
                 });
@@ -274,7 +281,13 @@ namespace backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<int>("WorkspaceId")
                         .HasColumnType("int");
@@ -283,7 +296,8 @@ namespace backend.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
-                    b.HasIndex("WorkspaceId");
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique();
 
                     b.ToTable("Categories");
                 });
@@ -302,7 +316,7 @@ namespace backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -325,7 +339,8 @@ namespace backend.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
-                    b.HasIndex("WorkspaceId");
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique();
 
                     b.ToTable("SavingGoals");
                 });
@@ -342,7 +357,7 @@ namespace backend.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("ApplicationUserId")
+                    b.Property<string>("CreatedByUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
@@ -354,7 +369,7 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApplicationUserId");
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("SavingGoalId");
 
@@ -386,6 +401,12 @@ namespace backend.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<int>("Type")
                         .HasColumnType("int");
@@ -419,6 +440,12 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<int>("Type")
                         .HasColumnType("int");
 
@@ -440,11 +467,17 @@ namespace backend.Migrations
 
                     b.Property<string>("InviteeEmail")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("InviterUserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -456,7 +489,9 @@ namespace backend.Migrations
 
                     b.HasIndex("InviterUserId");
 
-                    b.HasIndex("WorkspaceId");
+                    b.HasIndex("WorkspaceId", "InviteeEmail")
+                        .IsUnique()
+                        .HasFilter("[Status] = 0");
 
                     b.ToTable("WorkspaceInvitations");
                 });
@@ -474,6 +509,12 @@ namespace backend.Migrations
 
                     b.Property<int>("Role")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -610,9 +651,9 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.SavingGoalContribution", b =>
                 {
-                    b.HasOne("backend.Models.ApplicationUser", "ApplicationUser")
+                    b.HasOne("backend.Models.ApplicationUser", "CreatedByUser")
                         .WithMany("Contributions")
-                        .HasForeignKey("ApplicationUserId")
+                        .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
@@ -622,7 +663,7 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("ApplicationUser");
+                    b.Navigation("CreatedByUser");
 
                     b.Navigation("SavingGoal");
                 });
