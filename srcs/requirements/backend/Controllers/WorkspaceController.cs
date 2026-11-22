@@ -125,15 +125,15 @@ public class WorkspacesController : ControllerBase
             UserId = currentUser.Id,
             Role = WorkspaceRole.Owner
         };
-        var notification = new Notification
+        var actorNotification = new Notification
         {
             RecipientUserId = currentUser.Id,
             ActorUserId = currentUser.Id,
-            Msg = $"{currentUser.FullName} created a workspace named {w.Name}"
+            Msg = $"You created a workspace named {w.Name}"
         };
         _context.Workspaces.Add(workspace);
         _context.WorkspaceMembers.Add(member);
-        _context.Notifications.Add(notification);
+        _context.Notifications.Add(actorNotification);
         await _context.SaveChangesAsync();
         // SQL Server generates the initial RowVersion when the workspace is inserted.
         // EF Core retrieves it after SaveChangesAsync().
@@ -181,8 +181,16 @@ public class WorkspacesController : ControllerBase
             .Property(ws => ws.RowVersion)
             .OriginalValue = w.RowVersion;                       
         workspace.Name = w.Name;
-        var notifications =  await _context.WorkspaceMembers
-            .Where(m => m.WorkspaceId == id)
+        var actorNotification = new Notification
+        {
+            RecipientUserId = currentUser.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"You updated the workspace's name to {w.Name}"
+        };
+        _context.Notifications.Add(actorNotification);          
+        var recipientNotifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == id
+            && m.UserId != currentUser.Id)
             .Select(m => new Notification
             {
                 RecipientUserId = m.UserId,
@@ -190,7 +198,7 @@ public class WorkspacesController : ControllerBase
                 Msg = $"{currentUser.FullName} updated the workspace's name to {w.Name}"                
             })
             .ToListAsync();
-        _context.Notifications.AddRange(notifications);
+        _context.Notifications.AddRange(recipientNotifications);           
         try
         {
             await _context.SaveChangesAsync();
@@ -232,8 +240,16 @@ public class WorkspacesController : ControllerBase
             .Property(ws => ws.RowVersion)
             .OriginalValue = rowVersion;
         _context.Workspaces.Remove(workspace);
-        var notifications =  await _context.WorkspaceMembers
-            .Where(m => m.WorkspaceId == id)
+        var actorNotification = new Notification
+        {
+            RecipientUserId = currentUser.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"You deleted the workspace {workspace.Name}"
+        };
+        _context.Notifications.Add(actorNotification);          
+        var recipientNotifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == id
+            && m.UserId != currentUser.Id)
             .Select(m => new Notification
             {
                 RecipientUserId = m.UserId,
@@ -241,7 +257,7 @@ public class WorkspacesController : ControllerBase
                 Msg = $"{currentUser.FullName} deleted the workspace {workspace.Name}"                
             })
             .ToListAsync();
-        _context.Notifications.AddRange(notifications);        
+        _context.Notifications.AddRange(recipientNotifications);     
         try
         {
             await _context.SaveChangesAsync();
