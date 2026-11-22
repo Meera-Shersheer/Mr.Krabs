@@ -179,13 +179,14 @@ public class WorkspacesController : ControllerBase
         // telling ef core to use the version received from the frontend
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)
-            .OriginalValue = w.RowVersion;                       
+            .OriginalValue = w.RowVersion;  
+        string oldName = workspace.Name;                  
         workspace.Name = w.Name;
         var actorNotification = new Notification
         {
             RecipientUserId = currentUser.Id,
             ActorUserId = currentUser.Id,
-            Msg = $"You updated the workspace's name to {w.Name}"
+            Msg = $"You updated the workspace's name from {oldName} to {w.Name}"
         };
         _context.Notifications.Add(actorNotification);          
         var recipientNotifications =  await _context.WorkspaceMembers
@@ -195,7 +196,7 @@ public class WorkspacesController : ControllerBase
             {
                 RecipientUserId = m.UserId,
                 ActorUserId = currentUser.Id,
-                Msg = $"{currentUser.FullName} updated the workspace's name to {w.Name}"                
+                Msg = $"{currentUser.FullName} updated the workspace's name from {oldName} to {w.Name}"                
             })
             .ToListAsync();
         _context.Notifications.AddRange(recipientNotifications);           
