@@ -112,6 +112,7 @@ public class WorkspaceMembersController : ControllerBase
         if (workspaceExists is false)
             return NotFound("Workspace not found."); 
         var currentOwner = await _context.WorkspaceMembers
+            .Include(member => member.User) // because im using it in the notification msg and i wanna make sure its loaded
             .FirstOrDefaultAsync(member =>
                 member.UserId == currentUser.Id &&
                 member.WorkspaceId == workspaceId &&
@@ -122,6 +123,8 @@ public class WorkspaceMembersController : ControllerBase
         if (currentUser.Id == userId)
             return Conflict("You are already the workspace owner.");             
         var newOwner = await _context.WorkspaceMembers
+            .Include(member => member.User) // because im using it in the notification msg and i wanna make sure its loaded
+            .Include(member => member.Workspace)
             .FirstOrDefaultAsync(member =>
                 member.UserId == userId &&
                 member.WorkspaceId == workspaceId &&
@@ -141,6 +144,16 @@ public class WorkspaceMembersController : ControllerBase
             .OriginalValue = dto.NewOwnerRowVersion;
         currentOwner.Role = WorkspaceRole.Member;
         newOwner.Role = WorkspaceRole.Owner;
+        var notifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentOwner.User.FullName} transferred ownership of the workspace {newOwner.Workspace.Name} to {newOwner.User.FullName}"               
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(notifications);             
         if (!await TrySaveChangesAsync())
             return Conflict("Workspace ownership was modified by another request.");
         return NoContent();   
@@ -162,6 +175,7 @@ public class WorkspaceMembersController : ControllerBase
         if (workspaceExists is false)
             return NotFound("Workspace not found.");             
         var owner = await _context.WorkspaceMembers
+            .Include(member => member.User)
             .FirstOrDefaultAsync(member =>
                 member.UserId == currentUser.Id &&
                 member.WorkspaceId == workspaceId &&
@@ -172,6 +186,8 @@ public class WorkspaceMembersController : ControllerBase
         if (currentUser.Id == userId)
             return Conflict("The owner cannot remove themselves.");    
         var workspaceMember = await _context.WorkspaceMembers
+            .Include(member => member.User)
+            .Include(member => member.Workspace)
             .FirstOrDefaultAsync(member =>
                 member.UserId == userId &&
                 member.WorkspaceId == workspaceId &&
@@ -185,6 +201,16 @@ public class WorkspaceMembersController : ControllerBase
             .Property(member => member.RowVersion)
             .OriginalValue = rowVersion;
         _context.WorkspaceMembers.Remove(workspaceMember);
+        var notifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{owner.User.FullName} removed {workspaceMember.User.FullName} from the workspace {workspaceMember.Workspace.Name}"               
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(notifications);             
         if (!await TrySaveChangesAsync())
             return Conflict("The workspace member was modified by another request.");
         return NoContent();  
@@ -205,6 +231,8 @@ public class WorkspaceMembersController : ControllerBase
         if (workspaceExists is false)
             return NotFound("Workspace not found.");                
         var workspaceMember = await _context.WorkspaceMembers
+            .Include(member => member.User)
+            .Include(member => member.Workspace)
             .FirstOrDefaultAsync(member =>
                 member.UserId == currentUser.Id &&
                 member.WorkspaceId == workspaceId &&
@@ -218,6 +246,16 @@ public class WorkspaceMembersController : ControllerBase
             .Property(member => member.RowVersion)
             .OriginalValue = rowVersion;
         _context.WorkspaceMembers.Remove(workspaceMember);
+        var notifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{workspaceMember.User.FullName} left the workspace {workspaceMember.Workspace.Name}"                
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(notifications);          
         if (!await TrySaveChangesAsync())
             return Conflict("Your workspace membership was modified by another request.");
         return NoContent();                

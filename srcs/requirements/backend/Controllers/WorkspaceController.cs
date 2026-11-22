@@ -129,7 +129,7 @@ public class WorkspacesController : ControllerBase
         {
             RecipientUserId = currentUser.Id,
             ActorUserId = currentUser.Id,
-            Msg = $"{currentUser.FullName} created a workspace"
+            Msg = $"{currentUser.FullName} created a workspace named {w.Name}"
         };
         _context.Workspaces.Add(workspace);
         _context.WorkspaceMembers.Add(member);
@@ -187,7 +187,7 @@ public class WorkspacesController : ControllerBase
             {
                 RecipientUserId = m.UserId,
                 ActorUserId = currentUser.Id,
-                Msg = $"{currentUser.FullName} updated the workspace's name"                
+                Msg = $"{currentUser.FullName} updated the workspace's name to {w.Name}"                
             })
             .ToListAsync();
         _context.Notifications.AddRange(notifications);
@@ -238,7 +238,7 @@ public class WorkspacesController : ControllerBase
             {
                 RecipientUserId = m.UserId,
                 ActorUserId = currentUser.Id,
-                Msg = $"{currentUser.FullName} deleted the workspace"                
+                Msg = $"{currentUser.FullName} deleted the workspace {workspace.Name}"                
             })
             .ToListAsync();
         _context.Notifications.AddRange(notifications);        
