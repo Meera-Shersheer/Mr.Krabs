@@ -125,8 +125,15 @@ public class WorkspacesController : ControllerBase
             UserId = currentUser.Id,
             Role = WorkspaceRole.Owner
         };
+        var notification = new Notification
+        {
+            RecipientUserId = currentUser.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"{currentUser.FullName} created a workspace"
+        };
         _context.Workspaces.Add(workspace);
         _context.WorkspaceMembers.Add(member);
+        _context.Notifications.Add(notification);
         await _context.SaveChangesAsync();
         // SQL Server generates the initial RowVersion when the workspace is inserted.
         // EF Core retrieves it after SaveChangesAsync().
@@ -174,6 +181,16 @@ public class WorkspacesController : ControllerBase
             .Property(ws => ws.RowVersion)
             .OriginalValue = w.RowVersion;                       
         workspace.Name = w.Name;
+        var notifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} updated the workspace's name"                
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(notifications);
         try
         {
             await _context.SaveChangesAsync();
@@ -214,9 +231,19 @@ public class WorkspacesController : ControllerBase
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)
             .OriginalValue = rowVersion;
+        _context.Workspaces.Remove(workspace);
+        var notifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted the workspace"                
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(notifications);        
         try
         {
-            _context.Workspaces.Remove(workspace);
             await _context.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
