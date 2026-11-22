@@ -226,7 +226,19 @@ public class TransactionsController : ControllerBase
                 m.Role == WorkspaceRole.Owner);
         if (!isCreator && !isOwner)
             return Forbid();
-		var timeZone = TimeZoneInfo.FindSystemTimeZoneById(d.TimeZoneId);
+		TimeZoneInfo timeZone;
+		try
+		{
+			timeZone = TimeZoneInfo.FindSystemTimeZoneById(d.TimeZoneId);
+		}
+		catch (TimeZoneNotFoundException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
+		catch (InvalidTimeZoneException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
 		var localDate = DateOnly.FromDateTime(
 			TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
 		if (d.Date > localDate)

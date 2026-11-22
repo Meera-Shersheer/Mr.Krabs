@@ -24,7 +24,7 @@ public class CreateTransactionDto
     public required TransactionType Type { get; set; }
 
     [Required]
-    public string TimeZoneId { get; set; } = string.Empty;
+    public required string TimeZoneId { get; set; }
 }
 
 
