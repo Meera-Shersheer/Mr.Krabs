@@ -144,8 +144,16 @@ public class WorkspaceMembersController : ControllerBase
             .OriginalValue = dto.NewOwnerRowVersion;
         currentOwner.Role = WorkspaceRole.Member;
         newOwner.Role = WorkspaceRole.Owner;
-        var notifications =  await _context.WorkspaceMembers
-            .Where(m => m.WorkspaceId == workspaceId)
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You transferred the ownership of the workspace {newOwner.Workspace.Name} to {newOwner.User.FullName}"                 
+            }; 
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
             .Select(m => new Notification
             {
                 RecipientUserId = m.UserId,
@@ -153,7 +161,7 @@ public class WorkspaceMembersController : ControllerBase
                 Msg = $"{currentOwner.User.FullName} transferred ownership of the workspace {newOwner.Workspace.Name} to {newOwner.User.FullName}"               
             })
             .ToListAsync();
-        _context.Notifications.AddRange(notifications);             
+        _context.Notifications.AddRange(recipientNotifications);        
         if (!await TrySaveChangesAsync())
             return Conflict("Workspace ownership was modified by another request.");
         return NoContent();   
@@ -201,8 +209,16 @@ public class WorkspaceMembersController : ControllerBase
             .Property(member => member.RowVersion)
             .OriginalValue = rowVersion;
         _context.WorkspaceMembers.Remove(workspaceMember);
-        var notifications =  await _context.WorkspaceMembers
-            .Where(m => m.WorkspaceId == workspaceId)
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You removed {workspaceMember.User.FullName} from the workspace {workspaceMember.Workspace.Name}"               
+            }; 
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
             .Select(m => new Notification
             {
                 RecipientUserId = m.UserId,
@@ -210,7 +226,7 @@ public class WorkspaceMembersController : ControllerBase
                 Msg = $"{owner.User.FullName} removed {workspaceMember.User.FullName} from the workspace {workspaceMember.Workspace.Name}"               
             })
             .ToListAsync();
-        _context.Notifications.AddRange(notifications);             
+        _context.Notifications.AddRange(recipientNotifications);                       
         if (!await TrySaveChangesAsync())
             return Conflict("The workspace member was modified by another request.");
         return NoContent();  
@@ -246,8 +262,16 @@ public class WorkspaceMembersController : ControllerBase
             .Property(member => member.RowVersion)
             .OriginalValue = rowVersion;
         _context.WorkspaceMembers.Remove(workspaceMember);
-        var notifications =  await _context.WorkspaceMembers
-            .Where(m => m.WorkspaceId == workspaceId)
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You left the workspace {workspaceMember.Workspace.Name}"                
+            }; 
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
             .Select(m => new Notification
             {
                 RecipientUserId = m.UserId,
@@ -255,7 +279,7 @@ public class WorkspaceMembersController : ControllerBase
                 Msg = $"{workspaceMember.User.FullName} left the workspace {workspaceMember.Workspace.Name}"                
             })
             .ToListAsync();
-        _context.Notifications.AddRange(notifications);          
+        _context.Notifications.AddRange(recipientNotifications);         
         if (!await TrySaveChangesAsync())
             return Conflict("Your workspace membership was modified by another request.");
         return NoContent();                
