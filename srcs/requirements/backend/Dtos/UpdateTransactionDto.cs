@@ -21,5 +21,8 @@ public class UpdateTransactionDto
     [EnumDataType(typeof(TransactionType))]
     public TransactionType Type { get; set; }
 
+    [Required]
+    public string TimeZoneId { get; set; } = string.Empty;
+
     public required byte[] RowVersion { get; set; }
 }
