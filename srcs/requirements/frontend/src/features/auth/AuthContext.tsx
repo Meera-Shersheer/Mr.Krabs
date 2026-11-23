@@ -43,8 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	};
 
 	const register = async (dto: CreateUserDto) => {
-		const response = await authService.register(dto);
-		saveSession(response);
+		// The register endpoint only returns a message, so log in afterwards to
+		// obtain the JWT that every protected endpoint needs.
+		await authService.register(dto);
+		await login({ email: dto.email, password: dto.password });
 	};
 
 	const logout = () => {

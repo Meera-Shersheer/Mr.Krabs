@@ -1,14 +1,18 @@
 import { useState } from "react";
+import { todayIso } from "../../lib/format";
+import type { Category } from "../categories/types";
 import type { Transaction, CreateTransactionDto, TransactionType } from "./types";
 
 interface Props {
+	categories: Category[];
 	onSubmit: (dto: CreateTransactionDto) => Promise<void>;
-	initialValues?: Transaction;   // NEW: filled in when editing
-	submitLabel?: string;          // NEW: button text
-	onCancel?: () => void;         // NEW: lets the user stop editing
+	initialValues?: Transaction;
+	submitLabel?: string;
+	onCancel?: () => void;
 }
 
 export function TransactionForm({
+	categories,
 	onSubmit,
 	initialValues,
 	submitLabel = "Add transaction",
@@ -17,10 +21,8 @@ export function TransactionForm({
 	const [name, setName] = useState(initialValues?.name ?? "");
 	const [categoryName, setCategoryName] = useState(initialValues?.categoryName ?? "");
 	const [amount, setAmount] = useState(initialValues ? String(initialValues.amount) : "");
-	const [date, setDate] = useState(initialValues?.date ?? "");
-	const [type, setType] = useState<TransactionType>(
-		(initialValues?.type?.toLowerCase() as TransactionType) ?? "expense"
-	);
+	const [date, setDate] = useState(initialValues?.date ?? todayIso());
+	const [type, setType] = useState<TransactionType>(initialValues?.type ?? "Expense");
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -28,8 +30,14 @@ export function TransactionForm({
 		e.preventDefault();
 		setError(null);
 
-		if (!categoryName.trim() || !amount || !date) {
-			setError("Please fill in category, amount and date.");
+		const trimmedName = name.trim();
+		if (trimmedName.length < 2 || trimmedName.length > 100) {
+			setError("Description must be between 2 and 100 characters.");
+			return;
+		}
+
+		if (!categoryName) {
+			setError("Please pick a category.");
 			return;
 		}
 
@@ -39,22 +47,31 @@ export function TransactionForm({
 			return;
 		}
 
+		if (!date) {
+			setError("Please pick a date.");
+			return;
+		}
+
+		if (date > todayIso()) {
+			setError("Transaction date cannot be in the future.");
+			return;
+		}
+
 		setIsSaving(true);
 		try {
 			await onSubmit({
-				name: name.trim() || null,
-				categoryName: categoryName.trim(),
+				name: trimmedName,
+				categoryName,
 				amount: numericAmount,
 				date,
 				type,
 			});
-			// clear the form after success
 			if (!initialValues) {
 				setName("");
 				setCategoryName("");
 				setAmount("");
-				setDate("");
-				setType("expense");
+				setDate(todayIso());
+				setType("Expense");
 			}
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Something went wrong");
@@ -66,18 +83,34 @@ export function TransactionForm({
 	return (
 		<form onSubmit={handleSubmit}>
 			<div>
-				<label>Description</label>
-				<input value={name} onChange={(e) => setName(e.target.value)} />
-			</div>
-
-			<div>
-				<label>Category</label>
-				<input value={categoryName} onChange={(e) => setCategoryName(e.target.value)} />
-			</div>
-
-			<div>
-				<label>Amount</label>
+				<label htmlFor="transaction-name">Description</label>
 				<input
+					id="transaction-name"
+					value={name}
+					onChange={(e) => setName(e.target.value)}
+				/>
+			</div>
+
+			<div>
+				<label htmlFor="transaction-category">Category</label>
+				<select
+					id="transaction-category"
+					value={categoryName}
+					onChange={(e) => setCategoryName(e.target.value)}
+				>
+					<option value="">Select a category</option>
+					{categories.map((category) => (
+						<option key={category.id} value={category.name}>
+							{category.name}
+						</option>
+					))}
+				</select>
+			</div>
+
+			<div>
+				<label htmlFor="transaction-amount">Amount</label>
+				<input
+					id="transaction-amount"
 					type="number"
 					step="0.01"
 					value={amount}
@@ -86,21 +119,35 @@ export function TransactionForm({
 			</div>
 
 			<div>
-				<label>Date</label>
-				<input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+				<label htmlFor="transaction-date">Date</label>
+				<input
+					id="transaction-date"
+					type="date"
+					max={todayIso()}
+					value={date}
+					onChange={(e) => setDate(e.target.value)}
+				/>
 			</div>
 
 			<div>
-				<label>Type</label>
-				<select value={type} onChange={(e) => setType(e.target.value as TransactionType)}>
-					<option value="expense">Expense</option>
-					<option value="income">Income</option>
+				<label htmlFor="transaction-type">Type</label>
+				<select
+					id="transaction-type"
+					value={type}
+					onChange={(e) => setType(e.target.value as TransactionType)}
+				>
+					<option value="Expense">Expense</option>
+					<option value="Income">Income</option>
 				</select>
 			</div>
 
+			{categories.length === 0 && (
+				<p>Create a category first — every transaction belongs to one.</p>
+			)}
+
 			{error && <p style={{ color: "red" }}>{error}</p>}
 
-			<button type="submit" disabled={isSaving}>
+			<button type="submit" disabled={isSaving || categories.length === 0}>
 				{isSaving ? "Saving..." : submitLabel}
 			</button>
 			{onCancel && (

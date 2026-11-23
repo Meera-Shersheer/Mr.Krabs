@@ -10,10 +10,15 @@ export interface LoginDto {
 	password: string;
 }
 
-// Backend: AuthResponseDto (what the backend sends back)
+// Backend: AuthResponseDto (what the backend sends back on login)
 export interface AuthResponse {
 	token: string;
 	id: string;
 	email: string;
 	username: string;
+}
+
+// Backend: POST /auth/register only returns a message, not a token.
+export interface RegisterResponse {
+	message: string;
 }

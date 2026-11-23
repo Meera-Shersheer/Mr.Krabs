@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { formatDate, formatMoney, todayIso } from "../../lib/format";
+import { useSavingGoalContributions } from "./useSavingGoals";
+import type { SavingGoal } from "./types";
+
+interface Props {
+	workspaceId: number;
+	goal: SavingGoal;
+	/** Lets the page refresh the goal list after a contribution changes SavedAmount. */
+	onChanged: () => Promise<void>;
+}
+
+export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props) {
+	const { contributions, isLoading, error, add, remove } =
+		useSavingGoalContributions(workspaceId, goal.id);
+
+	const [amount, setAmount] = useState("");
+	const [date, setDate] = useState(todayIso());
+	const [isSaving, setIsSaving] = useState(false);
+	const [formError, setFormError] = useState<string | null>(null);
+
+	const remaining = goal.targetAmount - goal.savedAmount;
+
+	const handleSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setFormError(null);
+
+		const numericAmount = Number(amount);
+		if (Number.isNaN(numericAmount) || numericAmount <= 0) {
+			setFormError("Amount must be a number greater than 0.");
+			return;
+		}
+		if (numericAmount > remaining) {
+			setFormError(`The remaining amount is ${formatMoney(remaining)}.`);
+			return;
+		}
+		if (!date) {
+			setFormError("Please pick a date.");
+			return;
+		}
+		if (date > todayIso()) {
+			setFormError("Contribution date cannot be in the future.");
+			return;
+		}
+
+		setIsSaving(true);
+		try {
+			await add({ amount: numericAmount, date });
+			setAmount("");
+			await onChanged();
+		} catch (err) {
+			setFormError(err instanceof Error ? err.message : "Something went wrong");
+		} finally {
+			setIsSaving(false);
+		}
+	};
+
+	const handleDelete = async (contributionId: number) => {
+		if (!window.confirm("Delete this contribution?")) return;
+		await remove(contributionId);
+		await onChanged();
+	};
+
+	return (
+		<div style={{ marginLeft: "1rem", borderLeft: "2px solid #ddd", paddingLeft: "1rem" }}>
+			<h4>Contributions to {goal.name}</h4>
+			<p>
+				Saved {formatMoney(goal.savedAmount)} of {formatMoney(goal.targetAmount)} (
+				{formatMoney(remaining)} remaining)
+			</p>
+
+			{isLoading && <p>Loading contributions...</p>}
+			{error && <p style={{ color: "red" }}>{error}</p>}
+
+			<ul>
+				{contributions.map((contribution) => (
+					<li key={contribution.id}>
+						{formatMoney(contribution.amount)} by{" "}
+						{contribution.createdByUserName || "a member"} on{" "}
+						{formatDate(contribution.date)}
+						<button type="button" onClick={() => handleDelete(contribution.id)}>
+							Delete
+						</button>
+					</li>
+				))}
+			</ul>
+
+			{remaining > 0 ? (
+				<form onSubmit={handleSubmit}>
+					<div>
+						<label htmlFor={`contribution-amount-${goal.id}`}>Amount</label>
+						<input
+							id={`contribution-amount-${goal.id}`}
+							type="number"
+							step="0.01"
+							value={amount}
+							onChange={(e) => setAmount(e.target.value)}
+						/>
+					</div>
+					<div>
+						<label htmlFor={`contribution-date-${goal.id}`}>Date</label>
+						<input
+							id={`contribution-date-${goal.id}`}
+							type="date"
+							max={todayIso()}
+							value={date}
+							onChange={(e) => setDate(e.target.value)}
+						/>
+					</div>
+
+					{formError && <p style={{ color: "red" }}>{formError}</p>}
+
+					<button type="submit" disabled={isSaving}>
+						{isSaving ? "Adding..." : "Add contribution"}
+					</button>
+				</form>
+			) : (
+				<p>This goal is fully funded. 🎉</p>
+			)}
+		</div>
+	);
+}

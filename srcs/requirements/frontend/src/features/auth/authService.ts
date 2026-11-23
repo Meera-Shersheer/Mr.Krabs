@@ -1,9 +1,9 @@
 import { http } from "../../api/http";
-import type { CreateUserDto, LoginDto, AuthResponse } from "./types";
+import type { CreateUserDto, LoginDto, AuthResponse, RegisterResponse } from "./types";
 
 export const authService = {
 	register: (dto: CreateUserDto) =>
-		http<AuthResponse>("/auth/register", {
+		http<RegisterResponse>("/auth/register", {
 			method: "POST",
 			body: JSON.stringify(dto),
 		}),

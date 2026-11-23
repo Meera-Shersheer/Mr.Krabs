@@ -1,12 +1,18 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./features/auth/AuthContext";
+import { WorkspaceProvider } from "./features/workspaces/WorkspaceContext";
 
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
-		<AuthProvider>
-			<App />
-		</AuthProvider>
+		<BrowserRouter>
+			<AuthProvider>
+				<WorkspaceProvider>
+					<App />
+				</WorkspaceProvider>
+			</AuthProvider>
+		</BrowserRouter>
 	</StrictMode>
 );
