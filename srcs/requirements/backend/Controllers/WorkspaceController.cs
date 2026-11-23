@@ -125,8 +125,15 @@ public class WorkspacesController : ControllerBase
             UserId = currentUser.Id,
             Role = WorkspaceRole.Owner
         };
+        var actorNotification = new Notification
+        {
+            RecipientUserId = currentUser.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"You created a workspace named {w.Name}"
+        };
         _context.Workspaces.Add(workspace);
         _context.WorkspaceMembers.Add(member);
+        _context.Notifications.Add(actorNotification);
         await _context.SaveChangesAsync();
         // SQL Server generates the initial RowVersion when the workspace is inserted.
         // EF Core retrieves it after SaveChangesAsync().
@@ -172,8 +179,27 @@ public class WorkspacesController : ControllerBase
         // telling ef core to use the version received from the frontend
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)
-            .OriginalValue = w.RowVersion;                       
+            .OriginalValue = w.RowVersion;  
+        string oldName = workspace.Name;                  
         workspace.Name = w.Name;
+        var actorNotification = new Notification
+        {
+            RecipientUserId = currentUser.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"You updated the workspace's name from {oldName} to {w.Name}"
+        };
+        _context.Notifications.Add(actorNotification);          
+        var recipientNotifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == id
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} updated the workspace's name from {oldName} to {w.Name}"                
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);           
         try
         {
             await _context.SaveChangesAsync();
@@ -214,9 +240,27 @@ public class WorkspacesController : ControllerBase
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)
             .OriginalValue = rowVersion;
+        _context.Workspaces.Remove(workspace);
+        var actorNotification = new Notification
+        {
+            RecipientUserId = currentUser.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"You deleted the workspace {workspace.Name}"
+        };
+        _context.Notifications.Add(actorNotification);          
+        var recipientNotifications =  await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == id
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted the workspace {workspace.Name}"                
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);     
         try
         {
-            _context.Workspaces.Remove(workspace);
             await _context.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)

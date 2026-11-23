@@ -176,6 +176,19 @@ public class WorkspaceInvitationsController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
         _context.WorkspaceInvitations.Add(invitation);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You invited {invitee.FullName} to the workspace {workspace.Name}"                
+            };        
+        var recipientNotification = new Notification
+            {
+                RecipientUserId = invitee.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} invited you to the workspace {workspace.Name}"                 
+            };
+        _context.Notifications.AddRange(actorNotification, recipientNotification);    
         try
         {
             await _context.SaveChangesAsync();
@@ -215,6 +228,8 @@ public class WorkspaceInvitationsController : ControllerBase
         if (currentUser is null)
             return Unauthorized();
         var invitation = await _context.WorkspaceInvitations
+            .Include(i => i.Workspace)
+            .Include(i => i.Inviter)
             .FirstOrDefaultAsync(i => i.Id == id);
         if (invitation is null)
             return NotFound("invitation not found");       
@@ -242,6 +257,19 @@ public class WorkspaceInvitationsController : ControllerBase
             Role = WorkspaceRole.Member
         };
         _context.WorkspaceMembers.Add(workspaceMember);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You accepted the invitation to the workspace {invitation.Workspace.Name}"                
+            };        
+        var recipientNotification = new Notification
+            {
+                RecipientUserId = invitation.Inviter.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} accepted your invitation to the workspace {invitation.Workspace.Name}"                 
+            };
+        _context.Notifications.AddRange(actorNotification, recipientNotification);          
         try
         {
             await _context.SaveChangesAsync();
@@ -285,6 +313,8 @@ public class WorkspaceInvitationsController : ControllerBase
         if (currentUser is null)
             return Unauthorized();
         var invitation = await _context.WorkspaceInvitations
+            .Include(i => i.Workspace)
+            .Include(i => i.Inviter)
             .FirstOrDefaultAsync(i => i.Id == id);
         if (invitation is null)
             return NotFound("invitation not found");       
@@ -298,6 +328,19 @@ public class WorkspaceInvitationsController : ControllerBase
             .Property(i => i.RowVersion)
             .OriginalValue = dto.RowVersion;
         invitation.Status = InvitationStatus.Declined;
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You declined the invitation to the workspace {invitation.Workspace.Name}"                
+            };        
+        var recipientNotification = new Notification
+            {
+                RecipientUserId = invitation.Inviter.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} declined your invitation to the workspace {invitation.Workspace.Name}"                 
+            };
+        _context.Notifications.AddRange(actorNotification, recipientNotification);           
         if (!await TrySaveChangesAsync())
             return Conflict("This invitation was modified by another request.");
         return NoContent();
@@ -316,6 +359,8 @@ public class WorkspaceInvitationsController : ControllerBase
         if (workspaceExists is false)
             return NotFound("Workspace not found.");               
         var invitation = await _context.WorkspaceInvitations
+            .Include(i => i.Workspace)
+            .Include(i => i.Inviter)
             .FirstOrDefaultAsync(i => i.WorkspaceId == workspaceId && i.Id == id);
         if (invitation is null)
             return NotFound("invitation not found");
@@ -336,6 +381,24 @@ public class WorkspaceInvitationsController : ControllerBase
             .Property(i => i.RowVersion)
             .OriginalValue = rowVersion;
         _context.WorkspaceInvitations.Remove(invitation);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You cancelled the invitation to the workspace {invitation.Workspace.Name}"                
+            }; 
+        _context.Notifications.Add(actorNotification);     
+        var invitee = await _userManager.FindByEmailAsync(invitation.InviteeEmail);           
+        if (invitee is not null)
+        {
+            var recipientNotification = new Notification
+            {
+                RecipientUserId = invitee.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} cancelled your invitation to the workspace {invitation.Workspace.Name}"
+            };
+            _context.Notifications.Add(recipientNotification);
+        }               
         if (!await TrySaveChangesAsync())
             return Conflict("This invitation was modified by another request.");
         return NoContent();               

@@ -10,4 +10,6 @@ public class ContributeToSavingGoalDto
     [Required]
     public required DateOnly Date { get; set; }
 
+    [Required]
+    public required string TimeZoneId { get; set; }
 }

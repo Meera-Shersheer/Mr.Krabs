@@ -22,6 +22,9 @@ public class CreateTransactionDto
     [Required]
     [EnumDataType(typeof(TransactionType))]
     public required TransactionType Type { get; set; }
+
+    [Required]
+    public required string TimeZoneId { get; set; }
 }
 
 

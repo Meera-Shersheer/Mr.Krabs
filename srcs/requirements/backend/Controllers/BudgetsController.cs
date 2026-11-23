@@ -143,6 +143,7 @@ public class BudgetsController : ControllerBase
         if (memberExists is false)
             return Forbid();
 		var category = await _context.Categories
+            .Include(c => c.Workspace)
 			.FirstOrDefaultAsync(c =>
 				c.Name == d.CategoryName &&
 				c.WorkspaceId == workspaceId);
@@ -169,6 +170,24 @@ public class BudgetsController : ControllerBase
             CreatedByUserId = currentUser.Id    
         };  
         _context.Budgets.Add(newBudget);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You created a budget for the category {d.CategoryName} in the workspace {category.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} created a budget for the category {d.CategoryName} in the workspace {category.Workspace.Name}"                      
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   	        
         try
         {
             await _context.SaveChangesAsync();
@@ -232,6 +251,7 @@ public class BudgetsController : ControllerBase
         if (!(budget.CreatedByUserId == currentUser.Id || member.Role == WorkspaceRole.Owner)) 
             return Forbid();           
 		var category = await _context.Categories
+            .Include(c => c.Workspace)
 			.FirstOrDefaultAsync(c =>
 				c.Name == d.CategoryName &&
 				c.WorkspaceId == workspaceId);
@@ -250,12 +270,32 @@ public class BudgetsController : ControllerBase
                 b.Id != id);
         if (dubBudget is true)
             return Conflict("Budget already exist for this category and date");
+        if (d.RowVersion is null || d.RowVersion.Length != 8)
+            return BadRequest("A valid RowVersion is required.");            
         _context.Entry(budget)
             .Property(b => b.RowVersion)
-            .OriginalValue = d.RowVersion;    
+            .OriginalValue = d.RowVersion;
         budget.CategoryId = category.Id;
         budget.MonthlyLimit = d.MonthlyLimit;
         budget.Date = d.Date;
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You updated a budget in the workspace {category.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} updated a budget in the workspace {category.Workspace.Name}"                      
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);           
         try
         {
             await _context.SaveChangesAsync();
@@ -292,6 +332,7 @@ public class BudgetsController : ControllerBase
         if (member is null)
             return Forbid();
         var budget = await _context.Budgets
+            .Include(b => b.Workspace)
             .FirstOrDefaultAsync(b => 
             b.WorkspaceId == workspaceId &&
             b.Id == id);
@@ -305,6 +346,24 @@ public class BudgetsController : ControllerBase
             .Property(b => b.RowVersion)
             .OriginalValue = rowVersion;              
         _context.Budgets.Remove(budget);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You deleted a budget in the workspace {budget.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted a budget in the workspace {budget.Workspace.Name}"                      
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);                   
         try
         {
             await _context.SaveChangesAsync();

@@ -128,13 +128,17 @@ public class TransactionsController : ControllerBase
         if (memberExists is false)
             return Forbid();
 		var category = await _context.Categories
+			.Include(c => c.Workspace)
 			.FirstOrDefaultAsync(c =>
 				c.Name == t.CategoryName &&
 				c.WorkspaceId == workspaceId);
 		if (category is null)
 			return NotFound("Category not found.");
-		if (t.Date > DateOnly.FromDateTime(DateTime.UtcNow))
-    		return BadRequest("Transaction date cannot be in the future.");			
+		var timeZone = TimeZoneInfo.FindSystemTimeZoneById(t.TimeZoneId);
+		var localDate = DateOnly.FromDateTime(
+			TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
+		if (t.Date > localDate)
+			return BadRequest("Transaction date cannot be in the future.");	
 		var transaction = new Transaction
 		{
 			Name = t.Name,
@@ -146,6 +150,24 @@ public class TransactionsController : ControllerBase
 			CreatedByUserId = currentUser.Id	
 		};
 		_context.Transactions.Add(transaction);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You created a transaction in the workspace {category.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} created a transaction in the workspace {category.Workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);      		
 		await _context.SaveChangesAsync();
 		var transactionDto = new TransactionDto
 		{
@@ -156,7 +178,7 @@ public class TransactionsController : ControllerBase
 			Type = transaction.Type,
 			WorkspaceId = transaction.WorkspaceId,
 			CategoryId = transaction.CategoryId,
-			CategoryName = transaction.Category.Name,
+			CategoryName = category.Name,
 			CreatedByUserId = transaction.CreatedByUserId,
 			RowVersion = transaction.RowVersion 			
 		};
@@ -184,6 +206,7 @@ public class TransactionsController : ControllerBase
         if (memberExists is false)
             return Forbid();
 		var category = await _context.Categories
+			.Include(c => c.Workspace)
 			.FirstOrDefaultAsync(c =>
 				c.Name == d.CategoryName &&
 				c.WorkspaceId == workspaceId);
@@ -203,8 +226,23 @@ public class TransactionsController : ControllerBase
                 m.Role == WorkspaceRole.Owner);
         if (!isCreator && !isOwner)
             return Forbid();
-		if (d.Date > DateOnly.FromDateTime(DateTime.UtcNow))
-    		return BadRequest("Transaction date cannot be in the future.");
+		TimeZoneInfo timeZone;
+		try
+		{
+			timeZone = TimeZoneInfo.FindSystemTimeZoneById(d.TimeZoneId);
+		}
+		catch (TimeZoneNotFoundException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
+		catch (InvalidTimeZoneException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
+		var localDate = DateOnly.FromDateTime(
+			TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
+		if (d.Date > localDate)
+			return BadRequest("Transaction date cannot be in the future.");	
 		if (d.RowVersion is null || d.RowVersion.Length != 8)
 			return BadRequest("Invalid transaction RowVersion.");	
 		_context.Entry(TransactionRow)
@@ -215,6 +253,24 @@ public class TransactionsController : ControllerBase
 		TransactionRow.Amount = d.Amount;
 		TransactionRow.Date = d.Date;
 		TransactionRow.Type = d.Type;
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You updated a transaction in the workspace {category.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} updated a transaction in the workspace {category.Workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   		
 		if (!await TrySaveChangesAsync())
 			return Conflict("This transaction was modified by another request.");
 		return NoContent();
@@ -238,6 +294,7 @@ public class TransactionsController : ControllerBase
         if (memberExists is false)
             return Forbid();
 		var TransactionRow = await _context.Transactions
+		.Include(t => t.Workspace)
 		.FirstOrDefaultAsync(t => 
 			t.Id == id &&
 			t.WorkspaceId == workspaceId);
@@ -257,6 +314,24 @@ public class TransactionsController : ControllerBase
 			.Property(t => t.RowVersion)
 			.OriginalValue = rowVersion;
 		_context.Transactions.Remove(TransactionRow);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You deleted a transaction in the workspace {TransactionRow.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted a transaction in the workspace {TransactionRow.Workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   		
 		if (!await TrySaveChangesAsync())
 			return Conflict("This transaction was modified by another request.");
 		return NoContent();

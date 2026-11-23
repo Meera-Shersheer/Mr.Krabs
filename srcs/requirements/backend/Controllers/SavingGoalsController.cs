@@ -103,9 +103,9 @@ public class SavingGoalsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
-        var workspaceExists = await _context.Workspaces
-            .AnyAsync(w => w.Id == workspaceId);
-        if (workspaceExists is false)
+        var workspace = await _context.Workspaces
+            .FirstOrDefaultAsync(w => w.Id == workspaceId);
+        if (workspace is null)
             return NotFound("Workspace not found.");
         var memberExists = await _context.WorkspaceMembers
             .AnyAsync(member =>
@@ -128,6 +128,24 @@ public class SavingGoalsController : ControllerBase
 			CreatedByUserId = currentUser.Id
 		};
 		_context.SavingGoals.Add(savingGoal);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You created a saving goal {s.Name} in the workspace {workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} created a saving goal {s.Name} in the workspace {workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   		
 		try
 		{
 			await _context.SaveChangesAsync();
@@ -171,6 +189,7 @@ public class SavingGoalsController : ControllerBase
         if (member is null)
             return Forbid();  
 		var savingGoal = await _context.SavingGoals
+			.Include(g => g.Workspace)
 			.FirstOrDefaultAsync(g =>
 			g.WorkspaceId == workspaceId &&
 			g.Id == id);
@@ -187,26 +206,46 @@ public class SavingGoalsController : ControllerBase
 		if (savingGoalExists is true)
 			return Conflict("Saving goal name already exists");
 		if (s.TargetAmount < savingGoal.SavedAmount)
-			return BadRequest("Target amount cannot be less than the amount already saved.");	
+			return BadRequest("Target amount cannot be less than the amount already saved.");
+		if (s.RowVersion is null || s.RowVersion.Length != 8)
+			return BadRequest("A valid RowVersion is required.");				
 		_context.Entry(savingGoal)
 			.Property(sg => sg.RowVersion)
 			.OriginalValue = s.RowVersion;					   
 		savingGoal.Name = s.Name;
 		savingGoal.TargetAmount = s.TargetAmount;
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You updated a saving goal in the workspace {savingGoal.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} updated a saving goal in the workspace {savingGoal.Workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   			
 		try
 		{
 			await _context.SaveChangesAsync();
+		}
+		catch (DbUpdateConcurrencyException)
+		{
+			return Conflict("The saving goal was modified by another request. Please refresh and try again.");
 		}
 		catch (DbUpdateException ex)
 			when (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx
 				&& (sqlEx.Number == 2601 || sqlEx.Number == 2627))
 		{
 			return Conflict("Saving goal name already exists.");
-		}
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
-        }		
+		}	
 		// // Notify all connections in this saving goal's group.
 		// await _hubContext.Clients
 		// 	.Group($"savinggoal_{id}")
@@ -233,6 +272,7 @@ public class SavingGoalsController : ControllerBase
         if (member is null)
             return Forbid();  
 		var savingGoal = await _context.SavingGoals
+			.Include(g => g.Workspace)
 			.FirstOrDefaultAsync(g =>
 			g.WorkspaceId == workspaceId &&
 			g.Id == id);
@@ -247,6 +287,24 @@ public class SavingGoalsController : ControllerBase
 			.Property(sg => sg.RowVersion)
 			.OriginalValue = rowVersion;					   
 		_context.SavingGoals.Remove(savingGoal);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You deleted a saving goal {savingGoal.Name} in the workspace {savingGoal.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted a saving goal {savingGoal.Name} in the workspace {savingGoal.Workspace.Name}"                      
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   			
         if (!await TrySaveChangesAsync())
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
 		// // Notify all connections in this saving goal's group.
@@ -314,14 +372,30 @@ public class SavingGoalsController : ControllerBase
         if (member is false)
             return Forbid();  
 		var savingGoal = await _context.SavingGoals
+			.Include(g => g.Workspace)
 			.FirstOrDefaultAsync(g =>
 			g.WorkspaceId == workspaceId &&
 			g.Id == id);
 		if (savingGoal is null)
 			return NotFound("saving Goal not found");
 		if (c.Amount > savingGoal.TargetAmount - savingGoal.SavedAmount)
-			return BadRequest("Contribution exceeds the remaining goal amount.");	
-		if (c.Date > DateOnly.FromDateTime(DateTime.UtcNow))
+			return BadRequest("Contribution exceeds the remaining goal amount.");
+		TimeZoneInfo timeZone;
+		try
+		{
+			timeZone = TimeZoneInfo.FindSystemTimeZoneById(c.TimeZoneId);
+		}
+		catch (TimeZoneNotFoundException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
+		catch (InvalidTimeZoneException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
+		var localDate = DateOnly.FromDateTime(
+			TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));				
+		if (c.Date > localDate)
     		return BadRequest("Contribution date cannot be in the future.");
     	savingGoal.SavedAmount += c.Amount;				
 		var savingGoalContribution = new SavingGoalContribution
@@ -332,6 +406,24 @@ public class SavingGoalsController : ControllerBase
 			Date = c.Date
 		};
 		_context.SavingGoalContributions.Add(savingGoalContribution);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You contributed to a saving goal {savingGoal.Name} in the workspace {savingGoal.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} contributed to a saving goal {savingGoal.Name} in the workspace {savingGoal.Workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);   				
         if (!await TrySaveChangesAsync())
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");			
 		var savingGoalContributionDto = new SavingGoalContributionDto
@@ -372,6 +464,7 @@ public class SavingGoalsController : ControllerBase
         if (member is null)
             return Forbid();  
 		var savingGoal = await _context.SavingGoals
+			.Include(g => g.Workspace)
 			.FirstOrDefaultAsync(g =>
 			g.WorkspaceId == workspaceId &&
 			g.Id == id);
@@ -389,6 +482,24 @@ public class SavingGoalsController : ControllerBase
 			return Forbid();		
 		savingGoal.SavedAmount -= savingGoalContribution.Amount;
 		_context.SavingGoalContributions.Remove(savingGoalContribution);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You deleted a contribution to the saving goal {savingGoal.Name} from the workspace {savingGoal.Workspace.Name}"                   
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted a contribution to the saving goal {savingGoal.Name} from the workspace {savingGoal.Workspace.Name}"                     
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);  		
         if (!await TrySaveChangesAsync())
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
 		// // Notify all connections in this saving goal's group.

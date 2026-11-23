@@ -95,9 +95,9 @@ public class CategoriesController : ControllerBase
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized(); 
-        var workspaceExists = await _context.Workspaces
-        .AnyAsync(w => w.Id == workspaceId);
-        if (workspaceExists is false)
+        var workspace = await _context.Workspaces
+        .FirstOrDefaultAsync(w => w.Id == workspaceId);
+        if (workspace is null)
             return NotFound("Workspace not found.");
         var memberExists = await _context.WorkspaceMembers
             .AnyAsync(member =>
@@ -118,6 +118,24 @@ public class CategoriesController : ControllerBase
             Name = c.Name        
         };
         _context.Categories.Add(category);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You created a category {c.Name} in the workspace {workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} created a category {c.Name} in the workspace {workspace.Name}"                
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);             
         try
         {
             await _context.SaveChangesAsync();
@@ -150,9 +168,9 @@ public class CategoriesController : ControllerBase
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized(); 
-        var workspaceExists = await _context.Workspaces
-        .AnyAsync(w => w.Id == workspaceId);
-        if (workspaceExists is false)
+        var workspace = await _context.Workspaces
+        .FirstOrDefaultAsync(w => w.Id == workspaceId);
+        if (workspace is null)
             return NotFound("Workspace not found.");
         var memberExists = await _context.WorkspaceMembers
             .AnyAsync(member =>
@@ -185,8 +203,27 @@ public class CategoriesController : ControllerBase
             return BadRequest("Invalid category RowVersion."); 
         _context.Entry(category)
             .Property(c => c.RowVersion)
-            .OriginalValue = c.RowVersion;                  
+            .OriginalValue = c.RowVersion; 
+        string oldName = category.Name;                 
         category.Name = c.Name;
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You updated a category name from {oldName} to {c.Name} in the workspace {workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} updated a category name from {oldName} to {c.Name} in the workspace {workspace.Name}"                  
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);              
         if (!await TrySaveChangesAsync())
             return Conflict("This category was modified by another request.");
         return NoContent();
@@ -210,6 +247,7 @@ public class CategoriesController : ControllerBase
         if (memberExists is false)
             return Forbid();
         var category = await _context.Categories
+            .Include(c => c.Workspace)
             .FirstOrDefaultAsync(c =>
                 c.Id == id &&
                 c.WorkspaceId == workspaceId);
@@ -235,6 +273,24 @@ public class CategoriesController : ControllerBase
             .Property(c => c.RowVersion)
             .OriginalValue = rowVersion;                         
         _context.Categories.Remove(category);
+        var actorNotification = new Notification
+            {
+                RecipientUserId = currentUser.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"You deleted a category {category.Name} from the workspace {category.Workspace.Name}"                
+            };        
+        _context.Notifications.Add(actorNotification);           
+        var recipientNotifications = await _context.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId
+            && m.UserId != currentUser.Id)
+            .Select(m => new Notification
+            {
+                RecipientUserId = m.UserId,
+                ActorUserId = currentUser.Id,
+                Msg = $"{currentUser.FullName} deleted a category {category.Name} from the workspace {category.Workspace.Name}"                   
+            })
+            .ToListAsync();
+        _context.Notifications.AddRange(recipientNotifications);           
         if (!await TrySaveChangesAsync())
             return Conflict("This category was modified by another request.");
         return NoContent();      
