@@ -5,6 +5,7 @@ using backend.Data;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using backend.Services;
 
 
 // builder is the object used to configure and prepare the application.
@@ -50,7 +51,11 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 	options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // Lock out for 15 mins
 	options.Lockout.MaxFailedAccessAttempts = 5; // Lock out after 5 failed logins
 	options.Lockout.AllowedForNewUsers = true; // Ensure this applies to everyone
-}).AddEntityFrameworkStores<AppDbContext>();
+})
+.AddEntityFrameworkStores<AppDbContext>()
+.AddDefaultTokenProviders();
+
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
 builder.Services.AddControllers();
 builder.Services.AddAuthorization();
@@ -102,4 +107,3 @@ app.UseSwaggerUI();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
-

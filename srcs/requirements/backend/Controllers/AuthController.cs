@@ -1,12 +1,16 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Text;
 using backend.Dtos;
 using backend.Models;
+using backend.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
+using System.Text.Encodings.Web;
 
 namespace fintracker.API.Controllers;
 
@@ -18,11 +22,19 @@ public class AuthController : ControllerBase
 {
 	private readonly UserManager<ApplicationUser> _userManager;
 	private readonly IConfiguration _config;
+	private readonly IEmailSender _emailSender;
+	private readonly ILogger<AuthController> _logger;
 
-	public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config)
+	public AuthController(
+		UserManager<ApplicationUser> userManager,
+		IConfiguration config,
+		IEmailSender emailSender,
+		ILogger<AuthController> logger)
 	{
 		_userManager = userManager;
 		_config = config;
+		_emailSender = emailSender;
+		_logger = logger;
 	}
 
 // TODO: identify the role and how it works
@@ -43,14 +55,61 @@ public class AuthController : ControllerBase
 		if (result.Succeeded)
 		{
 			await _userManager.AddToRoleAsync(newUser, "User");
-			// in the dto we communicate with json so the return statment should be formated as json
-			return Ok(new { message = "Created successfully" });
-			// this statement was causing the issue
-			// Unexpected token 'C', "Created su"... is not valid JSON
-			// return Ok("Created successfully!");
+			if (!await SendConfirmationEmailAsync(newUser))
+			{
+				return StatusCode(503, new
+				{
+					message = "The account was created, but the confirmation email could not be sent. Request another confirmation email and try again."
+				});
+			}
+
+			return Ok(new { message = "Account created. Check your email to confirm your account." });
 		}
 
 		return BadRequest(result.Errors);
+	}
+
+	[HttpPost("resend-confirmation")]
+	public async Task<IActionResult> ResendConfirmation([FromBody] ResendConfirmationDto request)
+	{
+		var user = await _userManager.FindByEmailAsync(request.Email);
+		if (user != null && !user.EmailConfirmed && !await SendConfirmationEmailAsync(user))
+		{
+			return StatusCode(503, new { message = "Email delivery is temporarily unavailable. Try again later." });
+		}
+
+		return Ok(new
+		{
+			message = "If an account exists and needs confirmation, a confirmation email has been sent."
+		});
+	}
+
+	[HttpPost("confirm-email")]
+	public async Task<IActionResult> ConfirmEmail([FromBody] ConfirmEmailDto request)
+	{
+		string token;
+		try
+		{
+			token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
+		}
+		catch (FormatException)
+		{
+			return BadRequest(new { message = "Invalid or expired confirmation token." });
+		}
+
+		var user = await _userManager.FindByIdAsync(request.UserId);
+		if (user == null)
+		{
+			return BadRequest(new { message = "Invalid or expired confirmation token." });
+		}
+
+		var result = await _userManager.ConfirmEmailAsync(user, token);
+		if (!result.Succeeded)
+		{
+			return BadRequest(new { message = "Invalid or expired confirmation token." });
+		}
+
+		return Ok(new { message = "Email confirmed successfully. You can now log in." });
 	}
 
 	[HttpPost("login")]
@@ -65,6 +124,10 @@ public class AuthController : ControllerBase
 			if (passwordResult)
 			{
 				await _userManager.ResetAccessFailedCountAsync(user);
+				if (!user.EmailConfirmed)
+				{
+					return StatusCode(403, new { message = "Please confirm your email before logging in." });
+				}
 
 				// Generate both tokens
 				var token = await GenerateJwtToken(user);
@@ -100,6 +163,33 @@ public class AuthController : ControllerBase
 				await _userManager.AccessFailedAsync(user);
 		}
 		return Unauthorized(new {message = "Invalid Credentials"});
+	}
+
+	private async Task<bool> SendConfirmationEmailAsync(ApplicationUser user)
+	{
+		var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+		var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+		var userId = HtmlEncoder.Default.Encode(user.Id);
+		var safeToken = HtmlEncoder.Default.Encode(encodedToken);
+		var htmlMessage = $$"""
+			<p>To confirm your email, submit this JSON to <code>POST /api/auth/confirm-email</code>:</p>
+			<pre>{"userId":"{{userId}}","token":"{{safeToken}}"}</pre>
+			""";
+
+		try
+		{
+			await _emailSender.SendEmailAsync(
+				user.Email!,
+				"Confirm your Financial Tracker account",
+				htmlMessage);
+			return true;
+		}
+		catch (Exception exception) when (
+			exception is SmtpException or InvalidOperationException or FormatException)
+		{
+			_logger.LogError(exception, "Failed to send an email confirmation message.");
+			return false;
+		}
 	}
 
 	private async Task<string> GenerateJwtToken(ApplicationUser user)
@@ -230,5 +320,3 @@ public class AuthController : ControllerBase
 		return Ok(response);
 	}
 }
-
-
