@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using backend.Data;
 using backend.Models;
 using backend.Dtos;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -16,10 +18,14 @@ public class WorkspacesController : ControllerBase
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    public WorkspacesController(AppDbContext context, UserManager<ApplicationUser> userManager)
+    // IHubContext: allows your backend code to communicate with connected clients without being inside a Hub.
+    private readonly IHubContext<FinancialTrackerHub> _hubContext;
+
+    public WorkspacesController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
     {
         _context = context;
         _userManager = userManager;
+        _hubContext = hubContext;
     }
 
     // Get the authenticated user's personal workspace that is created automatically at sign up
@@ -146,6 +152,10 @@ public class WorkspacesController : ControllerBase
             CreatedAt = workspace.CreatedAt,
             RowVersion = workspace.RowVersion               
         };
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("WorkspaceCreated", workspaceDto);
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("ReceiveNotification", actorNotification);
         return CreatedAtAction(
             nameof(GetWorkspaceById),
             new { id = workspaceDto.Id},
@@ -207,7 +217,11 @@ public class WorkspacesController : ControllerBase
         catch (DbUpdateConcurrencyException)
         {
             return Conflict("Workspace was modified by another request. Please refresh and try again.");
-        }        
+        } 
+        await _hubContext.Clients.Group($"workspace_{id}")
+            .SendAsync("WorkspaceUpdated");
+        await _hubContext.Clients.Group($"workspace_{id}")
+            .SendAsync("NotificationsUpdated");        
         return NoContent();            
     }
 
@@ -267,6 +281,13 @@ public class WorkspacesController : ControllerBase
         {
             return Conflict("Workspace was modified or deleted by another request. Please refresh and try again.");
         }
+        await _hubContext.Clients.Group($"workspace_{id}")
+            .SendAsync("WorkspaceDeleted");
+        await _hubContext.Clients.Group($"workspace_{id}")
+            .SendAsync("NotificationsUpdated");
+        // frontend should invoke this method
+        // connection.on("WorkspaceDeleted", async () => {
+        // await connection.invoke("LeaveWorkspaceGroup", workspaceId); });  
         return NoContent();           
     }        
 
