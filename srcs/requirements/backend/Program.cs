@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Models;
-// using backend.Hubs;
+using backend.Hubs;
 
 
 // builder is the object used to configure and prepare the application.
@@ -88,7 +88,7 @@ builder.Services.AddControllers()
         );
     }); // to send enums as strings instead of int in JSON for the frontend to understand
 
-// builder.Services.AddSignalR();
+builder.Services.AddSignalR();
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
@@ -108,12 +108,11 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 // Maps your controller actions to HTTP endpoints
-// makes routes such as /api/savinggoals accessible
 app.MapControllers();
 
-// Maps your SignalR hub to a URL endpoint
-// makes /savinggoalhub accessible for SignalR connections
-// app.MapHub<SavingGoalHub>("/hubs/savinggoalhub");
+// exposes your Hub at a URL that clients can connect to
+// https://localhost/hubs/financial-tracker
+app.MapHub<FinancialTrackerHub>("/hubs/financial-tracker");
 
 app.Run();
 
