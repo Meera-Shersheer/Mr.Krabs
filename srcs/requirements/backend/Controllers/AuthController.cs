@@ -84,6 +84,61 @@ public class AuthController : ControllerBase
 		});
 	}
 
+	[HttpPost("forgot-password")]
+	public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto request)
+	{
+		var user = await _userManager.FindByEmailAsync(request.Email);
+		if (user != null && user.EmailConfirmed && user.Email != null)
+		{
+			await SendPasswordResetEmailAsync(user);
+		}
+
+		return Ok(new
+		{
+			message = "If an account exists and is eligible for a password reset, a reset email has been sent."
+		});
+	}
+
+	[HttpPost("reset-password")]
+	public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto request)
+	{
+		string token;
+		try
+		{
+			token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
+		}
+		catch (FormatException)
+		{
+			return BadRequest(new { message = "Invalid or expired password reset token." });
+		}
+
+		var user = await _userManager.FindByEmailAsync(request.Email);
+		if (user == null)
+		{
+			return BadRequest(new { message = "Invalid or expired password reset token." });
+		}
+
+		user.RefreshToken = null;
+		user.RefreshTokenExpiryTime = DateTime.UtcNow;
+
+		var result = await _userManager.ResetPasswordAsync(user, token, request.NewPassword);
+		if (!result.Succeeded)
+		{
+			if (result.Errors.Any(error => error.Code == "InvalidToken"))
+			{
+				return BadRequest(new { message = "Invalid or expired password reset token." });
+			}
+
+			return BadRequest(new
+			{
+				message = "The new password does not meet the password requirements.",
+				errors = result.Errors.Select(error => error.Description)
+			});
+		}
+
+		return Ok(new { message = "Password reset successfully. Please log in with your new password." });
+	}
+
 	[HttpPost("confirm-email")]
 	public async Task<IActionResult> ConfirmEmail([FromBody] ConfirmEmailDto request)
 	{
@@ -189,6 +244,31 @@ public class AuthController : ControllerBase
 		{
 			_logger.LogError(exception, "Failed to send an email confirmation message.");
 			return false;
+		}
+	}
+
+	private async Task SendPasswordResetEmailAsync(ApplicationUser user)
+	{
+		var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+		var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+		var safeEmail = HtmlEncoder.Default.Encode(user.Email!);
+		var safeToken = HtmlEncoder.Default.Encode(encodedToken);
+		var htmlMessage = $$"""
+			<p>To reset your password, submit this JSON to <code>POST /api/auth/reset-password</code>:</p>
+			<pre>{"email":"{{safeEmail}}","token":"{{safeToken}}","newPassword":"YOUR_NEW_PASSWORD"}</pre>
+			""";
+
+		try
+		{
+			await _emailSender.SendEmailAsync(
+				user.Email!,
+				"Reset your Financial Tracker password",
+				htmlMessage);
+		}
+		catch (Exception exception) when (
+			exception is SmtpException or InvalidOperationException or FormatException or ArgumentException)
+		{
+			_logger.LogError(exception, "Failed to send a password reset message.");
 		}
 	}
 

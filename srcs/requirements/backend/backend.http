@@ -7,6 +7,55 @@
 
 GET http://localhost:5231
 
+### Request a password reset
+POST http://localhost:5231/api/auth/forgot-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "user@example.com"
+}
+
+### Request a password reset for an unknown account (same response)
+POST http://localhost:5231/api/auth/forgot-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "unknown@example.com"
+}
+
+### Invalid forgot-password email (expects 400)
+POST http://localhost:5231/api/auth/forgot-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "not-an-email"
+}
+
+### Reset password (replace token with the URL-safe token from the email)
+POST http://localhost:5231/api/auth/reset-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "user@example.com",
+  "token": "URL_SAFE_RESET_TOKEN_FROM_EMAIL",
+  "newPassword": "NewStrongPassword123!"
+}
+
+### Reject a malformed or expired reset token (expects 400)
+POST http://localhost:5231/api/auth/reset-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "user@example.com",
+  "token": "not-a-valid-token",
+  "newPassword": "NewStrongPassword123!"
+}
+
 ### Get all transactions
 GET http://localhost:5231/api/transactions
 Accept: application/json
