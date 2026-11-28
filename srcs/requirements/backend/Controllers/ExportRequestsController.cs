@@ -32,8 +32,8 @@ public sealed partial class ExportRequestsController(
         var user = await users.GetUserAsync(User);
         if (user is null)
             return Unauthorized();
-        if (input.Purpose != "financial" || input.Format is not ("json" or "csv"))
-            return BadRequest("Select a JSON or CSV financial export.");
+        if ((input.Purpose, input.Format) is not (("financial", "json") or ("financial", "csv") or ("personal", "json")))
+            return BadRequest("Select a JSON or CSV financial export or a JSON personal data report.");
         if (input.WorkspaceId is not null || input.StartDate is not null || input.EndDate is not null || input.CategoryId is not null)
             return BadRequest("A financial backup covers your personal workspace.");
 
@@ -41,14 +41,15 @@ public sealed partial class ExportRequestsController(
             return StatusCode(StatusCodes.Status403Forbidden);
 
         var ids = await PersonalBackupWorkspace.FindOwnedIdsAsync(context, user.Id);
-        if (ids.Count != 1 || await PersonalBackupWorkspace.HasOtherUsersDataAsync(context, ids[0], user.Id))
+        if (input.Purpose == "financial" &&
+            (ids.Count != 1 || await PersonalBackupWorkspace.HasOtherUsersDataAsync(context, ids[0], user.Id)))
             return Conflict("An exclusively owned personal workspace is required.");
 
         // Save the request with the workspace the user owns now.
         var request = new ExportRequest
         {
             Id = Guid.NewGuid(), UserId = user.Id, Purpose = input.Purpose, Format = input.Format,
-            WorkspaceId = ids[0], SubmittedAt = DateTime.UtcNow
+            WorkspaceId = input.Purpose == "financial" ? ids[0] : null, SubmittedAt = DateTime.UtcNow
         };
         context.ExportRequests.Add(request);
         try

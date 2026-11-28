@@ -93,6 +93,8 @@ builder.Services.AddControllers()
 
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<PrivacyEmail>();
+builder.Services.AddScoped<AccountDeletionService>();
+builder.Services.AddScoped<PersonalDataExportService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<ExportDecisionEmailWorker>();
 builder.Services.AddScoped<ImportService>();
