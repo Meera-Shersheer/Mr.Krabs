@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using backend.Models;
 using backend.Data;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -20,13 +22,16 @@ public class TransactionsController : ControllerBase
 {
 	private readonly AppDbContext _context;
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly IHubContext<FinancialTrackerHub> _hubContext;
+
 
 	// AppDbContext gives you access to database entities, 
 	// while UserManager<ApplicationUser> provides Identity-specific operations for managing users.
-	public TransactionsController(AppDbContext context, UserManager<ApplicationUser> userManager)
+	public TransactionsController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
 	{
 		_context = context;
 		_userManager = userManager;
+		_hubContext = hubContext;
 	}
 
     // /api/workspaces/{workspaceId}/transactions
@@ -169,6 +174,10 @@ public class TransactionsController : ControllerBase
             .ToListAsync();
         _context.Notifications.AddRange(recipientNotifications);      		
 		await _context.SaveChangesAsync();
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("TransactionCreated");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");
 		var transactionDto = new TransactionDto
 		{
 			Id = transaction.Id,
@@ -270,9 +279,13 @@ public class TransactionsController : ControllerBase
                 Msg = $"{currentUser.FullName} updated a transaction in the workspace {category.Workspace.Name}"                     
             })
             .ToListAsync();
-        _context.Notifications.AddRange(recipientNotifications);   		
+        _context.Notifications.AddRange(recipientNotifications);
 		if (!await TrySaveChangesAsync())
 			return Conflict("This transaction was modified by another request.");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("TransactionUpdated");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");   		
 		return NoContent();
 	}
 
@@ -334,6 +347,10 @@ public class TransactionsController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);   		
 		if (!await TrySaveChangesAsync())
 			return Conflict("This transaction was modified by another request.");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("TransactionDeleted");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");	
 		return NoContent();
 	}
     private async Task<bool> TrySaveChangesAsync()

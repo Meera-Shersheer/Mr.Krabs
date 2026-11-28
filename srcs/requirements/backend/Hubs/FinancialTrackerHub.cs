@@ -51,7 +51,22 @@ public class FinancialTrackerHub : Hub
                 Context.ConnectionAborted); // Detects cancellation of the connection to stop the operation
         if (!isMember)
             throw new HubException("You are not a member of this workspace.");
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"workspace_{workspaceId}", Context.ConnectionAborted);        
+        await Groups.AddToGroupAsync(Context.ConnectionId, $"workspace_{workspaceId}", Context.ConnectionAborted);
+        // Check membership again to handle the race condition case where the user was removed 
+        // from the workspace between the initial check and adding to the group
+        isMember = await _context.WorkspaceMembers
+            .AnyAsync(wm =>
+                wm.WorkspaceId == workspaceId &&
+                wm.UserId == userId,
+                Context.ConnectionAborted);
+        if (!isMember)
+        {
+            await Groups.RemoveFromGroupAsync(
+                Context.ConnectionId,
+                $"workspace_{workspaceId}",
+                Context.ConnectionAborted);
+            throw new HubException("You are no longer a member of this workspace.");
+        }                
     }
 
     public async Task LeaveWorkspaceGroup(int workspaceId)

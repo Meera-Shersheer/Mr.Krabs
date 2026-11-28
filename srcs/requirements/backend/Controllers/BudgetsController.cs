@@ -3,10 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.SignalR;
 using backend.Models;
 using backend.Data;
-using Microsoft.AspNetCore.Authorization.Infrastructure;
-using Microsoft.Data.SqlClient;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -17,11 +18,12 @@ public class BudgetsController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager; 
-
-	public BudgetsController(AppDbContext context, UserManager<ApplicationUser> userManager)
+    private readonly IHubContext<FinancialTrackerHub> _hubContext;
+	public BudgetsController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
 	{
 		_context = context;
 		_userManager = userManager;
+		_hubContext = hubContext;
 	}  
 
     // GET /api/workspaces/{workspaceId}/budgets
@@ -198,6 +200,10 @@ public class BudgetsController : ControllerBase
         {
             return Conflict("A budget already exists for this category and date.");
         }
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("BudgetCreated");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");
         var amountSpent = await _context.Transactions
                 .Where(t => 
                 t.WorkspaceId == newBudget.WorkspaceId &&
@@ -309,7 +315,11 @@ public class BudgetsController : ControllerBase
             (sqlEx.Number == 2601 || sqlEx.Number == 2627))
         {
             return Conflict("A budget already exists for this category and date.");
-        }        
+        }    
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("BudgetUpdated");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");    
         return NoContent();        
     }
 
@@ -372,6 +382,10 @@ public class BudgetsController : ControllerBase
         {
             return Conflict("The budget was modified by another user. Please refresh and try again.");
         }
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("BudgetDeleted");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");
         return NoContent();        
     }
 }

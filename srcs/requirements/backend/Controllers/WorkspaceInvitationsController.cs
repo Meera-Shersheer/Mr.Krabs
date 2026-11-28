@@ -363,6 +363,8 @@ public class WorkspaceInvitationsController : ControllerBase
                 Msg = $"{currentUser.FullName} declined your invitation to the workspace {invitation.Workspace.Name}"                 
             };
         _context.Notifications.AddRange(actorNotification, recipientNotification);
+        if (!await TrySaveChangesAsync())
+            return Conflict("This invitation was modified by another request.");
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("InvitationDeclined");
         await _hubContext.Clients.User(currentUser.Id)
@@ -371,8 +373,6 @@ public class WorkspaceInvitationsController : ControllerBase
             .SendAsync("InvitationDeclined");
         await _hubContext.Clients.User(invitation.Inviter.Id)
             .SendAsync("NotificationsUpdated");                       
-        if (!await TrySaveChangesAsync())
-            return Conflict("This invitation was modified by another request.");
         return NoContent();
     }
 
@@ -429,6 +429,8 @@ public class WorkspaceInvitationsController : ControllerBase
             };
             _context.Notifications.Add(recipientNotification);
         }     
+        if (!await TrySaveChangesAsync())
+            return Conflict("This invitation was modified by another request.");
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("InvitationCancelled");
         await _hubContext.Clients.User(currentUser.Id)
@@ -437,8 +439,6 @@ public class WorkspaceInvitationsController : ControllerBase
             .SendAsync("InvitationCancelled");
         await _hubContext.Clients.User(invitee.Id)
             .SendAsync("NotificationsUpdated");                      
-        if (!await TrySaveChangesAsync())
-            return Conflict("This invitation was modified by another request.");
         return NoContent();               
     }
     private async Task<bool> TrySaveChangesAsync()
