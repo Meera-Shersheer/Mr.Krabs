@@ -1,0 +1,20 @@
+# Backend export tests
+
+These tests start their own API on loopback. Each run creates a database with a new name in a local SQL Server container. The fixture inserts its own accounts and financial records. It uses the SQL Server container password without printing it. Use a disposable test container with the SQL Server `sqlcmd` tools installed. The tests leave the disposable databases available for inspection.
+
+From the repository root, with the project's .NET SDK, matching `dotnet ef`, Docker and Python 3 available, run:
+
+```bash
+dotnet build srcs/requirements/backend/backend.csproj
+python3 tests/data-export/run.py
+python3 tests/data-export/export_bytes.py
+python3 tests/data-export/email_retry.py
+python3 tests/data-export/upgrade.py
+```
+
+The default container name is `nora-fintracker-sql2022`, with SQL Server published on loopback port `14333`. Set `EXPORT_SQL_CONTAINER` and `EXPORT_SQL_PORT` for a different local test container. `EXPORT_TEST_URL` sets the loopback API address. The email test also uses OpenSSL to create a temporary local TLS certificate.
+
+- `run.py` checks approved downloads, JSON and CSV, security, workspace isolation, and request races.
+- `export_bytes.py` checks the exact file and row limits.
+- `email_retry.py` checks that a decision can still be used when SMTP fails and that email is retried after restart.
+- `upgrade.py` tests earlier database versions, checks that retirement removes only import metadata, and compares financial records before and after.

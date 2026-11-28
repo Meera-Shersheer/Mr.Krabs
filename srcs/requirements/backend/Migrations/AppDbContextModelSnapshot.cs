@@ -302,51 +302,6 @@ namespace backend.Migrations
                     b.ToTable("Categories");
                 });
 
-            modelBuilder.Entity("backend.Models.ImportedRecordMapping", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ContentHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<int>("DestinationRecordId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("EntityType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("SourceNamespace")
-                        .IsRequired()
-                        .HasMaxLength(450)
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int>("SourceRecordId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(450)
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId", "SourceNamespace", "EntityType", "SourceRecordId")
-                        .IsUnique();
-
-                    b.ToTable("ImportedRecordMappings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ImportedRecordMappings_SourceNamespaceHmacV1", "DATALENGTH(SourceNamespace) = 144\nAND LEFT(SourceNamespace, 8) COLLATE Latin1_General_100_BIN2 = N'hmac-v1:'\nAND SUBSTRING(SourceNamespace, 9, 64) COLLATE Latin1_General_100_BIN2 NOT LIKE N'%[^0-9A-F]%'");
-                        });
-                });
-
             modelBuilder.Entity("backend.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -617,21 +572,6 @@ namespace backend.Migrations
                         .IsUnique();
 
                     b.ToTable("WorkspaceMembers");
-                });
-
-            modelBuilder.Entity("backend.Privacy.BackupNamespaceState", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("int");
-
-                    b.Property<string>("KeyVerifier")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("BackupNamespaceStates", (string)null);
                 });
 
             modelBuilder.Entity("backend.Privacy.ExportDecisionEmail", b =>

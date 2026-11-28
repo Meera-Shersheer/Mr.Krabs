@@ -110,7 +110,6 @@ public sealed class AccountDeletionService(AppDbContext context, UserManager<App
             await context.Categories.Where(c => personalWorkspaceIds.Contains(c.WorkspaceId))
                 .ExecuteDeleteAsync();
 
-            await context.ImportedRecordMappings.Where(m => m.UserId == userId).ExecuteDeleteAsync();
             var email = currentUser.Email;
 
             await context.WorkspaceInvitations.Where(i => i.InviterUserId == userId ||

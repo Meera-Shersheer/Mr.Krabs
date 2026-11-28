@@ -1,90 +1,36 @@
-# Data Import and Export Setup
+# Financial Export Setup
 
-## Database and key
+## Local testing
 
-Set `ConnectionStrings__DefaultConnection` for the target SQL Server database. Set the team's sign-in values in `Jwt__Key`, `Jwt__Issuer`, and `Jwt__Audience`.
-Run the database commands from the repository root using the .NET SDK and EF Core tools. Compose starts the services. Run the migrations before opening the API to users.
+Use a disposable SQL Server database for testing. Set `ConnectionStrings__DefaultConnection` and the team's normal `Jwt__Key`, `Jwt__Issuer`, and `Jwt__Audience` values in user secrets or environment variables. Keep these values out of Git. Use the existing Identity `Admin` role for the admin test account.
 
-Generate 32 random bytes once per database and encode them in Base64. Store this value in a secret store as `Privacy__SourceNamespaceKey`. Give the same key to the API and the maintenance commands. All API instances that share a database need the same key. Keep credentials and keys out of Git, command arguments, and logs.
-
-Back up the key with the database. Import returns `503` if the namespace setup is incomplete or the key is wrong. The stored HMAC values depend on the original key. A key change needs a planned upgrade that can still read the old mappings.
-
-## Run the migrations
-
-Run these commands only on the database you intend to update.
-
-### New database
-
-Apply all the migrations, then register the namespace key.
+From the repository root, apply the migrations and start the backend:
 
 ```sh
-backend=srcs/requirements/backend
-dotnet ef database update AddExportDecisionEmails --project "$backend"
-dotnet run --no-launch-profile --project "$backend" -- --backfill-backup-namespaces
+dotnet ef database update --project srcs/requirements/backend
+dotnet run --project srcs/requirements/backend
 ```
 
-### Database with old source IDs
+See the [backend test instructions](../../../../tests/data-export/README.md) for the disposable SQL Server and SMTP tests.
 
-Back up the database and its configuration first. Stop all API instances and other processes that write import mappings. Keep them stopped until the upgrade is verified.
+## Update an existing database
 
-```sh
-backend=srcs/requirements/backend
-dotnet ef database update AddBackupNamespaceState --project "$backend"
-dotnet run --no-launch-profile --project "$backend" -- --audit-backup-namespaces
-dotnet run --no-launch-profile --project "$backend" -- --backfill-backup-namespaces
-dotnet ef database update AddExportDecisionEmails --project "$backend"
-```
+Back up the database and stop all backend instances before updating. Apply the migrations with the new backend. Start the new version after the update succeeds.
 
-The audit checks that old source IDs can be converted without changing which backups they match. It reports counts. Stop if the audit or conversion reports a conflict. The conversion saves the protected IDs and the key check in one transaction. You can rerun the conversion with the original key. It checks the protected IDs already in the database. The final update adds the database rule for protected IDs and the export request and email tables.
+`RemoveFinancialImport` drops the former mapping and namespace-state tables. It removes tracking metadata and preserves financial rows, accounts, export requests, and email jobs. Earlier migration IDs stay in the project so databases that already applied them can upgrade normally. The old namespace enforcement step is skipped if it has not been applied yet, so a database with legacy mappings can reach the cleanup without a key or a backfill.
 
-If testing on a disposable copy, Merge a previously imported backup to check that records are skipped. Keep that test off the live data. The team has a separate known Category migration discrepancy. These migrations focus on the import mappings and export requests.
+Verify the updated database on a disposable copy before deployment. The cleanup is permanent. To return to the previous version with its mapping history, use a pre-upgrade database backup and its matching backend version. The team Category schema is outside this update.
 
-### Database with protected source IDs
+## Email
 
-Apply pending migrations forward.
+Set these values for the backend:
 
-```sh
-dotnet ef database update AddExportDecisionEmails --project srcs/requirements/backend
-```
-
-Keep the original key. Targeting an older migration on an upgraded database can remove newer tables and request history.
-
-## Recovery
-
-A failed conversion rolls back the mapping changes and key check. If a completed conversion must be undone, keep the API stopped. Restore the pre-upgrade database backup with the matching API version and configuration. A schema rollback alone cannot bring back the old source IDs. If users have already written new data, agree on how to save those changes before restoring the backup.
-
-Old backup files and pre-upgrade database copies can still contain readable IDs. Store them securely.
-
-## Admin and email
-
-Use the existing Identity `Admin` role. Assign it through the team's account setup process.
-
-Set these values for the backend.
-
-- `Email__SmtpHost` and `Email__SmtpPort` for the SMTP server.
-- `Email__FromAddress` for the sender address.
-- `Email__FromName` if a display name is needed.
+- `Email__SmtpHost`, `Email__SmtpPort`, and `Email__FromAddress` for the server and sender.
+- `Email__FromName` for an optional display name.
 - `Email__Username` and `Email__Password` if the server requires a login.
 
-The SMTP sender uses TLS. Check the SMTP settings if emails stay queued. The worker retries with delays from 5 seconds up to 1 hour. The request history shows the saved decision while email is pending. If the backend stops just after SMTP accepts a message, the worker may send that email again.
+The backend sends through SMTP with TLS. The worker retries failed decisions from 5 seconds up to 1 hour between attempts. A restart just after the server accepts a message can result in a second copy of the email.
 
-## Nginx and frontend build
+## Docker deployment
 
-The deployment teammate should add this block inside the existing Nginx server block. It lets the import route accept 4 MiB. Keep the regular `/api/` route for the other endpoints.
-
-```nginx
-location = /api/privacy/import {
-    client_max_body_size 4m;
-    proxy_pass http://backend:8080;
-}
-```
-
-For the team proxy, build the frontend with `VITE_API_URL=/api`. The Dockerfile build step is:
-
-```dockerfile
-RUN VITE_API_URL=/api npm run build
-```
-
-Rebuild the image after changing the build value. The value goes into the built frontend files. Use the same `/api` base for SignalR long polling.
-
-See the [backend testing instructions](../../../../tests/data-import-export/README.md) for a disposable database and HTTPS proxy test.
+Supply the same settings through the deployment environment. Apply EF migrations as a separate deployment step before opening the API. Use the regular `/api/` proxy for downloads and `/api/privacy/events`. The team frontend uses `VITE_API_URL=/api` when built for that proxy. No financial upload route or dedicated upload size setting is needed.

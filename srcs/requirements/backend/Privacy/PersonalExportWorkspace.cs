@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Privacy;
 
-internal static class PersonalBackupWorkspace
+internal static class PersonalExportWorkspace
 {
     public static Task<List<int>> FindOwnedIdsAsync(AppDbContext context, string userId) =>
         context.Workspaces
@@ -22,10 +22,4 @@ internal static class PersonalBackupWorkspace
         await context.SavingGoals.AnyAsync(row => row.WorkspaceId == workspaceId && row.CreatedByUserId != userId) ||
         await context.SavingGoalContributions.AnyAsync(row =>
             row.SavingGoal.WorkspaceId == workspaceId && row.CreatedByUserId != userId);
-
-    public static async Task<bool> HasExternalCategoryReferencesAsync(AppDbContext context, int workspaceId) =>
-        await context.Transactions.AnyAsync(row =>
-            row.WorkspaceId != workspaceId && row.Category.WorkspaceId == workspaceId) ||
-        await context.Budgets.AnyAsync(row =>
-            row.WorkspaceId != workspaceId && row.Category != null && row.Category.WorkspaceId == workspaceId);
 }

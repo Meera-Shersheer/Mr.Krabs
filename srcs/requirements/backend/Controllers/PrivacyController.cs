@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using backend.Models;
 using backend.Privacy;
 using backend.Services;
@@ -14,23 +13,10 @@ namespace backend.Controllers;
 [Route("api/privacy")]
 public class PrivacyController(
     UserManager<ApplicationUser> userManager,
-    ImportService importService,
     AccountDeletionService accountDeletionService,
     SignInManager<ApplicationUser> signInManager,
     PrivacyEmail email) : ControllerBase
 {
-    [HttpPost("import")]
-    [RequestSizeLimit(BackupLimits.MaxRequestBytes)]
-    public async Task<IActionResult> ImportMyData([FromQuery] string mode, [FromBody] JsonElement data,
-        [FromQuery] string? conflictMode = null)
-    {
-        var currentUser = await userManager.GetUserAsync(User);
-        if (currentUser is null)
-            return Unauthorized();
-
-        return ToActionResult(await importService.ImportAsync(currentUser, mode, data, conflictMode));
-    }
-
     [HttpDelete("account")]
     [RequestSizeLimit(16 * 1024)]
     public async Task<IActionResult> DeleteMyAccount([FromBody] DeleteAccountRequest request)
@@ -61,10 +47,8 @@ public class PrivacyController(
     private IActionResult ToActionResult(PrivacyResult result) => result.Outcome switch
     {
         PrivacyOutcome.Success => Ok(result.Value),
-        PrivacyOutcome.Invalid => BadRequest(result.Value),
         PrivacyOutcome.NotFound => NotFound(result.Value),
         PrivacyOutcome.Conflict => Conflict(result.Value),
-        PrivacyOutcome.Unavailable => StatusCode(StatusCodes.Status503ServiceUnavailable, result.Value),
         _ => throw new InvalidOperationException("Unknown privacy operation outcome.")
     };
 }

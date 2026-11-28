@@ -14,8 +14,7 @@ using backend.Hubs;
 // builder is the object used to configure and prepare the application.
 // var tells C# to infer the variable's type from the expression on the right
 // WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-var namespaceMaintenance = args is ["--audit-backup-namespaces"] or ["--backfill-backup-namespaces"];
-var builder = WebApplication.CreateBuilder(namespaceMaintenance ? Array.Empty<string>() : args);
+var builder = WebApplication.CreateBuilder(args);
 
 // Services is a collection where you register things your application will need.
 // Registering a service tells ASP.NET Core how to provide that component when your application needs it.
@@ -97,28 +96,10 @@ builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.AddScoped<PersonalDataExportService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<ExportDecisionEmailWorker>();
-builder.Services.AddScoped<ImportService>();
 builder.Services.AddSignalR();
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
-
-if (namespaceMaintenance)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    try
-    {
-        Environment.ExitCode = await BackupNamespaceBackfill.RunAsync(
-            context, app.Configuration, apply: args[0] == "--backfill-backup-namespaces");
-    }
-    catch (Exception)
-    {
-        Console.Error.WriteLine("The namespace maintenance operation failed.");
-        Environment.ExitCode = 1;
-    }
-    return;
-}
 
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
 
