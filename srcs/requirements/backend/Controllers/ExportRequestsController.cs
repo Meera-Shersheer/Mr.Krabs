@@ -51,14 +51,15 @@ public sealed partial class ExportRequestsController(
             Id = Guid.NewGuid(), UserId = user.Id, Purpose = input.Purpose, Format = input.Format,
             WorkspaceId = input.Purpose == "financial" ? ids[0] : null, SubmittedAt = DateTime.UtcNow
         };
-        context.ExportRequests.Add(request);
         // Save the requester's own notice with the request.
-        context.Notifications.Add(new Notification
+        var actorNotification = new Notification
         {
             RecipientUserId = user.Id,
             ActorUserId = user.Id,
             Msg = "You submitted a data export request."
-        });
+        };
+        context.ExportRequests.Add(request);
+        context.Notifications.Add(actorNotification);
         try
         {
             await context.SaveChangesAsync();
@@ -69,9 +70,8 @@ public sealed partial class ExportRequestsController(
         }
 
         // Refresh only after the request and notice are saved.
-        await NotifyAsync([user.Id], "NotificationsUpdated");
-        var administrators = await users.GetUsersInRoleAsync(AdminRole);
-        await NotifyAsync(administrators.Select(admin => admin.Id).ToArray(), "ComplianceQueueChanged");
+        await NotifyAsync(hub.Clients.User(user.Id), "NotificationsUpdated");
+        await NotifyAdminsAsync();
         return StatusCode(StatusCodes.Status201Created, new { request.Id, request.Status });
     }
 
@@ -136,9 +136,8 @@ public sealed partial class ExportRequestsController(
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        await NotifyAsync([request.UserId], "ExportRequestsChanged");
-        var administrators = await users.GetUsersInRoleAsync(AdminRole);
-        await NotifyAsync(administrators.Select(user => user.Id).ToArray(), "ComplianceQueueChanged");
+        await NotifyAsync(hub.Clients.User(request.UserId), "ExportRequestsChanged");
+        await NotifyAdminsAsync();
         return Ok(new { id, status = newStatus, expiresAt = expiry, confirmationEmail = "queued" });
     }
 
@@ -214,13 +213,18 @@ public sealed partial class ExportRequestsController(
     private static DateTime? AsUtc(DateTime? value) =>
         value is { } date ? DateTime.SpecifyKind(date, DateTimeKind.Utc) : null;
 
-    private async Task NotifyAsync(IReadOnlyList<string> recipients, string eventName)
+    private async Task NotifyAdminsAsync()
     {
-        if (recipients.Count == 0)
-            return;
+        var administrators = await users.GetUsersInRoleAsync(AdminRole);
+        if (administrators.Count > 0)
+            await NotifyAsync(hub.Clients.Users(administrators.Select(admin => admin.Id)), "ComplianceQueueChanged");
+    }
+
+    private async Task NotifyAsync(IClientProxy clients, string eventName)
+    {
         try
         {
-            await hub.Clients.Users(recipients).SendAsync(eventName);
+            await clients.SendAsync(eventName);
         }
         catch (Exception)
         {

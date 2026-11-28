@@ -6,7 +6,7 @@ I added a readable JSON report for a user's own data. It covers their account, w
 2. An admin approves it through the existing queue.
 3. The requester calls `GET /api/privacy/personal-data?requestId={id}` to download `my-personal-data.json`.
 
-To delete a test account, send `DELETE /api/privacy/account` with a bearer token and `{"confirm":true,"password":"<current password>"}`. The API deletes the supported personal data in one transaction. It sends a confirmation email after the transaction commits. The response header `X-Privacy-Confirmation-Email` shows whether sending succeeded.
+To delete a test account, send `DELETE /api/privacy/account` with a bearer token and `{"confirm":true,"password":"<current password>"}`. The API deletes the supported personal data in one transaction. It uses the shared SMTP sender to send a confirmation email after the transaction commits. The response header `X-Privacy-Confirmation-Email` shows whether sending succeeded.
 
 Transfer organization ownership first. If shared records or another user's notifications still need the account, the API returns `409` and keeps the data. Those cases need a team decision about how to keep shared history. This flow uses the current password sign-in implementation. OAuth-only confirmation and central session revocation depend on the team's authentication work.
 

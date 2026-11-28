@@ -62,11 +62,11 @@ internal sealed class ExportDecisionEmailWorker(IServiceScopeFactory scopes,
             return true;
         }
 
-        var email = scope.ServiceProvider.GetRequiredService<PrivacyEmail>();
+        var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         // Send the confirmation to the requester's current email address.
-        var sent = await email.SendAsync(recipient.Email, "Your export request",
+        var sent = await PrivacyEmail.TrySendAsync(sender, logger, recipient.Email, "Your export request",
             $"Your {recipient.Purpose} export request was {pending.Decision}. Sign in to see its status.", timeout.Token);
         if (sent)
         {

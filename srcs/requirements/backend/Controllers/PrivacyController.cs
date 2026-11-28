@@ -15,7 +15,8 @@ public class PrivacyController(
     UserManager<ApplicationUser> userManager,
     AccountDeletionService accountDeletionService,
     SignInManager<ApplicationUser> signInManager,
-    PrivacyEmail email) : ControllerBase
+    IEmailSender emailSender,
+    ILogger<PrivacyController> logger) : ControllerBase
 {
     [HttpDelete("account")]
     [RequestSizeLimit(16 * 1024)]
@@ -36,7 +37,8 @@ public class PrivacyController(
         if (result.Outcome == PrivacyOutcome.Success)
         {
             // Send confirmation after the deletion commits.
-            var sent = await email.SendAsync(currentUser.Email, "Account deletion", "Your account and personal data were deleted.");
+            var sent = await PrivacyEmail.TrySendAsync(emailSender, logger, currentUser.Email,
+                "Account deletion", "Your account and personal data were deleted.");
             Response.Headers["X-Privacy-Confirmation-Email"] = sent ? "sent" : "unavailable";
         }
         return ToActionResult(result);

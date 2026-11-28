@@ -91,7 +91,6 @@ builder.Services.AddControllers()
     }); // to send enums as strings instead of int in JSON for the frontend to understand
 
 builder.Services.AddScoped<ExportService>();
-builder.Services.AddScoped<PrivacyEmail>();
 builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.AddScoped<PersonalDataExportService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();

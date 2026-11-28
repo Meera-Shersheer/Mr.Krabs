@@ -12,7 +12,7 @@ python3 tests/data-export/email_retry.py
 python3 tests/data-export/upgrade.py
 ```
 
-The default container name is `nora-fintracker-sql2022`, with SQL Server published on loopback port `14333`. Set `EXPORT_SQL_CONTAINER` and `EXPORT_SQL_PORT` for a different local test container. `EXPORT_TEST_URL` sets the loopback API address. The email test also uses OpenSSL to create a temporary local TLS certificate.
+The default container name is `nora-fintracker-sql2022`, with SQL Server published on loopback port `14333`. Set `EXPORT_SQL_CONTAINER` and `EXPORT_SQL_PORT` for a different local test container. `EXPORT_TEST_URL` sets the loopback API address. The email test also uses OpenSSL to create a temporary local TLS certificate. On branches with GDPR, add `--gdpr` to the email test to check the deletion confirmation.
 
 - `run.py` checks approved downloads, JSON and CSV, workspace isolation, request races, and saved and live notifications.
 - `export_bytes.py` checks the exact file and row limits.
