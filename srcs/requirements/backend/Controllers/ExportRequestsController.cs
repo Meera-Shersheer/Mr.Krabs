@@ -52,6 +52,13 @@ public sealed partial class ExportRequestsController(
             WorkspaceId = input.Purpose == "financial" ? ids[0] : null, SubmittedAt = DateTime.UtcNow
         };
         context.ExportRequests.Add(request);
+        // Save the requester's own notice with the request.
+        context.Notifications.Add(new Notification
+        {
+            RecipientUserId = user.Id,
+            ActorUserId = user.Id,
+            Msg = "You submitted a data export request."
+        });
         try
         {
             await context.SaveChangesAsync();
@@ -61,7 +68,8 @@ public sealed partial class ExportRequestsController(
             return Conflict("An equivalent export request is already pending.");
         }
 
-        // The queue is persisted before notifying connected administrators.
+        // Refresh only after the request and notice are saved.
+        await NotifyAsync([user.Id], "NotificationsUpdated");
         var administrators = await users.GetUsersInRoleAsync(AdminRole);
         await NotifyAsync(administrators.Select(admin => admin.Id).ToArray(), "ComplianceQueueChanged");
         return StatusCode(StatusCodes.Status201Created, new { request.Id, request.Status });

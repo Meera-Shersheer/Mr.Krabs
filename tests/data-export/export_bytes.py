@@ -22,6 +22,14 @@ def main():
             qa.check(f"{fmt} one byte over the limit leaves approval unused", qa.download(user, rid, fmt)[0] == 409 and
                      qa.count("ExportRequests", f"Id='{rid}' AND DownloadedAt IS NULL") == 1)
         qa.sql(f"UPDATE Transactions SET Name=N'x' WHERE WorkspaceId={workspace}; "
+               f"UPDATE AspNetUsers SET FullName=REPLICATE(CONVERT(nvarchar(max),N'x'),{qa.LIMIT + 1}) WHERE Id='{uid}'")
+        rid = qa.approved(user, admin)
+        qa.check("Oversized profile blocks JSON and leaves its approval unused", qa.download(user, rid)[0] == 409 and
+                 qa.count("ExportRequests", f"Id='{rid}' AND DownloadedAt IS NULL") == 1)
+        qa.check("CSV can download the same workspace without exporting the profile", qa.exported(user, admin, "csv")[0] == 200)
+        qa.sql(f"UPDATE AspNetUsers SET FullName=N'Export Test' WHERE Id='{uid}'")
+        qa.check("JSON still includes the profile when it fits", qa.download(user, rid)[1]["userInfo"]["FullName"] == "Export Test")
+        qa.sql(f"UPDATE Transactions SET Name=N'x' WHERE WorkspaceId={workspace}; "
                f"INSERT INTO Transactions (Name,Amount,Date,Type,CategoryId,WorkspaceId,CreatedByUserId) "
                f"SELECT TOP(9995) N'Row',1,'2025-11-15',1,c.Id,{workspace},'{uid}' FROM Categories c "
                f"CROSS JOIN sys.all_objects a CROSS JOIN sys.all_objects b WHERE c.WorkspaceId={workspace}")

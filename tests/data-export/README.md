@@ -14,7 +14,7 @@ python3 tests/data-export/upgrade.py
 
 The default container name is `nora-fintracker-sql2022`, with SQL Server published on loopback port `14333`. Set `EXPORT_SQL_CONTAINER` and `EXPORT_SQL_PORT` for a different local test container. `EXPORT_TEST_URL` sets the loopback API address. The email test also uses OpenSSL to create a temporary local TLS certificate.
 
-- `run.py` checks approved downloads, JSON and CSV, security, workspace isolation, and request races.
+- `run.py` checks approved downloads, JSON and CSV, workspace isolation, request races, and saved and live notifications.
 - `export_bytes.py` checks the exact file and row limits.
 - `email_retry.py` checks that a decision can still be used when SMTP fails and that email is retried after restart.
-- `upgrade.py` tests earlier database versions, checks that retirement removes only import metadata, and compares financial records before and after.
+- `upgrade.py` tests upgrades from earlier database versions and compares financial records and approval history before and after.

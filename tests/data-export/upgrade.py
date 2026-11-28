@@ -4,7 +4,8 @@ import uuid
 import run as qa
 
 
-PRESERVED_TABLES = ("AspNetUsers", "Workspaces", "WorkspaceMembers", "Categories", "Transactions",
+BRIDGE = "20261125110500_PrepareLegacyImportCleanup"
+PRESERVED_TABLES = ("AspNetUsers", "Workspaces", "WorkspaceMembers", "Notifications", "Categories", "Transactions",
                     "Budgets", "SavingGoals", "SavingGoalContributions", "ExportRequests", "ExportDecisionEmails")
 
 
@@ -26,11 +27,9 @@ def upgrade(protected):
 
     if protected:
         namespace = "hmac-v1:" + "A" * 64
-        # Reproduce the constraint already present on databases upgraded by the original release.
-        qa.sql("ALTER TABLE ImportedRecordMappings ADD CONSTRAINT CK_ImportedRecordMappings_SourceNamespaceHmacV1 "
-               "CHECK (DATALENGTH(SourceNamespace) = 144 AND "
-               "LEFT(SourceNamespace, 8) COLLATE Latin1_General_100_BIN2 = N'hmac-v1:' AND "
-               "SUBSTRING(SourceNamespace, 9, 64) COLLATE Latin1_General_100_BIN2 NOT LIKE N'%[^0-9A-F]%'); "
+        # Reproduce the published history, with the original constraint and no new migration recorded yet.
+        assert qa.count("sys.check_constraints", "name='CK_ImportedRecordMappings_SourceNamespaceHmacV1'") == 1
+        qa.sql(f"DELETE FROM __EFMigrationsHistory WHERE MigrationId='{BRIDGE}'; "
                "INSERT INTO BackupNamespaceStates VALUES (1, REPLICATE('A', 64));")
         rid = str(uuid.uuid4())
         qa.sql(f"INSERT INTO ExportRequests(Id,UserId,Purpose,Format,Status,SubmittedAt,WorkspaceId) "
@@ -47,9 +46,13 @@ def upgrade(protected):
            f"FROM Transactions WHERE WorkspaceId={workspace}")
     assert qa.count("ImportedRecordMappings", "1=1") == 1
     qa.migrate(env)
+    if protected:
+        # An early local cleanup may already have removed the retired tables.
+        qa.sql(f"DELETE FROM __EFMigrationsHistory WHERE MigrationId='{BRIDGE}'")
     qa.migrate(env)
     label = "protected" if protected else "legacy"
-    qa.check(f"Upgrade from {label} mappings removes obsolete tables and is repeatable", qa.import_tables() == 0)
+    qa.check(f"Upgrade from {label} mappings removes obsolete tables and is repeatable", qa.import_tables() == 0 and
+             qa.count("__EFMigrationsHistory", f"MigrationId='{BRIDGE}'") == 1)
     after = fingerprints() if protected else fingerprints(PRESERVED_TABLES[:-2])
     approval_history = " and approval history" if protected else ""
     qa.check(f"Upgrade from {label} mappings preserves users, workspaces and financial rows{approval_history}", before == after)

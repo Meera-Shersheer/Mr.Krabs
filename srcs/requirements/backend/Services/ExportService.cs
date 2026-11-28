@@ -18,7 +18,7 @@ public sealed class ExportService(AppDbContext context)
         {
             // Read the workspace and all its records in one consistent snapshot.
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-            var result = await ReadExportAsync(currentUser.Id, workspaceScope);
+            var result = await ReadExportAsync(currentUser.Id, workspaceScope, includeProfile: !csv);
             await transaction.CommitAsync();
             if (result.Value is not FinancialExportData data)
                 return result;
@@ -32,7 +32,7 @@ public sealed class ExportService(AppDbContext context)
         }
     }
 
-    private async Task<PrivacyResult> ReadExportAsync(string userId, int workspaceScope)
+    private async Task<PrivacyResult> ReadExportAsync(string userId, int workspaceScope, bool includeProfile)
     {
         var workspaceIds = await PersonalExportWorkspace.FindOwnedIdsAsync(context, userId);
         if (workspaceIds.Count == 0)
@@ -45,11 +45,6 @@ public sealed class ExportService(AppDbContext context)
             return PrivacyResult.Conflict("The personal workspace changed. Submit a new export request.");
         if (await PersonalExportWorkspace.HasOtherUsersDataAsync(context, workspaceId, userId))
             return PrivacyResult.Conflict("Your personal workspace contains another user's membership or financial records.");
-
-        var user = await context.Users.AsNoTracking().Where(row => row.Id == userId)
-            .Select(row => new ExportUser(row.FullName, row.Email)).SingleOrDefaultAsync();
-        if (user is null)
-            return PrivacyResult.NotFound("Account not found.");
 
         var remainingRecords = MaxRecords;
         async Task<List<T>?> ReadRecordsAsync<T>(IQueryable<T> query)
@@ -75,8 +70,24 @@ public sealed class ExportService(AppDbContext context)
         var nameBytes = await transactionQuery.SumAsync(row => (long?)EF.Functions.DataLength(row.Name)) ?? 0;
         nameBytes += await goalQuery.SumAsync(row => (long?)EF.Functions.DataLength(row.Name)) ?? 0;
         nameBytes += await categoryQuery.SumAsync(row => (long?)EF.Functions.DataLength(row.Name)) ?? 0;
-        if (nameBytes > 2L * MaxFileBytes)
+        var maxTextBytes = 2L * MaxFileBytes;
+        if (nameBytes > maxTextBytes)
             return TooLarge();
+
+        ExportUser? profile = null;
+        if (includeProfile)
+        {
+            // JSON includes profile text. Check its size in SQL before loading it.
+            var account = context.Users.AsNoTracking().Where(row => row.Id == userId);
+            var profileBytes = await account.Select(row => (long?)EF.Functions.DataLength(row.FullName)
+                + (EF.Functions.DataLength(row.Email) ?? 0)).SingleOrDefaultAsync();
+            if (profileBytes is null)
+                return PrivacyResult.NotFound("Account not found.");
+            if (profileBytes > maxTextBytes - nameBytes)
+                return TooLarge();
+
+            profile = await account.Select(row => new ExportUser(row.FullName, row.Email)).SingleAsync();
+        }
 
         var transactions = await ReadRecordsAsync(transactionQuery.OrderBy(row => row.Id)
             .Select(row => new ExportTransaction(row.Id, row.Name, row.Amount, row.Date, row.Type, row.CategoryId)));
@@ -110,7 +121,7 @@ public sealed class ExportService(AppDbContext context)
         if (transactions.Any(row => !categoryIds.Contains(row.CategoryId)) || budgets.Any(row => !categoryIds.Contains(row.CategoryId)))
             return PrivacyResult.Conflict("Your personal workspace contains records linked to categories outside this export scope.");
 
-        return PrivacyResult.Success(new FinancialExportData(transactions, user, categories, goals, budgets, contributions));
+        return PrivacyResult.Success(new FinancialExportData(transactions, profile, categories, goals, budgets, contributions));
     }
 
     private static PrivacyResult TooManyRecords() =>

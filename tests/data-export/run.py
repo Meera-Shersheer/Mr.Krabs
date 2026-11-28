@@ -228,7 +228,12 @@ def main():
         sql(f"UPDATE Transactions SET Name=N'Other customer record' WHERE WorkspaceId={other_workspace}")
         sql(f"UPDATE SavingGoals SET SavedAmount=120 WHERE WorkspaceId={workspace}")
         check("Direct download requires an approved request", download(user)[0] == 403)
-        assert submit(user)[0] == 201
+        notifications = "/api/notifications"
+        notice_count = len(request(notifications, user)[1])
+        other_notice_count = len(request(notifications, other)[1])
+        admin_notice_count = len(request(notifications, admin)[1])
+        replies = race(lambda: submit(user), lambda: submit(user))
+        check("Concurrent submission creates only one pending request", sorted(reply[0] for reply in replies) == [201, 409])
         pending = request(REQUESTS, user)[1][0]["id"]
         check("Pending request persists in the offline admin queue", any(
             row["id"] == pending for row in request(QUEUE, admin)[1]) and
@@ -236,8 +241,20 @@ def main():
         check("Pending, duplicate and unauthorized decisions are blocked",
               download(user, pending)[0] == 403 and submit(user)[0] == 409 and
               decide(user, pending)[0] == 403 and request(QUEUE, user)[0] == 403)
+        notices = request(notifications, user)[1]
+        check("The offline requester can load one saved submission notice",
+              len(notices) == notice_count + 1 and any(row["msg"] == "You submitted a data export request." and
+                  row["actorUserId"] == uid and row["recipientUserId"] == uid and not row["isRead"] for row in notices))
+        check("Submission notice is isolated to the requester",
+              len(request(notifications, other)[1]) == other_notice_count and
+              len(request(notifications, admin)[1]) == admin_notice_count and
+              request(notifications + f"/{notices[0]['id']}", other)[0] == 403 and
+              count("Notifications", f"RecipientUserId='{uid}' AND ActorUserId<>'{uid}'") == 0)
         decisions = race(lambda: decide(admin, pending), lambda: decide(admin, pending))
         check("Only one concurrent admin approval succeeds", sorted(reply[0] for reply in decisions) == [200, 409])
+        check("A decision adds no cross-account deletion dependency",
+              len(request(notifications, user)[1]) == notice_count + 1 and
+              len(request(notifications, admin)[1]) == admin_notice_count)
         check("Approval is bound to the requester and format", download(other, pending)[0] == 404 and
               download(admin, pending)[0] == 403 and download(user, pending, "csv")[0] == 400)
         replies = race(lambda: download(user, pending), lambda: download(user, pending))
@@ -286,6 +303,9 @@ def main():
         user_connection = listen_for_privacy_events(user)
         rid = submit(user)[1]["id"]
         check("Connected admin receives the queue refresh", event_at(admin_connection, admin, "ComplianceQueueChanged"))
+        check("Requester receives NotificationsUpdated and can immediately read the saved notice",
+              event_at(user_connection, user, "NotificationsUpdated") and
+              request(notifications, user)[1][0]["msg"] == "You submitted a data export request.")
         assert decide(admin, rid, "reject")[0] == 200
         check("Requester receives a data-free decision refresh", event_at(user_connection, user, "ExportRequestsChanged"))
 

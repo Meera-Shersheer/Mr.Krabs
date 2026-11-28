@@ -8,7 +8,7 @@
 
 ## How it works
 
-1. The user picks JSON or CSV. The frontend sends the format and the user's bearer token. The backend checks who owns the personal workspace and saves a pending request for it.
+1. The user picks JSON or CSV. The frontend sends the format and the user's bearer token. The backend checks who owns the personal workspace. It saves a pending request and a confirmation in the user's notification inbox.
 2. The backend sends `ComplianceQueueChanged` to connected admins. An offline admin can load the same queue when they sign in.
 3. An admin approves or rejects a pending request. They can also revoke an approved request that is still valid and unused. The backend saves the decision and queues an email in the same database transaction.
 4. The requester receives `ExportRequestsChanged`. The email worker sends a short message about the decision. The email has no report or financial data.
@@ -27,7 +27,7 @@
 | `Privacy/ExportRequest.cs` and `ExportDecisionEmail.cs` | Describe the saved request and the pending decision email. |
 | `Privacy/PrivacyEmail.cs`, `Services/IEmailSender.cs`, and `Services/SmtpEmailSender.cs` | Send short confirmation emails through the configured email server. |
 | `Services/ExportDecisionEmailWorker.cs` | Sends queued emails and retries failed deliveries. |
-| `Data/AppDbContext.cs` and `Migrations/` | Set up request and email storage. The retirement migration removes the old restore tracking tables. |
+| `Data/AppDbContext.cs` and `Migrations/` | Set up request and email storage. |
 | `Program.cs` | Registers the export and email services and the existing SignalR hub route used for privacy events. |
 
 ## APIs
@@ -41,9 +41,10 @@ Send `Authorization: Bearer <token>` with each request. The paths below include 
 | `GET /api/admin/compliance/export-requests?page=1&status=pending` | Admin loads the queue. The `status` filter is optional. | `200` with request details. Refresh on `ComplianceQueueChanged`. |
 | `POST /api/admin/compliance/export-requests/{id}/{decision}` | Admin sends `approve`, `reject`, or `revoke` in the path. No body is needed. | `200` with `id`, `status`, `expiresAt`, and `confirmationEmail`. Reload the queue if the server returns `409` because the request was already decided. |
 | `GET /api/privacy/export?requestId={id}&format=json` | Requester sends the approved ID. The optional `format` must match the request. | The file on `200`. Use the filename in `Content-Disposition` and refresh the request status. |
-| `/api/privacy/events` | Users and admins connect to SignalR with a bearer token and long polling. | Events tell the intended client to reload a list. The event payload has no report or request details. |
+| `GET /api/notifications` | The user loads their saved notifications through the team's existing API. | Refresh the notification inbox on `NotificationsUpdated`. The submission confirmation is available even if the user was offline. |
+| `/api/privacy/events` | Users and admins connect to SignalR with a bearer token and long polling. | The requester receives `NotificationsUpdated` on submission and `ExportRequestsChanged` on decisions. Admins receive `ComplianceQueueChanged` to reload the queue. The events carry no report or request details. |
 
-JSON lists are `transactions`, `categories`, `savingGoals`, `budgets`, and `contributions`. The `userInfo` object contains the account name and email. The JSON keeps record IDs for links, such as a transaction's category. It no longer includes a source namespace, account ID, or workspace IDs. CSV includes the five record types and their links in one table. Keep both file types private.
+JSON lists are `transactions`, `categories`, `savingGoals`, `budgets`, and `contributions`. The `userInfo` object contains the account name and email. The JSON keeps record IDs for links, such as a transaction's category. CSV includes the five record types and their links in one table. Keep both file types private.
 
 ## Scenarios I handled
 

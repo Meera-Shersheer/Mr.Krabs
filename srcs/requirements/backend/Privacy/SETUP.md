@@ -15,11 +15,7 @@ See the [backend test instructions](../../../../tests/data-export/README.md) for
 
 ## Update an existing database
 
-Back up the database and stop all backend instances before updating. Apply the migrations with the new backend. Start the new version after the update succeeds.
-
-`RemoveFinancialImport` drops the former mapping and namespace-state tables. It removes tracking metadata and preserves financial rows, accounts, export requests, and email jobs. Earlier migration IDs stay in the project so databases that already applied them can upgrade normally. The old namespace enforcement step is skipped if it has not been applied yet, so a database with legacy mappings can reach the cleanup without a key or a backfill.
-
-Verify the updated database on a disposable copy before deployment. The cleanup is permanent. To return to the previous version with its mapping history, use a pre-upgrade database backup and its matching backend version. The team Category schema is outside this update.
+Back up the database and stop all backend instances before updating. Use `dotnet ef database update --project srcs/requirements/backend` so EF Core can check the database's actual migration history. Test the update on a disposable copy before deployment. Start the new backend after the update succeeds.
 
 ## Email
 
@@ -33,4 +29,4 @@ The backend sends through SMTP with TLS. The worker retries failed decisions fro
 
 ## Docker deployment
 
-Supply the same settings through the deployment environment. Apply EF migrations as a separate deployment step before opening the API. Use the regular `/api/` proxy for downloads and `/api/privacy/events`. The team frontend uses `VITE_API_URL=/api` when built for that proxy. No financial upload route or dedicated upload size setting is needed.
+Supply the same settings through the deployment environment. Apply EF migrations as a separate deployment step before opening the API. Use the regular `/api/` proxy for downloads and `/api/privacy/events`. The team frontend uses `VITE_API_URL=/api` when built for that proxy.
