@@ -35,13 +35,13 @@ public sealed partial class ExportRequestsController(
         if (input.Purpose != "financial" || input.Format is not ("json" or "csv"))
             return BadRequest("Select a JSON or CSV financial export.");
         if (input.WorkspaceId is not null || input.StartDate is not null || input.EndDate is not null || input.CategoryId is not null)
-            return BadRequest("A financial backup covers your personal workspace.");
+            return BadRequest("A financial export covers your personal workspace.");
 
         if (await users.IsInRoleAsync(user, AdminRole))
             return StatusCode(StatusCodes.Status403Forbidden);
 
-        var ids = await PersonalBackupWorkspace.FindOwnedIdsAsync(context, user.Id);
-        if (ids.Count != 1 || await PersonalBackupWorkspace.HasOtherUsersDataAsync(context, ids[0], user.Id))
+        var ids = await PersonalExportWorkspace.FindOwnedIdsAsync(context, user.Id);
+        if (ids.Count != 1 || await PersonalExportWorkspace.HasOtherUsersDataAsync(context, ids[0], user.Id))
             return Conflict("An exclusively owned personal workspace is required.");
 
         // Save the request with the workspace the user owns now.

@@ -33,8 +33,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SavingGoal> SavingGoals { get; set; }
     public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
     public DbSet<Budget> Budgets { get; set; }
-	public DbSet<ImportedRecordMapping> ImportedRecordMappings { get; set; }
-    internal DbSet<BackupNamespaceState> BackupNamespaceStates => Set<BackupNamespaceState>();
     internal DbSet<ExportDecisionEmail> ExportDecisionEmails => Set<ExportDecisionEmail>();
     internal DbSet<ExportRequest> ExportRequests => Set<ExportRequest>();
     public DbSet<Notification> Notifications { get; set; }
@@ -294,51 +292,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         modelBuilder.Entity<Notification>()
             .Property(n => n.RowVersion)
-            .IsRowVersion(); 
-                               
-        modelBuilder.Entity<BackupNamespaceState>(entity =>
-        {
-            entity.ToTable("BackupNamespaceStates");
-            entity.Property(state => state.Id).ValueGeneratedNever();
-            entity.Property(state => state.KeyVerifier).HasMaxLength(64).IsRequired();
-        });
-
-		modelBuilder.Entity<ImportedRecordMapping>(entity =>
-		{
-            entity.ToTable("ImportedRecordMappings", table =>
-                table.HasCheckConstraint("CK_ImportedRecordMappings_SourceNamespaceHmacV1", """
-                    DATALENGTH(SourceNamespace) = 144
-                    AND LEFT(SourceNamespace, 8) COLLATE Latin1_General_100_BIN2 = N'hmac-v1:'
-                    AND SUBSTRING(SourceNamespace, 9, 64) COLLATE Latin1_General_100_BIN2 NOT LIKE N'%[^0-9A-F]%'
-                    """));
-
-			entity.HasKey(m => m.Id);
-
-			entity.Property(m => m.UserId)
-				.IsRequired()
-				.HasMaxLength(450);
-
-			entity.Property(m => m.SourceNamespace)
-				.IsRequired()
-				.HasMaxLength(450);
-
-			entity.Property(m => m.EntityType)// Store the type of imported record, such as a transaction or saving goal.
-				.IsRequired()
-				.HasMaxLength(50);
-
-			entity.Property(m => m.ContentHash)// Store a fingerprint of the record to help detect changes in its data.
-				.IsRequired()
-				.HasMaxLength(64);
-
-    		// Prevent the same record from the same source from being tracked twice for one user.
-			entity.HasIndex(m => new
-			{
-				m.UserId,
-				m.SourceNamespace,
-				m.EntityType,
-				m.SourceRecordId
-			}).IsUnique();
-		});
+            .IsRowVersion();
     }
 }
 

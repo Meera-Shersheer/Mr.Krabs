@@ -20,7 +20,7 @@ def wait_for(predicate):
 
 def main():
     env = qa.setup()
-    qa.command(["dotnet","ef","database","update",qa.FINAL_MIGRATION,"--no-build"],env)
+    qa.migrate(env)
     with qa.api(env):
         user, _, _, credentials = qa.account()
         admin, _ = qa.administrator()
