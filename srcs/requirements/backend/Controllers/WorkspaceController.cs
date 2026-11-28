@@ -153,9 +153,9 @@ public class WorkspacesController : ControllerBase
             RowVersion = workspace.RowVersion               
         };
         await _hubContext.Clients.User(currentUser.Id)
-            .SendAsync("WorkspaceCreated", workspaceDto);
+            .SendAsync("WorkspaceCreated");
         await _hubContext.Clients.User(currentUser.Id)
-            .SendAsync("ReceiveNotification", actorNotification);
+            .SendAsync("NotificationsUpdated");
         return CreatedAtAction(
             nameof(GetWorkspaceById),
             new { id = workspaceDto.Id},

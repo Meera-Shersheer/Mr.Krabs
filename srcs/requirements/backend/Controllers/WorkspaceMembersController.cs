@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using backend.Data;
 using backend.Models;
 using backend.Dtos;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -16,11 +18,13 @@ public class WorkspaceMembersController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IHubContext<FinancialTrackerHub> _hubContext;
 
-    public WorkspaceMembersController(AppDbContext context, UserManager<ApplicationUser> userManager)
+    public WorkspaceMembersController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
     {
         _context = context;
         _userManager = userManager;
+        _hubContext = hubContext;
     }
 
     // GET /api/workspaces/{workspaceId}/members
@@ -164,6 +168,10 @@ public class WorkspaceMembersController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);        
         if (!await TrySaveChangesAsync())
             return Conflict("Workspace ownership was modified by another request.");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("WorkspaceOwnershipUpdated");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");         
         return NoContent();   
     }
 
@@ -229,6 +237,10 @@ public class WorkspaceMembersController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);                       
         if (!await TrySaveChangesAsync())
             return Conflict("The workspace member was modified by another request.");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("WorkspaceMemberDeleted");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");               
         return NoContent();  
     }     
 
@@ -282,6 +294,10 @@ public class WorkspaceMembersController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);         
         if (!await TrySaveChangesAsync())
             return Conflict("Your workspace membership was modified by another request.");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("WorkspaceMemberLeft");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");   
         return NoContent();                
     }
     private async Task<bool> TrySaveChangesAsync()

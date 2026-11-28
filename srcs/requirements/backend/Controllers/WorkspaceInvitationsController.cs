@@ -3,9 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.SignalR;
 using backend.Data;
 using backend.Models;
 using backend.Dtos;
+using backend.Hubs;
+
 namespace backend.Controllers;
 
 [Authorize]
@@ -15,11 +18,14 @@ public class WorkspaceInvitationsController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IHubContext<FinancialTrackerHub> _hubContext;
 
-    public WorkspaceInvitationsController(AppDbContext context, UserManager<ApplicationUser> userManager)
+    public WorkspaceInvitationsController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
     {
         _context = context;
         _userManager = userManager;
+        _hubContext = hubContext;
+
     }
 
     // the Invitee Views received invitations
@@ -200,6 +206,14 @@ public class WorkspaceInvitationsController : ControllerBase
         {
             return Conflict("A pending invitation already exists.");
         }
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("InvitationCreated");
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("NotificationsUpdated");   
+        await _hubContext.Clients.User(invitee.Id)
+            .SendAsync("InvitationCreated");
+        await _hubContext.Clients.User(invitee.Id)
+            .SendAsync("NotificationsUpdated");              
         var invitationDto = new WorkspaceInvitationDto
         {
             Id = invitation.Id,
@@ -285,6 +299,14 @@ public class WorkspaceInvitationsController : ControllerBase
         {
             return Conflict("You are already a member of this workspace.");
         }
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("InvitationAccepted");
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("NotificationsUpdated");   
+        await _hubContext.Clients.User(invitation.Inviter.Id)
+            .SendAsync("InvitationAccepted");
+        await _hubContext.Clients.User(invitation.Inviter.Id)
+            .SendAsync("NotificationsUpdated");         
         var member = new WorkspaceMemberDto
         {
             Id = workspaceMember.Id,
@@ -340,7 +362,15 @@ public class WorkspaceInvitationsController : ControllerBase
                 ActorUserId = currentUser.Id,
                 Msg = $"{currentUser.FullName} declined your invitation to the workspace {invitation.Workspace.Name}"                 
             };
-        _context.Notifications.AddRange(actorNotification, recipientNotification);           
+        _context.Notifications.AddRange(actorNotification, recipientNotification);
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("InvitationDeclined");
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("NotificationsUpdated");   
+        await _hubContext.Clients.User(invitation.Inviter.Id)
+            .SendAsync("InvitationDeclined");
+        await _hubContext.Clients.User(invitation.Inviter.Id)
+            .SendAsync("NotificationsUpdated");                       
         if (!await TrySaveChangesAsync())
             return Conflict("This invitation was modified by another request.");
         return NoContent();
@@ -398,7 +428,15 @@ public class WorkspaceInvitationsController : ControllerBase
                 Msg = $"{currentUser.FullName} cancelled your invitation to the workspace {invitation.Workspace.Name}"
             };
             _context.Notifications.Add(recipientNotification);
-        }               
+        }     
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("InvitationCancelled");
+        await _hubContext.Clients.User(currentUser.Id)
+            .SendAsync("NotificationsUpdated");   
+        await _hubContext.Clients.User(invitee.Id)
+            .SendAsync("InvitationCancelled");
+        await _hubContext.Clients.User(invitee.Id)
+            .SendAsync("NotificationsUpdated");                      
         if (!await TrySaveChangesAsync())
             return Conflict("This invitation was modified by another request.");
         return NoContent();               

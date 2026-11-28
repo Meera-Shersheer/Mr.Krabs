@@ -54,7 +54,7 @@ public class FinancialTrackerHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, $"workspace_{workspaceId}", Context.ConnectionAborted);        
     }
 
-    public async Task LeaveWorspaceGroup(int workspaceId)
+    public async Task LeaveWorkspaceGroup(int workspaceId)
     {
         var userId = Context.UserIdentifier;
         if (userId is null)
