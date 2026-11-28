@@ -5,7 +5,7 @@ namespace backend.Privacy;
 
 internal sealed record FinancialExportData(
     [property: JsonPropertyName("transactions")] List<ExportTransaction> Transactions,
-    [property: JsonPropertyName("userInfo")] ExportUser UserInfo,
+    [property: JsonPropertyName("userInfo")] ExportUser? UserInfo,
     [property: JsonPropertyName("categories")] List<ExportCategory> Categories,
     [property: JsonPropertyName("savingGoals")] List<ExportSavingGoal> SavingGoals,
     [property: JsonPropertyName("budgets")] List<ExportBudget> Budgets,
