@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
 export function LoginPage() {
@@ -30,36 +31,41 @@ export function LoginPage() {
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h2>Log in</h2>
+    <>
+      <form onSubmit={handleSubmit}>
+        <h2>Log in</h2>
 
-      <div>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </div>
+        <div>
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
 
-      <div>
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </div>
+        <div>
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
 
-      {error && <p style={{ color: "red" }}>{error}</p>}
+        {error && <p style={{ color: "red" }}>{error}</p>}
 
-      <button type="submit" disabled={isSaving}>
-        {isSaving ? "Logging in..." : "Log in"}
-      </button>
-    </form>
-  );
+        <button type="submit" disabled={isSaving}>
+          {isSaving ? "Logging in..." : "Log in"}
+        </button>
+      </form>
+      <p>
+        Don't have an account? <Link to="/signup">Sign up</Link>
+      </p>
+    </>
+);
 }

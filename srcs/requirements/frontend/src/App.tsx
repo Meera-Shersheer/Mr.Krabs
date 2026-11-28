@@ -1,50 +1,41 @@
-import { useState } from "react";
+
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { useAuth } from "./features/auth/AuthContext";
-import { Header } from "./features/auth/Header";
+import { AppLayout } from "./components/layout/AppLayout";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
 
-function App() {
+function GuestRoute() {
   const { user } = useAuth();
-  const [showSignUp, setShowSignUp] = useState(false);
 
-  if (!user) {
-    return (
-      <div>
-        <Header />
-
-        {showSignUp ? (
-          <>
-            <SignUpPage />
-            <p>
-              Already have an account?{" "}
-              <button type="button" onClick={() => setShowSignUp(false)}>
-                Log in
-              </button>
-            </p>
-          </>
-        ) : (
-          <>
-            <LoginPage />
-            <p>
-              Don't have an account?{" "}
-              <button type="button" onClick={() => setShowSignUp(true)}>
-                Sign up
-              </button>
-            </p>
-          </>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <Header />
-      <TransactionsPage />
-    </div>
-  );
+  return user ? <Navigate to="/transactions" replace /> : <Outlet />;
 }
+
+function ProtectedRoute() {
+  const { user } = useAuth();
+
+  return user ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route element={<GuestRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignUpPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/transactions" element={<TransactionsPage />} />
+        </Route>
+
+        <Route path="/" element={<Navigate to="/transactions" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+  }
 
 export default App;
