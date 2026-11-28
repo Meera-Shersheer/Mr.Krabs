@@ -6,6 +6,8 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
 import { BudgetsPage } from "./features/budgets/BudgetsPage";
 import { CategoriesPage } from "./features/categories/CategoriesPage";
+import { NotificationBell } from "./features/notifications/NotificationBell";
+import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { SavingGoalsPage } from "./features/savingGoals/SavingGoalsPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
 import { WorkspacePage } from "./features/workspaces/WorkspacePage";
@@ -53,6 +55,7 @@ function App() {
 				<div>
 					<Header />
 					<WorkspaceSwitcher />
+					<NotificationBell />
 				</div>
 			}
 		>
@@ -63,6 +66,7 @@ function App() {
 				<Route path="/saving-goals" element={<SavingGoalsPage />} />
 				<Route path="/budgets" element={<BudgetsPage />} />
 				<Route path="/workspaces" element={<WorkspacePage />} />
+				<Route path="/notifications" element={<NotificationsPage />} />
 				<Route path="*" element={<Navigate to="/transactions" replace />} />
 			</Routes>
 		</AppLayout>

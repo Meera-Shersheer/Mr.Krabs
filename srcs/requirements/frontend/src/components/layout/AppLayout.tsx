@@ -7,6 +7,7 @@ const NAV_ITEMS = [
 	{ to: "/saving-goals", label: "Saving goals" },
 	{ to: "/budgets", label: "Budgets" },
 	{ to: "/workspaces", label: "Workspaces" },
+	{ to: "/notifications", label: "Notifications" },
 ];
 
 interface AppLayoutProps {
