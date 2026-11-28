@@ -2,9 +2,10 @@ using backend.Services;
 
 namespace backend.Privacy;
 
-public sealed class PrivacyEmail(IEmailSender emailSender, ILogger<PrivacyEmail> logger)
+internal static class PrivacyEmail
 {
-    internal async Task<bool> SendAsync(string? email, string subject, string message, CancellationToken cancellationToken = default)
+    internal static async Task<bool> TrySendAsync(IEmailSender emailSender, ILogger logger, string? email,
+        string subject, string message, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(email))
             return false;

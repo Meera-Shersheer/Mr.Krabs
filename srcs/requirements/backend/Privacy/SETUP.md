@@ -25,7 +25,7 @@ Set these values for the backend:
 - `Email__FromName` for an optional display name.
 - `Email__Username` and `Email__Password` if the server requires a login.
 
-The backend sends through SMTP with TLS. The worker retries failed decisions from 5 seconds up to 1 hour between attempts. A restart just after the server accepts a message can result in a second copy of the email.
+These are the same SMTP settings used for the authentication emails. A single sender uses TLS. Report decisions save the email job with the decision so it can be sent after a restart. The worker retries failed sends with a delay from 5 seconds up to 1 hour. It can cancel an SMTP send after 30 seconds. A restart just after the server accepts a message can result in a second copy of the email.
 
 ## Docker deployment
 

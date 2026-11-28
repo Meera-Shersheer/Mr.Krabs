@@ -25,7 +25,8 @@
 | `Privacy/FinancialExportData.cs` and `FinancialExportCsv.cs` | Define the data in the file and write CSV. CSV names that look like formulas are escaped. |
 | `Privacy/PrivacyResult.cs` | Shares the results used by privacy operations. |
 | `Privacy/ExportRequest.cs` and `ExportDecisionEmail.cs` | Describe the saved request and the pending decision email. |
-| `Privacy/PrivacyEmail.cs`, `Services/IEmailSender.cs`, and `Services/SmtpEmailSender.cs` | Send short confirmation emails through the configured email server. |
+| `Services/IEmailSender.cs` and `Services/SmtpEmailSender.cs` | Use the team's SMTP settings and sender. The export worker can also cancel a send that takes too long. |
+| `Privacy/PrivacyEmail.cs` | Handles send failures for the privacy features. |
 | `Services/ExportDecisionEmailWorker.cs` | Sends queued emails and retries failed deliveries. |
 | `Data/AppDbContext.cs` and `Migrations/` | Set up request and email storage. |
 | `Program.cs` | Registers the export and email services and the existing SignalR hub route used for privacy events. |

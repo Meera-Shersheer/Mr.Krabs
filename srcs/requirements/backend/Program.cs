@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Models;
-using backend.Privacy;
 using backend.Services;
 using backend.Hubs;
 
@@ -91,7 +90,6 @@ builder.Services.AddControllers()
     }); // to send enums as strings instead of int in JSON for the frontend to understand
 
 builder.Services.AddScoped<ExportService>();
-builder.Services.AddScoped<PrivacyEmail>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<ExportDecisionEmailWorker>();
 builder.Services.AddSignalR();

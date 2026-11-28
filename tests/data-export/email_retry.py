@@ -1,4 +1,5 @@
 """Exercise durable approval confirmation across a failed send and API restart."""
+import argparse
 import socketserver
 import ssl
 import subprocess
@@ -18,11 +19,11 @@ def wait_for(predicate):
     return False
 
 
-def main():
+def main(test_deletion=False):
     env = qa.setup()
     qa.migrate(env)
     with qa.api(env):
-        user, _, _, credentials = qa.account()
+        user, _, user_id, credentials = qa.account()
         admin, _ = qa.administrator()
         request_id = qa.submit(user)[1]["id"]
         result = qa.decide(admin, request_id)
@@ -94,10 +95,21 @@ def main():
                     qa.check("Rejection also sends one generic TLS confirmation",
                         wait_for(lambda: len(received) >= 2) and received[1][0] == credentials["email"] and
                         b"rejected" in received[1][1] and b"attachment" not in received[1][1])
+                    if test_deletion:
+                        status, _, headers, _ = qa.request("/api/privacy/account", user,
+                            {"confirm": True, "password": credentials["password"]}, method="DELETE")
+                        qa.check("GDPR sends its confirmation after the account is deleted",
+                            status == 200 and headers.get("X-Privacy-Confirmation-Email") == "sent" and
+                            qa.count("AspNetUsers", f"Id='{user_id}'") == 0 and
+                            wait_for(lambda: len(received) >= 3) and received[2][2] and
+                            received[2][0] == credentials["email"] and b"Account deletion" in received[2][1] and
+                            credentials["password"].encode() not in received[2][1] and user.encode() not in received[2][1])
             finally:
                 service.shutdown()
                 thread.join()
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gdpr", action="store_true", help="Also check account deletion email on branches with GDPR.")
+    main(test_deletion=parser.parse_args().gdpr)
