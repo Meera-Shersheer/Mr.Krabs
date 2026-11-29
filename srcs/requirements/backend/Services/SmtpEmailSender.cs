@@ -12,7 +12,7 @@ public class SmtpEmailSender : IEmailSender
         _configuration = configuration;
     }
 
-    public async Task SendEmailAsync(string toEmail, string subject, string htmlMessage, CancellationToken cancellationToken = default)
+    public async Task SendEmailAsync(string toEmail, string subject, string htmlMessage)
     {
         var host = _configuration["Email:SmtpHost"];
         var portText = _configuration["Email:SmtpPort"];
@@ -49,6 +49,6 @@ public class SmtpEmailSender : IEmailSender
             smtpClient.Credentials = new NetworkCredential(username, password);
         }
 
-        await smtpClient.SendMailAsync(message, cancellationToken);
+        await smtpClient.SendMailAsync(message);
     }
 }

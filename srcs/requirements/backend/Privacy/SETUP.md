@@ -15,7 +15,7 @@ See the [backend test instructions](../../../../tests/data-export/README.md) for
 
 ## Update an existing database
 
-Back up the database and stop all backend instances before updating. Use `dotnet ef database update --project srcs/requirements/backend` so EF Core can check the database's actual migration history. Test the update on a disposable copy before deployment. Start the new backend after the update succeeds.
+Back up the database and stop all backend instances before updating. Use `dotnet ef database update --project srcs/requirements/backend` so EF Core can check the database's actual migration history. Test the update on a disposable copy before deployment. Start the new backend after the update succeeds. The upgrade removes old pending email jobs and keeps saved requests and decisions.
 
 ## Email
 
@@ -25,7 +25,7 @@ Set these values for the backend:
 - `Email__FromName` for an optional display name.
 - `Email__Username` and `Email__Password` if the server requires a login.
 
-These are the same SMTP settings used for the authentication emails. A single sender uses TLS. Report decisions save the email job with the decision so it can be sent after a restart. The worker retries failed sends with a delay from 5 seconds up to 1 hour. It can cancel an SMTP send after 30 seconds. A restart just after the server accepts a message can result in a second copy of the email.
+These are the same SMTP settings used for the authentication emails. The sender uses TLS. The API attempts delivery after saving the decision or deleting the account. SMTP failures are logged and the completed operation still applies.
 
 ## Docker deployment
 
