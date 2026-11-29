@@ -275,6 +275,12 @@ def main():
         check("CSV escapes formula text and keeps all five lists and multilingual names", status == 200 and
               headers["Content-Type"].startswith("text/csv") and len(rows) == 5 and
               rows["transaction"]["name"].startswith("' ＝") and rows["category"]["name"] == 'Groceries عربي, "a"')
+        sql(f"UPDATE Transactions SET Name=N'متجر, \"a\"'+NCHAR(13)+NCHAR(10)+N'ligne 2' WHERE WorkspaceId={workspace}")
+        status, _, _, raw = exported(user, admin, "csv")
+        csv_rows = list(csv.DictReader(io.StringIO(raw.decode(), newline="")))
+        check("Financial CSV preserves commas, quotes and line breaks in multilingual names",
+              status == 200 and len(csv_rows) == 5 and
+              next(row["name"] for row in csv_rows if row["record_type"] == "transaction") == 'متجر, "a"\r\nligne 2')
 
         rejected = submit(user)[1]["id"]
         assert decide(admin, rejected, "reject")[0] == 200

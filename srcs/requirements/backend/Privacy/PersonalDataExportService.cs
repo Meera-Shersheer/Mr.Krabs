@@ -54,13 +54,22 @@ public sealed class PersonalDataExportService(AppDbContext context)
             var categories = await context.Categories.Where(row =>
                 row.CreatedByUserId == userId && workspaceIds.Contains(row.WorkspaceId))
                 .Select(row => new { row.Id, row.WorkspaceId, row.Name }).ToListAsync();
+            // Keep the caller's records while hiding links to categories outside their workspace.
             var transactions = await context.Transactions.Where(row =>
                 row.CreatedByUserId == userId && workspaceIds.Contains(row.WorkspaceId))
-                .Select(row => new { row.Id, row.WorkspaceId, row.Name, row.Amount, row.Date, row.Type, row.CategoryId })
+                .Select(row => new
+                {
+                    row.Id, row.WorkspaceId, row.Name, row.Amount, row.Date, row.Type,
+                    CategoryId = row.Category.WorkspaceId == row.WorkspaceId ? (int?)row.CategoryId : null
+                })
                 .ToListAsync();
             var budgets = await context.Budgets.Where(row =>
                 row.CreatedByUserId == userId && workspaceIds.Contains(row.WorkspaceId))
-                .Select(row => new { row.Id, row.WorkspaceId, row.CategoryId, row.MonthlyLimit, row.Date })
+                .Select(row => new
+                {
+                    row.Id, row.WorkspaceId, row.MonthlyLimit, row.Date,
+                    CategoryId = row.Category.WorkspaceId == row.WorkspaceId ? (int?)row.CategoryId : null
+                })
                 .ToListAsync();
             var savingGoals = await context.SavingGoals.Where(row =>
                 row.CreatedByUserId == userId && workspaceIds.Contains(row.WorkspaceId))
@@ -69,6 +78,14 @@ public sealed class PersonalDataExportService(AppDbContext context)
             var contributions = await context.SavingGoalContributions.Where(row =>
                 row.CreatedByUserId == userId && workspaceIds.Contains(row.SavingGoal.WorkspaceId))
                 .Select(row => new { row.Id, row.SavingGoalId, row.Amount, row.Date }).ToListAsync();
+            var exportRequests = await context.ExportRequests.Where(row => row.UserId == userId)
+                .OrderByDescending(row => row.SubmittedAt).ThenBy(row => row.Id)
+                .Select(row => new
+                {
+                    row.Id, row.Purpose, row.Format, row.Status, row.WorkspaceId,
+                    row.StartDate, row.EndDate, row.CategoryId,
+                    row.SubmittedAt, row.DecidedAt, row.ExpiresAt, row.DownloadedAt
+                }).ToListAsync();
             await transaction.CommitAsync();
 
             var report = new
@@ -78,6 +95,7 @@ public sealed class PersonalDataExportService(AppDbContext context)
                 memberships,
                 invitations,
                 notifications,
+                exportRequests,
                 financialRecords = new { categories, transactions, budgets, savingGoals, contributions }
             };
             return PrivacyResult.Success(JsonSerializer.SerializeToUtf8Bytes(report, new JsonSerializerOptions
