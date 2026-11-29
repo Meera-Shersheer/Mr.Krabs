@@ -33,7 +33,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SavingGoal> SavingGoals { get; set; }
     public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
     public DbSet<Budget> Budgets { get; set; }
-    internal DbSet<ExportDecisionEmail> ExportDecisionEmails => Set<ExportDecisionEmail>();
     internal DbSet<ExportRequest> ExportRequests => Set<ExportRequest>();
     public DbSet<Notification> Notifications { get; set; }
 
@@ -58,16 +57,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             request.HasIndex(row => new { row.UserId, row.Purpose, row.Format }).IsUnique()
                 .HasFilter("[Status] = 'pending'");
             request.HasOne<ApplicationUser>().WithMany().HasForeignKey(row => row.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
-
-
-        modelBuilder.Entity<ExportDecisionEmail>(email =>
-        {
-            email.Property(row => row.Decision).HasMaxLength(8);
-            email.HasIndex(row => row.NextAttemptAt);
-            email.HasIndex(row => new { row.RequestId, row.Id });
-            email.HasOne<ExportRequest>().WithMany().HasForeignKey(row => row.RequestId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

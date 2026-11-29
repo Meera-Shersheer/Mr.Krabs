@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Net.Mail;
 using backend.Models;
 using backend.Privacy;
 using backend.Services;
@@ -37,11 +38,30 @@ public class PrivacyController(
         if (result.Outcome == PrivacyOutcome.Success)
         {
             // Send confirmation after the deletion commits.
-            var sent = await PrivacyEmail.TrySendAsync(emailSender, logger, currentUser.Email,
-                "Account deletion", "Your account and personal data were deleted.");
+            var sent = await SendDeletionEmailAsync(currentUser.Email);
             Response.Headers["X-Privacy-Confirmation-Email"] = sent ? "sent" : "unavailable";
         }
         return ToActionResult(result);
+    }
+
+    private async Task<bool> SendDeletionEmailAsync(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            logger.LogWarning("An account deletion confirmation could not be sent because the account has no email address.");
+            return false;
+        }
+
+        try
+        {
+            await emailSender.SendEmailAsync(address, "Account deletion", "Your account and personal data were deleted.");
+            return true;
+        }
+        catch (Exception error) when (error is SmtpException or InvalidOperationException or FormatException or ArgumentException)
+        {
+            logger.LogWarning("An account deletion confirmation could not be sent ({ErrorType}).", error.GetType().Name);
+            return false;
+        }
     }
 
     public sealed record DeleteAccountRequest(bool Confirm, [Required] string Password);

@@ -8,7 +8,7 @@ From the repository root, with the project's .NET SDK, matching `dotnet ef`, Doc
 dotnet build srcs/requirements/backend/backend.csproj
 python3 tests/data-export/run.py
 python3 tests/data-export/export_bytes.py
-python3 tests/data-export/email_retry.py
+python3 tests/data-export/direct_email.py
 python3 tests/data-export/upgrade.py
 ```
 
@@ -16,5 +16,5 @@ The default container name is `nora-fintracker-sql2022`, with SQL Server publish
 
 - `run.py` checks approved downloads, JSON and CSV, workspace isolation, request races, and saved and live notifications.
 - `export_bytes.py` checks the exact file and row limits.
-- `email_retry.py` checks that a decision can still be used when SMTP fails and that email is retried after restart.
+- `direct_email.py` checks direct TLS confirmation emails and what happens when SMTP is unavailable.
 - `upgrade.py` tests upgrades from earlier database versions and compares financial records and approval history before and after.

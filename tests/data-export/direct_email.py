@@ -1,35 +1,29 @@
-"""Exercise durable approval confirmation across a failed send and API restart."""
+"""Exercise direct confirmation email with TLS and unavailable SMTP."""
 import argparse
+import os
 import socketserver
 import ssl
 import subprocess
 import tempfile
 import threading
-import time
 from pathlib import Path
 
 import run as qa
 
 
-def wait_for(predicate):
-    for _ in range(40):
-        if predicate():
-            return True
-        time.sleep(.5)
-    return False
-
-
 def main(test_deletion=False):
     env = qa.setup()
     qa.migrate(env)
-    with qa.api(env):
+    qa.check("Fresh database has no email queue table", qa.count("sys.tables", "name='ExportDecisionEmails'") == 0)
+    with qa.api(env) as (_, log):
         user, _, user_id, credentials = qa.account()
         admin, _ = qa.administrator()
         request_id = qa.submit(user)[1]["id"]
         result = qa.decide(admin, request_id)
-        qa.check("Decision commits and queues mail before SMTP", result[0] == 200 and result[1]["confirmationEmail"] == "queued")
-        qa.check("Failed SMTP attempt remains persisted for retry",
-                 wait_for(lambda: qa.count("ExportDecisionEmails", f"RequestId='{request_id}' AND Attempts > 0") == 1))
+        qa.check("SMTP failure reports unavailable after the approval is saved",
+                 result[0] == 200 and result[1]["confirmationEmail"] == "unavailable" and
+                 qa.count("ExportRequests", f"Id='{request_id}' AND Status='approved'") == 1)
+        qa.check("SMTP failure is logged", b"An export decision email could not be sent" in os.pread(log.fileno(), 65536, 0))
         qa.check("SMTP failure does not make approval unusable", qa.download(user, request_id)[0] == 200)
 
     with tempfile.TemporaryDirectory() as directory:
@@ -85,25 +79,30 @@ def main(test_deletion=False):
                 env.update(SSL_CERT_FILE=str(certificate), Email__SmtpHost="127.0.0.1",
                     Email__SmtpPort=str(service.server_address[1]),Email__FromAddress="privacy@example.invalid")
                 with qa.api(env):
-                    qa.check("TLS SMTP receives the approval after API restart",
-                        wait_for(lambda: bool(received)) and received[0][0] == credentials["email"] and
-                        received[0][2] and b"approved" in received[0][1] and user.encode() not in received[0][1])
-                    qa.check("Delivery removes its outbox row",
-                        wait_for(lambda: qa.count("ExportDecisionEmails", f"RequestId='{request_id}'") == 0))
+                    approved = qa.submit(user)[1]["id"]
+                    decisions = qa.race(lambda: qa.decide(admin, approved), lambda: qa.decide(admin, approved))
+                    successful = next(reply for reply in decisions if reply[0] == 200)
+                    qa.check("Concurrent approval sends exactly one direct TLS email",
+                        sorted(reply[0] for reply in decisions) == [200, 409] and
+                        successful[1]["confirmationEmail"] == "sent" and len(received) == 1 and
+                        received[0][2] and received[0][0] == credentials["email"] and b"approved" in received[0][1])
                     rejected = qa.submit(user)[1]["id"]
-                    assert qa.decide(admin,rejected,"reject")[0] == 200
-                    qa.check("Rejection also sends one generic TLS confirmation",
-                        wait_for(lambda: len(received) >= 2) and received[1][0] == credentials["email"] and
-                        b"rejected" in received[1][1] and b"attachment" not in received[1][1])
+                    for request, action, status in ((rejected, "reject", "rejected"), (approved, "revoke", "revoked")):
+                        before = len(received)
+                        result = qa.decide(admin, request, action)
+                        qa.check(f"{action.capitalize()} sends one generic TLS confirmation",
+                            result[0] == 200 and result[1]["confirmationEmail"] == "sent" and
+                            len(received) == before + 1 and received[-1][2] and
+                            received[-1][0] == credentials["email"] and status.encode() in received[-1][1] and
+                            b"attachment" not in received[-1][1] and user.encode() not in received[-1][1])
                     if test_deletion:
                         status, _, headers, _ = qa.request("/api/privacy/account", user,
                             {"confirm": True, "password": credentials["password"]}, method="DELETE")
                         qa.check("GDPR sends its confirmation after the account is deleted",
                             status == 200 and headers.get("X-Privacy-Confirmation-Email") == "sent" and
-                            qa.count("AspNetUsers", f"Id='{user_id}'") == 0 and
-                            wait_for(lambda: len(received) >= 3) and received[2][2] and
-                            received[2][0] == credentials["email"] and b"Account deletion" in received[2][1] and
-                            credentials["password"].encode() not in received[2][1] and user.encode() not in received[2][1])
+                            qa.count("AspNetUsers", f"Id='{user_id}'") == 0 and len(received) == 4 and received[-1][2] and
+                            received[-1][0] == credentials["email"] and b"Account deletion" in received[-1][1] and
+                            credentials["password"].encode() not in received[-1][1] and user.encode() not in received[-1][1])
             finally:
                 service.shutdown()
                 thread.join()

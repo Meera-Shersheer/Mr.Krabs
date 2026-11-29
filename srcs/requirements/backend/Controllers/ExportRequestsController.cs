@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Net.Mail;
 using backend.Data;
 using backend.Hubs;
 using backend.Models;
@@ -17,6 +19,7 @@ public sealed partial class ExportRequestsController(
     AppDbContext context,
     UserManager<ApplicationUser> users,
     ExportService financialExport,
+    IEmailSender emailSender,
     IHubContext<FinancialTrackerHub> hub,
     ILogger<ExportRequestsController> logger) : ControllerBase
 {
@@ -120,8 +123,7 @@ public sealed partial class ExportRequestsController(
             (decision == "revoke"
                 ? row.Status == "approved" && row.DownloadedAt == null && row.ExpiresAt > now
                 : row.Status == "pending"));
-        // Commit the decision and its email together so a restart cannot lose notification delivery.
-        await using var transaction = await context.Database.BeginTransactionAsync();
+        // Save the decision before attempting email delivery.
         var changed = await eligible.ExecuteUpdateAsync(update => update
             .SetProperty(row => row.Status, newStatus)
             .SetProperty(row => row.DecidedAt, now)
@@ -129,16 +131,33 @@ public sealed partial class ExportRequestsController(
         if (changed == 0)
             return Conflict("The request has already been decided or is no longer eligible.");
 
-        context.ExportDecisionEmails.Add(new ExportDecisionEmail
-        {
-            RequestId = id, Decision = newStatus, NextAttemptAt = now
-        });
-        await context.SaveChangesAsync();
-        await transaction.CommitAsync();
-
         await NotifyAsync(hub.Clients.User(request.UserId), "ExportRequestsChanged");
         await NotifyAdminsAsync();
-        return Ok(new { id, status = newStatus, expiresAt = expiry, confirmationEmail = "queued" });
+        var sent = await SendDecisionEmailAsync(request, newStatus);
+        return Ok(new { id, status = newStatus, expiresAt = expiry, confirmationEmail = sent ? "sent" : "unavailable" });
+    }
+
+    private async Task<bool> SendDecisionEmailAsync(ExportRequest request, string status)
+    {
+        try
+        {
+            var address = await context.Users.AsNoTracking().Where(user => user.Id == request.UserId)
+                .Select(user => user.Email).SingleOrDefaultAsync();
+            if (string.IsNullOrWhiteSpace(address))
+            {
+                logger.LogWarning("An export decision email could not be sent because the requester has no email address.");
+                return false;
+            }
+
+            await emailSender.SendEmailAsync(address, "Your export request",
+                $"Your {request.Purpose} export request was {status}. Sign in to see its status.");
+            return true;
+        }
+        catch (Exception error) when (error is SmtpException or InvalidOperationException or FormatException or ArgumentException or DbException)
+        {
+            logger.LogWarning("An export decision email could not be sent ({ErrorType}).", error.GetType().Name);
+            return false;
+        }
     }
 
     [HttpGet("api/privacy/export")]

@@ -1,4 +1,4 @@
-"""Upgrade disposable databases with both legacy and protected import metadata."""
+"""Verify data preservation when upgrading from earlier published schemas."""
 import uuid
 
 import run as qa
@@ -6,7 +6,7 @@ import run as qa
 
 BRIDGE = "20261125110500_PrepareLegacyImportCleanup"
 PRESERVED_TABLES = ("AspNetUsers", "Workspaces", "WorkspaceMembers", "Notifications", "Categories", "Transactions",
-                    "Budgets", "SavingGoals", "SavingGoalContributions", "ExportRequests", "ExportDecisionEmails")
+                    "Budgets", "SavingGoals", "SavingGoalContributions", "ExportRequests")
 
 
 def fingerprints(tables=PRESERVED_TABLES):
@@ -24,6 +24,8 @@ def upgrade(protected):
         _, other_workspace, other_uid, _ = qa.account()
         qa.financial_fixture(workspace, uid)
         qa.financial_fixture(other_workspace, other_uid)
+        qa.sql(f"INSERT INTO Notifications(RecipientUserId,ActorUserId,Msg,CreatedAt,IsRead) "
+               f"VALUES('{uid}','{uid}',N'Existing notification',SYSUTCDATETIME(),0)")
 
     if protected:
         namespace = "hmac-v1:" + "A" * 64
@@ -32,14 +34,16 @@ def upgrade(protected):
         qa.sql(f"DELETE FROM __EFMigrationsHistory WHERE MigrationId='{BRIDGE}'; "
                "INSERT INTO BackupNamespaceStates VALUES (1, REPLICATE('A', 64));")
         rid = str(uuid.uuid4())
-        qa.sql(f"INSERT INTO ExportRequests(Id,UserId,Purpose,Format,Status,SubmittedAt,WorkspaceId) "
-               f"VALUES('{rid}','{uid}','financial','json','pending',SYSUTCDATETIME(),{workspace}); "
+        qa.sql(f"INSERT INTO ExportRequests(Id,UserId,Purpose,Format,Status,SubmittedAt,DecidedAt,ExpiresAt,WorkspaceId) "
+               f"VALUES('{rid}','{uid}','financial','json','approved',SYSUTCDATETIME(),SYSUTCDATETIME(), "
+               f"DATEADD(hour,24,SYSUTCDATETIME()),{workspace}); "
                f"INSERT INTO ExportDecisionEmails(RequestId,Decision,Attempts,NextAttemptAt) "
                f"VALUES('{rid}','approved',0,DATEADD(day,1,SYSUTCDATETIME()));")
+        assert qa.count("ExportDecisionEmails", f"RequestId='{rid}'") == 1
         before = fingerprints()
     else:
         namespace = f"{uid}:{workspace}"
-        before = fingerprints(PRESERVED_TABLES[:-2])
+        before = fingerprints(PRESERVED_TABLES[:-1])
 
     qa.sql(f"INSERT INTO ImportedRecordMappings(UserId,SourceNamespace,EntityType,SourceRecordId,DestinationRecordId,ContentHash) "
            f"SELECT '{uid}', '{namespace}', 'transaction', 1, Id, REPLICATE('A', 64) "
@@ -53,13 +57,14 @@ def upgrade(protected):
     label = "protected" if protected else "legacy"
     qa.check(f"Upgrade from {label} mappings removes obsolete tables and is repeatable", qa.import_tables() == 0 and
              qa.count("__EFMigrationsHistory", f"MigrationId='{BRIDGE}'") == 1)
-    after = fingerprints() if protected else fingerprints(PRESERVED_TABLES[:-2])
+    qa.check(f"Upgrade from {label} schema removes the retired email table",
+             qa.count("sys.tables", "name='ExportDecisionEmails'") == 0)
+    after = fingerprints() if protected else fingerprints(PRESERVED_TABLES[:-1])
     approval_history = " and approval history" if protected else ""
-    qa.check(f"Upgrade from {label} mappings preserves users, workspaces and financial rows{approval_history}", before == after)
+    qa.check(f"Upgrade from {label} mappings preserves users, workspaces, notices and financial rows{approval_history}", before == after)
     with qa.api(env):
         admin, _ = qa.administrator()
         if protected:
-            assert qa.decide(admin, rid)[0] == 200
             reply = qa.download(user, rid)
         else:
             reply = qa.exported(user, admin)

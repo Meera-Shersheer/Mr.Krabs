@@ -22,7 +22,7 @@ BASE = os.getenv("EXPORT_TEST_URL", "http://127.0.0.1:51925")
 CONTAINER = os.getenv("EXPORT_SQL_CONTAINER", "nora-fintracker-sql2022")
 DATABASE = "ExportOnlyQa_" + uuid.uuid4().hex[:12]
 LIMIT = 4 * 1024 * 1024
-FINAL_MIGRATION = "RemoveFinancialImport"
+FINAL_MIGRATION = "RemoveExportDecisionEmailQueue"
 REQUESTS = "/api/privacy/export-requests"
 QUEUE = "/api/admin/compliance/export-requests"
 
