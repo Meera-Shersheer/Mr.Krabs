@@ -26,8 +26,10 @@
 | `Privacy/PrivacyResult.cs` | Shares the results used by privacy operations. |
 | `Privacy/ExportRequest.cs` | Describes the saved export request. |
 | `Services/IEmailSender.cs` and `Services/SmtpEmailSender.cs` | Use the team's SMTP settings and sender. |
-| `Data/AppDbContext.cs` and `Migrations/` | Set up export request storage. |
-| `Program.cs` | Registers the export and email services and the existing SignalR hub route used for privacy events. |
+| `Data/AppDbContext.cs` and `Migrations/` | Store export requests and bring older databases to the same final schema. See [Setup](SETUP.md) for the migration list. |
+| `Program.cs` | Registers the export and email services and maps the existing SignalR hub for privacy events. |
+| `tests/data-export/run.py`, `export_bytes.py`, `direct_email.py`, and `upgrade.py` | Check the API, download limits, email and database upgrades on disposable SQL Server databases. |
+| `Privacy/README.md`, `Privacy/SETUP.md`, and `tests/data-export/README.md` | Explain the module, setup and local tests. |
 
 ## APIs
 
@@ -43,7 +45,7 @@ Send `Authorization: Bearer <token>` with each request. The paths below include 
 | `GET /api/notifications` | The user loads their saved notifications through the team's existing API. | Refresh the notification inbox on `NotificationsUpdated`. The submission confirmation is available even if the user was offline. |
 | `/api/privacy/events` | Users and admins connect to SignalR with a bearer token and long polling. | The requester receives `NotificationsUpdated` on submission and `ExportRequestsChanged` on decisions. Admins receive `ComplianceQueueChanged` to reload the queue. The events carry no report or request details. |
 
-JSON lists are `transactions`, `categories`, `savingGoals`, `budgets`, and `contributions`. The `userInfo` object contains the account name and email. The JSON keeps record IDs for links, such as a transaction's category. CSV includes the five record types and their links in one table. Keep both file types private.
+JSON lists are `transactions`, `categories`, `savingGoals`, `budgets`, and `contributions`. The `userInfo` object contains the account name and email. An empty workspace still returns all five lists. The JSON keeps record IDs for links, such as a transaction's category. CSV includes the five record types and their links in one table. Text cells keep quotes, commas, and line breaks. Names that look like spreadsheet formulas are escaped. Keep both file types private.
 
 ## Scenarios I handled
 
@@ -59,7 +61,7 @@ JSON lists are `transactions`, `categories`, `savingGoals`, `budgets`, and `cont
 
 ## Setup
 
-The backend runs against SQL Server. The person setting up the database runs the EF migrations, and the deployment teammate sets up email and reuses the normal API proxy. See [Setup](SETUP.md) for local commands, email settings, and deployment details.
+The backend runs against SQL Server. I reused the team’s Identity roles, workspace membership and financial models, `Notification` records, `FinancialTrackerHub`, and SMTP sender. The database teammate runs the EF migrations. The deployment teammate sets up email and the API proxy. See [Setup](SETUP.md) for local commands, email settings, and deployment details.
 
 ## How to test
 
@@ -70,3 +72,14 @@ The backend runs against SQL Server. The person setting up the database runs the
 5. Ask for CSV in a new request and repeat. Try rejection and revocation in separate requests.
 
 See the [backend test instructions](../../../../tests/data-export/README.md) for the SQL Server regression tests.
+
+## Study order
+
+1. Start with `ExportRequestsController.cs`. Follow a request from `Submit` to `Decide` to `Financial`.
+2. Read `ExportRequest.cs` and the matching configuration in `AppDbContext.cs`. Notice how the unique pending request index handles two clicks at the same time.
+3. Read `PersonalExportWorkspace.cs` and `ExportService.cs`. Check why ownership is verified at submission and again when downloading. The read transaction keeps linked records consistent while someone edits the workspace.
+4. Follow the rows through `FinancialExportData.cs` and `FinancialExportCsv.cs`. Read the tests for an exact 4 MiB file and for a second download using the same approval.
+
+**Evaluation questions.** Why can an admin approve a request but get `403` when downloading? When is the approval marked as used? What happens to the approval when file generation fails or SMTP is unavailable?
+
+JSON and CSV cover the requester’s personal workspace. Analytics and personal data reports have their own routes and scopes. Approvals last 24 hours and allow one download under the current team rules.
