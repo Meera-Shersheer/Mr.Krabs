@@ -17,3 +17,7 @@ export interface AuthResponse {
   email: string;
   username: string;
 }
+
+export interface RegisterResponse {
+  message: string;
+}

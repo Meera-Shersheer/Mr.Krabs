@@ -9,7 +9,7 @@ type User = Omit<AuthResponse, "token">;
 interface AuthContextValue {
   user: User | null;
   login: (dto: LoginDto) => Promise<void>;
-  register: (dto: CreateUserDto) => Promise<void>;
+  register: (dto: CreateUserDto) => Promise<string>;
   logout: () => void;
 }
 
@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = async (dto: CreateUserDto) => {
     const response = await authService.register(dto);
-    saveSession(response);
+    return response.message;
   };
 
   const logout = () => {
