@@ -96,11 +96,15 @@ def main(test_deletion=False):
                             received[-1][0] == credentials["email"] and status.encode() in received[-1][1] and
                             b"attachment" not in received[-1][1] and user.encode() not in received[-1][1])
                     if test_deletion:
-                        status, _, headers, _ = qa.request("/api/privacy/account", user,
-                            {"confirm": True, "password": credentials["password"]}, method="DELETE")
+                        approval = qa.approved_deletion(user, admin)
+                        qa.check("GDPR deletion approval sends instructions and leaves the account intact",
+                            qa.count("AspNetUsers", f"Id='{user_id}'") == 1 and len(received) == 4 and received[-1][2] and
+                            received[-1][0] == credentials["email"] and b"account deletion request was approved" in received[-1][1] and
+                            b"current password" in received[-1][1] and credentials["password"].encode() not in received[-1][1])
+                        status, _, headers, _ = qa.delete_account(user, credentials["password"], approval)
                         qa.check("GDPR sends its confirmation after the account is deleted",
                             status == 200 and headers.get("X-Privacy-Confirmation-Email") == "sent" and
-                            qa.count("AspNetUsers", f"Id='{user_id}'") == 0 and len(received) == 4 and received[-1][2] and
+                            qa.count("AspNetUsers", f"Id='{user_id}'") == 0 and len(received) == 5 and received[-1][2] and
                             received[-1][0] == credentials["email"] and b"Account deletion" in received[-1][1] and
                             credentials["password"].encode() not in received[-1][1] and user.encode() not in received[-1][1])
             finally:

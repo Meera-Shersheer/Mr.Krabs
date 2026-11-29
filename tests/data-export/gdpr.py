@@ -67,6 +67,43 @@ def main():
         qa.check("Personal report includes only the requester's report history",
                  {row["Id"] for row in report["exportRequests"]} == {own_request, rid} and other_request.encode() not in raw)
 
+        qa.check("Deletion request submission requires a valid account",
+                 qa.request(qa.DELETION_REQUESTS, method="POST")[0] == 401 and
+                 qa.request(qa.DELETION_REQUESTS, "invalid-token", method="POST")[0] == 401)
+        admin_connection = qa.listen_for_privacy_events(admin)
+        user_connection = qa.listen_for_privacy_events(user)
+        replies = qa.race(lambda: qa.request(qa.DELETION_REQUESTS, user, method="POST"),
+                          lambda: qa.request(qa.DELETION_REQUESTS, user, method="POST"))
+        assert sorted(reply[0] for reply in replies) == [201, 409]
+        deletion_id = next(reply[1]["id"] for reply in replies if reply[0] == 201)
+        queue_row = next(row for row in qa.request(qa.QUEUE + "?status=pending", admin)[1] if row["id"] == deletion_id)
+        qa.check("One deletion request is saved with a private notice and the admin queue refreshes",
+                 queue_row["purpose"] == "deletion" and queue_row["format"] == "none" and queue_row["requesterId"] == uid and
+                 qa.count("Notifications", f"RecipientUserId='{uid}' AND ActorUserId='{uid}' AND Msg LIKE '%account deletion request%'") == 1 and
+                 qa.request(qa.QUEUE, user)[0] == 403 and qa.event_at(admin_connection, admin, "ComplianceQueueChanged") and
+                 qa.event_at(user_connection, user, "NotificationsUpdated"))
+        password = credentials["password"]
+        qa.check("Deletion without approval or with a pending request is blocked even with the correct password",
+                 qa.delete_account(user, password)[0] == 403 and qa.delete_account(user, password, deletion_id)[0] == 403 and
+                 qa.decide(user, deletion_id)[0] == 403 and qa.count("AspNetUsers", f"Id='{uid}'") == 1)
+        qa.check("A rejected deletion request cannot delete the account",
+                 qa.decide(admin, deletion_id, "reject")[0] == 200 and qa.delete_account(user, password, deletion_id)[0] == 403)
+        deletion_id = qa.approved_deletion(user, admin)
+        qa.check("Approval leaves the account intact and is limited to the requesting user and purpose",
+                 qa.count("AspNetUsers", f"Id='{uid}'") == 1 and qa.count("Transactions", f"CreatedByUserId='{uid}'") == 3 and
+                 qa.delete_account(other, other_credentials["password"], deletion_id)[0] == 403 and
+                 qa.decide(admin, own_request)[0] == 200 and qa.delete_account(user, password, own_request)[0] == 403 and
+                 qa.download(user, deletion_id)[0] == qa.download(user, deletion_id, route=path)[0] == 404)
+        qa.check("A revoked deletion approval cannot be used",
+                 qa.decide(admin, deletion_id, "revoke")[0] == 200 and qa.delete_account(user, password, deletion_id)[0] == 403)
+        expired_id = qa.approved_deletion(user, admin)
+        qa.sql(f"UPDATE ExportRequests SET ExpiresAt=DATEADD(second,-1,SYSUTCDATETIME()) WHERE Id='{expired_id}'")
+        qa.check("An expired approval leaves the account unchanged",
+                 qa.delete_account(user, password, expired_id)[0] == 403 and qa.count("AspNetUsers", f"Id='{uid}'") == 1)
+        status, row, _, _ = qa.request(qa.DELETION_REQUESTS, admin, method="POST")
+        qa.check("An administrator cannot approve their own deletion request",
+                 status == 201 and qa.decide(admin, row["id"])[0] == 403)
+
         member, member_workspace, member_uid, member_credentials = qa.account()
         qa.sql(f"""
             INSERT INTO WorkspaceMembers (WorkspaceId,UserId,Role,JoinedAt)
@@ -74,14 +111,15 @@ def main():
             INSERT INTO Notifications (RecipientUserId,ActorUserId,Msg,CreatedAt,IsRead)
                 VALUES ('{other_uid}','{member_uid}',N'Existing shared actor reference',SYSUTCDATETIME(),0);
         """)
-        confirmation = {"confirm": True, "password": member_credentials["password"]}
-        blocked = qa.request("/api/privacy/account", member, confirmation, method="DELETE")
+        member_approval = qa.approved_deletion(member, admin)
+        blocked = qa.delete_account(member, member_credentials["password"], member_approval)
         qa.check("Existing cross-account actor reference still safely blocks deletion",
                  blocked[0] == 409 and b"another user's notifications" in blocked[3] and
                  qa.count("AspNetUsers", f"Id='{member_uid}'") == 1 and
-                 qa.count("Notifications", f"ActorUserId='{member_uid}'") == 1)
+                 qa.count("Notifications", f"ActorUserId='{member_uid}' AND RecipientUserId='{other_uid}'") == 1 and
+                 qa.count("ExportRequests", f"Id='{member_approval}' AND Status='approved'") == 1)
         qa.sql(f"DELETE FROM Notifications WHERE ActorUserId='{member_uid}' AND RecipientUserId='{other_uid}'")
-        response = qa.request("/api/privacy/account", member, confirmation, method="DELETE")
+        response = qa.delete_account(member, member_credentials["password"], member_approval)
         qa.check("Organization member with no shared dependencies can delete their account",
                  response[0] == 200 and qa.count("Workspaces", f"Id={member_workspace}") == 0 and
                  qa.count("WorkspaceMembers", f"WorkspaceId={organization_id} AND UserId='{member_uid}'") == 0 and

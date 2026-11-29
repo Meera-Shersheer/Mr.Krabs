@@ -21,20 +21,23 @@ public class PrivacyController(
 {
     [HttpDelete("account")]
     [RequestSizeLimit(16 * 1024)]
-    public async Task<IActionResult> DeleteMyAccount([FromBody] DeleteAccountRequest request)
+    public async Task<IActionResult> DeleteMyAccount([FromQuery] Guid requestId, [FromBody] DeleteAccountRequest request)
     {
+        Response.Headers.CacheControl = "no-store";
         var currentUser = await userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
         if (!request.Confirm)
             return BadRequest("Confirm that you want to permanently delete your account.");
+        if (requestId == Guid.Empty)
+            return StatusCode(StatusCodes.Status403Forbidden, "An approved account deletion request is required.");
 
         // Check the password before deleting anything.
         var verification = await signInManager.CheckPasswordSignInAsync(currentUser, request.Password, lockoutOnFailure: true);
         if (!verification.Succeeded)
             return Unauthorized("Account deletion requires valid password confirmation.");
 
-        var result = await accountDeletionService.DeleteAsync(currentUser);
+        var result = await accountDeletionService.DeleteAsync(currentUser, requestId);
         if (result.Outcome == PrivacyOutcome.Success)
         {
             // Send confirmation after the deletion commits.
@@ -71,6 +74,7 @@ public class PrivacyController(
         PrivacyOutcome.Success => Ok(result.Value),
         PrivacyOutcome.NotFound => NotFound(result.Value),
         PrivacyOutcome.Conflict => Conflict(result.Value),
+        PrivacyOutcome.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result.Value),
         _ => throw new InvalidOperationException("Unknown privacy operation outcome.")
     };
 }

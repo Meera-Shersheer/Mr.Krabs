@@ -25,6 +25,7 @@ LIMIT = 4 * 1024 * 1024
 FINAL_MIGRATION = "RemoveExportDecisionEmailQueue"
 REQUESTS = "/api/privacy/export-requests"
 QUEUE = "/api/admin/compliance/export-requests"
+DELETION_REQUESTS = "/api/privacy/account/deletion-requests"
 
 
 def check(name, condition):
@@ -108,6 +109,18 @@ def submit(token, fmt="json", purpose="financial", **scope):
 
 def decide(admin, rid, action="approve"):
     return request(f"{QUEUE}/{rid}/{action}", admin, method="POST")
+
+
+def approved_deletion(token, admin):
+    status, row, _, _ = request(DELETION_REQUESTS, token, method="POST")
+    assert status == 201, status
+    assert decide(admin, row["id"])[0] == 200
+    return row["id"]
+
+
+def delete_account(token, password, request_id=None, confirm=True):
+    path = "/api/privacy/account" + (f"?requestId={request_id}" if request_id else "")
+    return request(path, token, {"confirm": confirm, "password": password}, method="DELETE")
 
 
 def download(token, rid="", fmt="", route="/api/privacy/export"):

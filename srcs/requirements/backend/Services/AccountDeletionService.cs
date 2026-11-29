@@ -8,13 +8,22 @@ namespace backend.Services;
 
 public sealed class AccountDeletionService(AppDbContext context, UserManager<ApplicationUser> userManager)
 {
-    internal async Task<PrivacyResult> DeleteAsync(ApplicationUser currentUser)
+    internal async Task<PrivacyResult> DeleteAsync(ApplicationUser currentUser, Guid requestId)
     {
         var userId = currentUser.Id;
         await using var dbTransaction = await context.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.Serializable);
         try
         {
+            // Claim the approval in the same transaction as the deletion. Any failure restores it.
+            var now = DateTime.UtcNow;
+            var claimed = await context.ExportRequests.Where(request => request.Id == requestId && request.UserId == userId &&
+                    request.Purpose == ExportRequest.DeletionPurpose && request.Format == ExportRequest.DeletionFormat &&
+                    request.Status == "approved" && request.ExpiresAt > now)
+                .ExecuteUpdateAsync(update => update.SetProperty(request => request.Status, "deleting"));
+            if (claimed == 0)
+                return PrivacyResult.Forbidden("An active approval for your account deletion is required.");
+
             var ownsOrganization = await context.WorkspaceMembers
                 .AnyAsync(m => m.UserId == userId && m.Role == WorkspaceRole.Owner &&
                     m.Workspace.Type == WorkspaceType.Organization);
