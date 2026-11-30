@@ -18,3 +18,7 @@ The default container name is `nora-fintracker-sql2022`, with SQL Server publish
 - `export_bytes.py` checks the exact file and row limits.
 - `direct_email.py` checks direct TLS confirmation emails and what happens when SMTP is unavailable.
 - `upgrade.py` tests upgrades from earlier database versions and compares financial records and approval history before and after.
+
+## Frontend integration check
+
+Once the export screens are connected, request a CSV or JSON export with a disposable account and approve it as an admin. Verify that the browser saves the approved format and that the same request cannot download the file a second time.
