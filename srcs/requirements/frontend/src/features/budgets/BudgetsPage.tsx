@@ -24,13 +24,13 @@ export function BudgetsPage() {
 
 	const handleUpdate = async (dto: CreateBudgetDto) => {
 		if (!editing) return;
-		await update(editing.id, dto);
+		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
 		setEditing(null);
 	};
 
 	const handleDelete = async (budget: Budget) => {
 		if (!window.confirm(`Delete the ${budget.categoryName} budget?`)) return;
-		await remove(budget.id);
+		await remove(budget.id, budget.rowVersion);
 	};
 
 	return (

@@ -25,13 +25,13 @@ export function TransactionsPage() {
 
 	const handleUpdate = async (dto: CreateTransactionDto) => {
 		if (!editing) return;
-		await update(editing.id, dto);
+		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
 		setEditing(null); // close the edit form after saving
 	};
 
 	const handleDelete = async (transaction: Transaction) => {
 		if (!window.confirm("Delete this transaction?")) return;
-		await remove(transaction.id);
+		await remove(transaction.id, transaction.rowVersion);
 	};
 
 	return (

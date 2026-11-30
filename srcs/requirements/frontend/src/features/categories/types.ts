@@ -3,10 +3,13 @@ export interface Category {
 	workspaceId: number;
 	createdByUserId: string;
 	name: string;
+	rowVersion: string;
 }
 
 export interface CreateCategoryDto {
 	name: string;
 }
 
-export type UpdateCategoryDto = CreateCategoryDto;
+export interface UpdateCategoryDto extends CreateCategoryDto {
+	rowVersion: string;
+}

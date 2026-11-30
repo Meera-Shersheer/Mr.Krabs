@@ -5,6 +5,7 @@ export interface Budget {
 	monthlyLimit: number;
 	amountSpent: number;
 	remainingAmount: number;
+	rowVersion: string;
 }
 
 export interface CreateBudgetDto {
@@ -13,4 +14,6 @@ export interface CreateBudgetDto {
 	date: string; // "YYYY-MM-01"
 }
 
-export type UpdateBudgetDto = CreateBudgetDto;
+export interface UpdateBudgetDto extends CreateBudgetDto {
+	rowVersion: string;
+}

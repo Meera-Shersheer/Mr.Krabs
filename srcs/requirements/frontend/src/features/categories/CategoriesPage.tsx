@@ -22,13 +22,13 @@ export function CategoriesPage() {
 
 	const handleUpdate = async (dto: CreateCategoryDto) => {
 		if (!editing) return;
-		await update(editing.id, dto);
+		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
 		setEditing(null);
 	};
 
 	const handleDelete = async (category: Category) => {
 		if (!window.confirm(`Delete category "${category.name}"?`)) return;
-		await remove(category.id);
+		await remove(category.id, category.rowVersion);
 	};
 
 	return (

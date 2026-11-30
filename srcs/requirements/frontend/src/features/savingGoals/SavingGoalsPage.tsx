@@ -29,7 +29,7 @@ export function SavingGoalsPage() {
 
 	const handleUpdate = async (dto: CreateSavingGoalDto) => {
 		if (!editing) return;
-		await update(editing.id, dto);
+		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
 		setEditing(null);
 	};
 
@@ -37,7 +37,7 @@ export function SavingGoalsPage() {
 		if (!window.confirm(`Delete saving goal "${goal.name}" and its contributions?`)) {
 			return;
 		}
-		await remove(goal.id);
+		await remove(goal.id, goal.rowVersion);
 		if (selectedId === goal.id) setSelectedId(null);
 	};
 

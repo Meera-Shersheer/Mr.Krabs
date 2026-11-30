@@ -28,8 +28,12 @@ export const savingGoalService = {
 			body: JSON.stringify(dto),
 		}),
 
-	remove: (workspaceId: number, id: number) =>
-		http<void>(`${base(workspaceId)}/${id}`, { method: "DELETE" }),
+	remove: (workspaceId: number, id: number, rowVersion: string) => {
+		const params = new URLSearchParams({ rowVersion });
+		return http<void>(`${base(workspaceId)}/${id}?${params.toString()}`, {
+			method: "DELETE",
+		});
+	},
 
 	getContributions: (workspaceId: number, id: number) =>
 		http<SavingGoalContribution[]>(`${base(workspaceId)}/${id}/contributions`),

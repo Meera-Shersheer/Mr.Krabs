@@ -41,11 +41,11 @@ export function useBudgets(workspaceId: number | null) {
 		await refresh();
 	};
 
-	const remove = async (id: number) => {
+	const remove = async (id: number, rowVersion: string) => {
 		if (workspaceId == null) return;
 		setError(null);
 		try {
-			await budgetService.remove(workspaceId, id);
+			await budgetService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "Something went wrong");

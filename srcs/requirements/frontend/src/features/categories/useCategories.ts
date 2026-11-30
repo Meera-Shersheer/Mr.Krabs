@@ -44,11 +44,11 @@ export function useCategories(workspaceId: number | null) {
 		await refresh();
 	};
 
-	const remove = async (id: number) => {
+	const remove = async (id: number, rowVersion: string) => {
 		if (workspaceId == null) return;
 		setError(null);
 		try {
-			await categoryService.remove(workspaceId, id);
+			await categoryService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
 			// Deletes are button-driven, so surface the error instead of throwing.

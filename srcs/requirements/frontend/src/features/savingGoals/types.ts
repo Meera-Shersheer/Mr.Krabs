@@ -4,6 +4,7 @@ export interface SavingGoal {
 	targetAmount: number;
 	savedAmount: number;
 	createdByUserId: string;
+	rowVersion: string;
 }
 
 export interface CreateSavingGoalDto {
@@ -11,7 +12,9 @@ export interface CreateSavingGoalDto {
 	targetAmount: number;
 }
 
-export type UpdateSavingGoalDto = CreateSavingGoalDto;
+export interface UpdateSavingGoalDto extends CreateSavingGoalDto {
+	rowVersion: string;
+}
 
 export interface SavingGoalContribution {
 	id: number;

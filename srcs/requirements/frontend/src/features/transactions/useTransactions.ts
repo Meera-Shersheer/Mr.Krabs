@@ -44,11 +44,11 @@ export function useTransactions(workspaceId: number | null) {
 		await refresh();
 	};
 
-	const remove = async (id: number) => {
+	const remove = async (id: number, rowVersion: string) => {
 		if (workspaceId == null) return;
 		setError(null);
 		try {
-			await transactionService.remove(workspaceId, id);
+			await transactionService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "Something went wrong");

@@ -10,6 +10,7 @@ export interface Transaction {
 	categoryId: number;
 	categoryName: string;
 	createdByUserId: string;
+	rowVersion: string;
 }
 
 export interface CreateTransactionDto {
@@ -20,4 +21,6 @@ export interface CreateTransactionDto {
 	type: TransactionType;
 }
 
-export type UpdateTransactionDto = CreateTransactionDto;
+export interface UpdateTransactionDto extends CreateTransactionDto {
+	rowVersion: string;
+}
