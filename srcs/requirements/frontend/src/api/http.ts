@@ -35,7 +35,15 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 			window.dispatchEvent(new Event("auth:logout"));
 		}
 
-		const errorData = await res.json().catch(() => null);
+		const responseBody = await res.text();
+		let errorData: unknown = null;
+		if (responseBody) {
+			try {
+				errorData = JSON.parse(responseBody);
+			} catch {
+				errorData = responseBody;
+			}
+		}
 
 		let errorMessage = res.statusText;
 
@@ -51,26 +59,32 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 				.map((e) => e?.description ?? e?.message ?? String(e))
 				.join(" ");
 		} else if (errorData && typeof errorData === "object") {
-			const fieldErrors = errorData.errors;
+			const responseError = errorData as Record<string, unknown>;
+			const fieldErrors = responseError.errors;
 			if (fieldErrors && typeof fieldErrors === "object") {
-				const messages = Object.values(fieldErrors as Record<string, string[]>)
+				const messages = Object.values(fieldErrors as Record<string, unknown>)
+					.flatMap((value) => Array.isArray(value) ? value : [value])
 					.flat()
 					.filter((message): message is string => typeof message === "string");
 				if (messages.length > 0) errorMessage = messages.join(" ");
 			}
 			if (errorMessage === res.statusText) {
 				errorMessage =
-					errorData.message ?? errorData.Message ?? errorData.title ?? res.statusText;
+					(responseError.detail as string | undefined) ??
+					(responseError.Detail as string | undefined) ??
+					(responseError.message as string | undefined) ??
+					(responseError.Message as string | undefined) ??
+					(responseError.title as string | undefined) ??
+					res.statusText;
 			}
 		}
 
-		const errorDetails = errorData?.errors ?? null;
+		const errorDetails =
+			errorData && typeof errorData === "object" && "errors" in errorData
+				? errorData.errors as Record<string, string[]>
+				: undefined;
 
-		throw new ApiError(
-			res.status,
-			errorMessage,
-			errorDetails
-		);
+		throw new ApiError(res.status, errorMessage, errorDetails);
 	}
 
 	// 204 No Content (typical for DELETE / PUT)
