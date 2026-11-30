@@ -41,11 +41,9 @@ export function NotificationBell() {
 	const containerRef = useRef<HTMLDivElement>(null);
 
 	const toggle = () => {
-		setOpen((current) => {
-			const next = !current;
-			if (next) refresh();
-			return next;
-		});
+		const next = !open;
+		setOpen(next);
+		if (next) void refresh();
 	};
 
 	// Close when clicking outside the bell/dropdown.

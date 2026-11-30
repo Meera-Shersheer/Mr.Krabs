@@ -67,9 +67,11 @@ export function WorkspacePage() {
 				onDelete={handleDelete}
 			/>
 
-			{workspace && <WorkspaceMembers key={workspace.id} workspace={workspace} />}
 			{workspace && (
-				<WorkspaceInvitations key={workspace.id} workspace={workspace} />
+				<WorkspaceMembers key={`members-${workspace.id}`} workspace={workspace} />
+			)}
+			{workspace && (
+				<WorkspaceInvitations key={`invitations-${workspace.id}`} workspace={workspace} />
 			)}
 		</div>
 	);
