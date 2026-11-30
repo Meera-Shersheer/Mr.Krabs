@@ -32,11 +32,20 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 		refresh();
 	}, [refresh]);
 
-	const transferOwnership = async (userId: string): Promise<boolean> => {
+	const transferOwnership = async (
+		userId: string,
+		currentOwnerRowVersion: string,
+		newOwnerRowVersion: string
+	): Promise<boolean> => {
 		if (workspaceId == null) return false;
 		setError(null);
 		try {
-			await workspaceMemberService.transferOwnership(workspaceId, userId);
+			await workspaceMemberService.transferOwnership(
+				workspaceId,
+				userId,
+				currentOwnerRowVersion,
+				newOwnerRowVersion
+			);
 			await refresh();
 			return true;
 		} catch (e) {

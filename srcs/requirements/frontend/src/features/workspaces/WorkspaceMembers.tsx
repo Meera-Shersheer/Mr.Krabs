@@ -19,8 +19,15 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 		if (!window.confirm("Make this member the new owner? You will become a regular member.")) {
 			return;
 		}
+		const currentOwner = members.find((member) => member.userId === user?.id);
+		const newOwner = members.find((member) => member.userId === userId);
+		if (!currentOwner || !newOwner) return;
 		setBusy(userId);
-		const ok = await transferOwnership(userId);
+		const ok = await transferOwnership(
+			userId,
+			currentOwner.rowVersion,
+			newOwner.rowVersion
+		);
 		setBusy(null);
 		// The current user's role changed, so refresh the workspace context too.
 		if (ok) await refreshWorkspaces();

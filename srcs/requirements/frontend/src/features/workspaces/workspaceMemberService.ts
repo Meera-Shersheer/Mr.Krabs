@@ -12,9 +12,15 @@ export const workspaceMemberService = {
 		http<WorkspaceMember>(`${base(workspaceId)}/${encodeURIComponent(userId)}`),
 
 	// Transfers ownership from the current owner to another member.
-	transferOwnership: (workspaceId: number, userId: string) =>
+	transferOwnership: (
+		workspaceId: number,
+		userId: string,
+		currentOwnerRowVersion: string,
+		newOwnerRowVersion: string
+	) =>
 		http<void>(`${base(workspaceId)}/${encodeURIComponent(userId)}/owner`, {
 			method: "POST",
+			body: JSON.stringify({ currentOwnerRowVersion, newOwnerRowVersion }),
 		}),
 
 	remove: (workspaceId: number, userId: string, rowVersion: string) => {
