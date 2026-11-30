@@ -12,19 +12,34 @@ namespace backend.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/privacy")]
-public class PrivacyController(
-    UserManager<ApplicationUser> userManager,
-    AccountDeletionService accountDeletionService,
-    SignInManager<ApplicationUser> signInManager,
-    IEmailSender emailSender,
-    ILogger<PrivacyController> logger) : ControllerBase
+public class PrivacyController : ControllerBase
 {
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly AccountDeletionService _accountDeletionService;
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<PrivacyController> _logger;
+
+    public PrivacyController(
+        UserManager<ApplicationUser> userManager,
+        AccountDeletionService accountDeletionService,
+        SignInManager<ApplicationUser> signInManager,
+        IEmailSender emailSender,
+        ILogger<PrivacyController> logger)
+    {
+        _userManager = userManager;
+        _accountDeletionService = accountDeletionService;
+        _signInManager = signInManager;
+        _emailSender = emailSender;
+        _logger = logger;
+    }
+
     [HttpDelete("account")]
     [RequestSizeLimit(16 * 1024)]
     public async Task<IActionResult> DeleteMyAccount([FromQuery] Guid requestId, [FromBody] DeleteAccountRequest request)
     {
         Response.Headers.CacheControl = "no-store";
-        var currentUser = await userManager.GetUserAsync(User);
+        var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
         if (!request.Confirm)
@@ -32,37 +47,38 @@ public class PrivacyController(
         if (requestId == Guid.Empty)
             return StatusCode(StatusCodes.Status403Forbidden, "An approved account deletion request is required.");
 
-        // Check the password before deleting anything.
-        var verification = await signInManager.CheckPasswordSignInAsync(currentUser, request.Password, lockoutOnFailure: true);
-        if (!verification.Succeeded)
+        // Verify the current password and keep the normal sign-in lockout rules.
+        var passwordCheck = await _signInManager.CheckPasswordSignInAsync(
+            currentUser, request.Password, lockoutOnFailure: true);
+        if (!passwordCheck.Succeeded)
             return Unauthorized("Account deletion requires valid password confirmation.");
 
-        var result = await accountDeletionService.DeleteAsync(currentUser, requestId);
-        if (result.Outcome == PrivacyOutcome.Success)
-        {
-            // Send confirmation after the deletion commits.
-            var sent = await SendDeletionEmailAsync(currentUser.Email);
-            Response.Headers["X-Privacy-Confirmation-Email"] = sent ? "sent" : "unavailable";
-        }
-        return ToActionResult(result);
+        var deletionResult = await _accountDeletionService.DeleteAsync(currentUser, requestId);
+        if (deletionResult.Outcome != PrivacyOutcome.Success)
+            return ToActionResult(deletionResult);
+
+        // Email is attempted only after the database transaction commits.
+        var emailSent = await SendDeletionEmailAsync(currentUser.Email);
+        Response.Headers["X-Privacy-Confirmation-Email"] = emailSent ? "sent" : "unavailable";
+        return ToActionResult(deletionResult);
     }
 
     private async Task<bool> SendDeletionEmailAsync(string? address)
     {
         if (string.IsNullOrWhiteSpace(address))
         {
-            logger.LogWarning("An account deletion confirmation could not be sent because the account has no email address.");
+            _logger.LogWarning("An account deletion confirmation could not be sent because the account has no email address.");
             return false;
         }
 
         try
         {
-            await emailSender.SendEmailAsync(address, "Account deletion", "Your account and personal data were deleted.");
+            await _emailSender.SendEmailAsync(address, "Account deletion", "Your account and personal data were deleted.");
             return true;
         }
         catch (Exception error) when (error is SmtpException or InvalidOperationException or FormatException or ArgumentException)
         {
-            logger.LogWarning("An account deletion confirmation could not be sent ({ErrorType}).", error.GetType().Name);
+            _logger.LogWarning("An account deletion confirmation could not be sent ({ErrorType}).", error.GetType().Name);
             return false;
         }
     }
