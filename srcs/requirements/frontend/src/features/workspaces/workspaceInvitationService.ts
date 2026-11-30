@@ -33,6 +33,11 @@ export const workspaceInvitationService = {
 			method: "POST",
 			body: JSON.stringify(dto),
 		}),
-	cancel: (workspaceId: number, id: number) =>
-		http<void>(`${sentBase(workspaceId)}/${id}`, { method: "DELETE" }),
+	cancel: (workspaceId: number, id: number, rowVersion: string) => {
+		const params = new URLSearchParams();
+		params.set("rowVersion", rowVersion);
+		return http<void>(`${sentBase(workspaceId)}/${id}?${params.toString()}`, {
+			method: "DELETE",
+		});
+	},
 };

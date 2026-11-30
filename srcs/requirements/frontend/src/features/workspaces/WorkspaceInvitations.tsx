@@ -101,7 +101,10 @@ export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 								{invitation.status === "Pending" && (
 									<>
 										{" "}
-										<button type="button" onClick={() => cancel(invitation.id)}>
+										<button
+											type="button"
+											onClick={() => cancel(invitation.id, invitation.rowVersion)}
+										>
 											Cancel
 										</button>
 									</>

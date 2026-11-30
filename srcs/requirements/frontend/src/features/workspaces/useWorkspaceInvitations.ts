@@ -89,11 +89,11 @@ export function useWorkspaceInvitations(
 		}
 	};
 
-	const cancel = async (id: number): Promise<boolean> => {
+	const cancel = async (id: number, rowVersion: string): Promise<boolean> => {
 		if (workspaceId == null) return false;
 		setError(null);
 		try {
-			await workspaceInvitationService.cancel(workspaceId, id);
+			await workspaceInvitationService.cancel(workspaceId, id, rowVersion);
 			await refreshSent();
 			return true;
 		} catch (e) {
