@@ -19,6 +19,7 @@ export interface CreateTransactionDto {
 	amount: number;
 	date: string;
 	type: TransactionType;
+	timeZoneId: string;
 }
 
 export interface UpdateTransactionDto extends CreateTransactionDto {

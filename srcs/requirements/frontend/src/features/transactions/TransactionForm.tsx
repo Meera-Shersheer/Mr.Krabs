@@ -65,6 +65,7 @@ export function TransactionForm({
 				amount: numericAmount,
 				date,
 				type,
+				timeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
 			});
 			if (!initialValues) {
 				setName("");
