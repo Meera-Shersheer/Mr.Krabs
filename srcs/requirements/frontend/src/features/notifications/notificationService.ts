@@ -1,6 +1,5 @@
 // features/notifications/notificationService.ts
 import { http } from "../../api/http";
-import { rowVersionToBytes } from "../../lib/rowVersion";
 import type { Notification, UpdateNotificationIsReadDto } from "./types";
 
 const BASE = "/notifications";
@@ -19,9 +18,7 @@ export const notificationService = {
 	// DELETE takes the rowversion from the query string, not the body.
 	remove: (id: number, rowVersion: string) => {
 		const params = new URLSearchParams();
-		for (const byte of rowVersionToBytes(rowVersion)) {
-			params.append("rowVersion", String(byte));
-		}
+		params.set("rowVersion", rowVersion);
 		return http<void>(`${BASE}/${id}?${params.toString()}`, {
 			method: "DELETE",
 		});

@@ -1,6 +1,5 @@
 // features/workspaces/workspaceService.ts
 import { http } from "../../api/http";
-import { rowVersionToBytes } from "../../lib/rowVersion";
 import type { Workspace, CreateWorkspaceDto, UpdateWorkspaceDto } from "./types";
 
 const BASE = "/workspaces";
@@ -33,14 +32,12 @@ export const workspaceService = {
 		http<void>(`${BASE}/${id}`, {
 			method: "PUT",
 			body: JSON.stringify(dto),
-		}),
+		}), //check updating the personal workspace name
 
 	// DELETE takes the rowversion from the query string, not the body.
 	remove: (id: number, rowVersion: string) => {
 		const params = new URLSearchParams();
-		for (const byte of rowVersionToBytes(rowVersion)) {
-			params.append("rowVersion", String(byte));
-		}
+		params.set("rowVersion", rowVersion);
 		return http<void>(`${BASE}/${id}?${params.toString()}`, {
 			method: "DELETE",
 		});

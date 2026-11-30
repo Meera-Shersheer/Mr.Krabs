@@ -12,10 +12,16 @@ const sentBase = (workspaceId: number) => `/workspaces/${workspaceId}/invitation
 export const workspaceInvitationService = {
 	// Invitee side
 	getReceived: () => http<WorkspaceInvitation[]>(`${BASE}/received`),
-	accept: (id: number) =>
-		http<WorkspaceMember>(`${BASE}/${id}/accept`, { method: "POST" }),
-	decline: (id: number) =>
-		http<void>(`${BASE}/${id}/decline`, { method: "POST" }),
+	accept: (id: number, rowVersion: string) =>
+		http<WorkspaceMember>(`${BASE}/${id}/accept`, {
+			method: "POST",
+			body: JSON.stringify({ rowVersion }),
+		}),
+	decline: (id: number, rowVersion: string) =>
+		http<void>(`${BASE}/${id}/decline`, {
+			method: "POST",
+			body: JSON.stringify({ rowVersion }),
+		}),
 
 	// Owner side
 	getSent: (workspaceId: number) =>

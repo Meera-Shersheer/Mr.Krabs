@@ -65,10 +65,10 @@ export function useWorkspaceInvitations(
 		}
 	};
 
-	const accept = async (id: number): Promise<boolean> => {
+	const accept = async (id: number, rowVersion: string): Promise<boolean> => {
 		setError(null);
 		try {
-			await workspaceInvitationService.accept(id);
+			await workspaceInvitationService.accept(id, rowVersion);
 			await refreshReceived();
 			return true;
 		} catch (e) {
@@ -77,10 +77,10 @@ export function useWorkspaceInvitations(
 		}
 	};
 
-	const decline = async (id: number): Promise<boolean> => {
+	const decline = async (id: number, rowVersion: string): Promise<boolean> => {
 		setError(null);
 		try {
-			await workspaceInvitationService.decline(id);
+			await workspaceInvitationService.decline(id, rowVersion);
 			await refreshReceived();
 			return true;
 		} catch (e) {

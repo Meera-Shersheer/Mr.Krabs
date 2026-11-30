@@ -39,6 +39,7 @@ export interface WorkspaceInvitation {
 	inviteeEmail: string;
 	status: InvitationStatus;
 	createdAt: string;
+	rowVersion: string;
 }
 
 export interface CreateWorkspaceInvitationDto {

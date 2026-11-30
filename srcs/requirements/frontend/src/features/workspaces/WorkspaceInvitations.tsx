@@ -30,8 +30,8 @@ export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 		if (ok) setEmail("");
 	};
 
-	const handleAccept = async (id: number) => {
-		const ok = await accept(id);
+	const handleAccept = async (id: number, rowVersion: string) => {
+		const ok = await accept(id, rowVersion);
 		// Accepting adds the workspace to the user's list.
 		if (ok) await refreshWorkspaces();
 	};
@@ -54,10 +54,16 @@ export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 						{invitation.status === "Pending" && (
 							<>
 								{" "}
-								<button type="button" onClick={() => handleAccept(invitation.id)}>
+								<button
+									type="button"
+									onClick={() => handleAccept(invitation.id, invitation.rowVersion)}
+								>
 									Accept
 								</button>
-								<button type="button" onClick={() => decline(invitation.id)}>
+								<button
+									type="button"
+									onClick={() => decline(invitation.id, invitation.rowVersion)}
+								>
 									Decline
 								</button>
 							</>
