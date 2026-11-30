@@ -7,24 +7,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Services;
 
-public sealed class ExportService(AppDbContext context)
+public sealed class ExportService
 {
     private const int MaxFileBytes = 4 * 1024 * 1024;
     private const int MaxRecords = 10_000;
 
-    internal async Task<PrivacyResult> ExportAsync(ApplicationUser currentUser, int workspaceScope, bool csv)
+    private readonly AppDbContext _context;
+
+    public ExportService(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    internal async Task<PrivacyResult> ExportAsync(ApplicationUser currentUser, int approvedWorkspaceId, bool useCsv)
     {
         try
         {
             // Read the workspace and all its records in one consistent snapshot.
-            await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-            var result = await ReadExportAsync(currentUser.Id, workspaceScope, includeProfile: !csv);
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var result = await ReadExportDataAsync(currentUser.Id, approvedWorkspaceId, includeProfile: !useCsv);
             await transaction.CommitAsync();
             if (result.Value is not FinancialExportData data)
                 return result;
 
-            var bytes = csv ? FinancialExportCsv.Write(data) : JsonSerializer.SerializeToUtf8Bytes(data);
-            return bytes.Length > MaxFileBytes ? TooLarge() : PrivacyResult.Success(bytes);
+            var fileBytes = useCsv ? FinancialExportCsv.Write(data) : JsonSerializer.SerializeToUtf8Bytes(data);
+            if (fileBytes.Length > MaxFileBytes)
+                return TooLarge();
+
+            return PrivacyResult.Success(fileBytes);
         }
         catch (Exception ex) when (ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException { Number: 1205 })
         {
@@ -32,38 +42,40 @@ public sealed class ExportService(AppDbContext context)
         }
     }
 
-    private async Task<PrivacyResult> ReadExportAsync(string userId, int workspaceScope, bool includeProfile)
+    private async Task<PrivacyResult> ReadExportDataAsync(string userId, int approvedWorkspaceId, bool includeProfile)
     {
-        var workspaceIds = await PersonalExportWorkspace.FindOwnedIdsAsync(context, userId);
-        if (workspaceIds.Count == 0)
+        var ownedWorkspaceIds = await PersonalExportWorkspace.FindOwnedIdsAsync(_context, userId);
+        if (ownedWorkspaceIds.Count == 0)
             return PrivacyResult.NotFound("Personal workspace not found.");
-        if (workspaceIds.Count > 1)
+        if (ownedWorkspaceIds.Count > 1)
             return PrivacyResult.Conflict("Multiple personal workspaces found. Resolve workspace ownership before exporting.");
 
-        var workspaceId = workspaceIds[0];
-        if (workspaceId != workspaceScope)
+        var workspaceId = ownedWorkspaceIds[0];
+        // The approval covers the workspace that the requester owned when they applied.
+        if (workspaceId != approvedWorkspaceId)
             return PrivacyResult.Conflict("The personal workspace changed. Submit a new export request.");
-        if (await PersonalExportWorkspace.HasOtherUsersDataAsync(context, workspaceId, userId))
+        if (await PersonalExportWorkspace.HasOtherUsersDataAsync(_context, workspaceId, userId))
             return PrivacyResult.Conflict("Your personal workspace contains another user's membership or financial records.");
 
-        var remainingRecords = MaxRecords;
+        // All exported record types share one row limit.
+        var remainingRecordSlots = MaxRecords;
         async Task<List<T>?> ReadRecordsAsync<T>(IQueryable<T> query)
         {
             // Read one extra row to detect oversized exports without truncating them.
-            var rows = await query.Take(remainingRecords + 1).ToListAsync();
-            if (rows.Count > remainingRecords)
+            var rows = await query.Take(remainingRecordSlots + 1).ToListAsync();
+            if (rows.Count > remainingRecordSlots)
                 return null;
 
-            remainingRecords -= rows.Count;
+            remainingRecordSlots -= rows.Count;
             return rows;
         }
 
-        var transactionQuery = context.Transactions.AsNoTracking()
+        var transactionQuery = _context.Transactions.AsNoTracking()
             .Where(row => row.WorkspaceId == workspaceId && row.CreatedByUserId == userId);
-        var goalQuery = context.SavingGoals.AsNoTracking()
+        var goalQuery = _context.SavingGoals.AsNoTracking()
             .Where(row => row.WorkspaceId == workspaceId && row.CreatedByUserId == userId);
 
-        var categoryQuery = context.Categories.AsNoTracking()
+        var categoryQuery = _context.Categories.AsNoTracking()
             .Where(row => row.WorkspaceId == workspaceId && row.CreatedByUserId == userId);
 
         // Reject oversized text before loading it into memory. The output check handles encoding and escaping.
@@ -78,9 +90,11 @@ public sealed class ExportService(AppDbContext context)
         if (includeProfile)
         {
             // JSON includes profile text. Check its size in SQL before loading it.
-            var account = context.Users.AsNoTracking().Where(row => row.Id == userId);
-            var profileBytes = await account.Select(row => (long?)EF.Functions.DataLength(row.FullName)
-                + (EF.Functions.DataLength(row.Email) ?? 0)).SingleOrDefaultAsync();
+            var account = _context.Users.AsNoTracking().Where(row => row.Id == userId);
+            var profileBytes = await account
+                .Select(row => (long?)EF.Functions.DataLength(row.FullName) +
+                    (EF.Functions.DataLength(row.Email) ?? 0))
+                .SingleOrDefaultAsync();
             if (profileBytes is null)
                 return PrivacyResult.NotFound("Account not found.");
             if (profileBytes > maxTextBytes - nameBytes)
@@ -104,21 +118,24 @@ public sealed class ExportService(AppDbContext context)
         if (goals is null)
             return TooManyRecords();
 
-        var budgets = await ReadRecordsAsync(context.Budgets.AsNoTracking()
+        var budgets = await ReadRecordsAsync(_context.Budgets.AsNoTracking()
             .Where(row => row.WorkspaceId == workspaceId && row.CreatedByUserId == userId)
-            .OrderBy(row => row.Id).Select(row => new ExportBudget(row.Id, row.CategoryId, row.MonthlyLimit, row.Date)));
+            .OrderBy(row => row.Id)
+            .Select(row => new ExportBudget(row.Id, row.CategoryId, row.MonthlyLimit, row.Date)));
         if (budgets is null)
             return TooManyRecords();
 
-        var contributions = await ReadRecordsAsync(context.SavingGoalContributions.AsNoTracking()
+        var contributions = await ReadRecordsAsync(_context.SavingGoalContributions.AsNoTracking()
             .Where(row => row.SavingGoal.WorkspaceId == workspaceId && row.CreatedByUserId == userId)
-            .OrderBy(row => row.Id).Select(row => new ExportContribution(row.Id, row.SavingGoalId, row.Amount, row.Date)));
+            .OrderBy(row => row.Id)
+            .Select(row => new ExportContribution(row.Id, row.SavingGoalId, row.Amount, row.Date)));
         if (contributions is null)
             return TooManyRecords();
 
         // A report should only reference categories in the approved workspace.
         var categoryIds = categories.Select(row => row.Id).ToHashSet();
-        if (transactions.Any(row => !categoryIds.Contains(row.CategoryId)) || budgets.Any(row => !categoryIds.Contains(row.CategoryId)))
+        if (transactions.Any(row => !categoryIds.Contains(row.CategoryId)) ||
+            budgets.Any(row => !categoryIds.Contains(row.CategoryId)))
             return PrivacyResult.Conflict("Your personal workspace contains records linked to categories outside this export scope.");
 
         return PrivacyResult.Success(new FinancialExportData(transactions, profile, categories, goals, budgets, contributions));
