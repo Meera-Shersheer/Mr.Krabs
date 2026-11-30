@@ -31,7 +31,7 @@ export function NotificationList({
 					}}
 				>
 					<div style={{ fontWeight: notification.isRead ? "normal" : "bold" }}>
-						{notification.actorUserFullName} {notification.msg}
+						{notification.msg}
 					</div>
 					<small>{formatDateTime(notification.createdAt)}</small>
 					{!compact && (

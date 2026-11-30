@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 export function SignUpPage() {
 	const { register } = useAuth();
 
+	const [fullName, setFullName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
@@ -14,7 +15,7 @@ export function SignUpPage() {
 		e.preventDefault();
 		setError(null);
 
-		if (!email.trim() || !password || !confirmPassword) {
+		if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
 			setError("Please fill in all fields.");
 			return;
 		}
@@ -56,7 +57,7 @@ export function SignUpPage() {
 
 		setIsSaving(true);
 		try {
-			await register({ email: email.trim(), password });
+			await register({ fullName: fullName.trim(), email: email.trim(), password });
 			// no redirect: once register succeeds, `user` is set and the app switches pages
 		} catch (err: any) {
 			setError(err instanceof Error ? err.message : "Something went wrong");
@@ -68,6 +69,17 @@ export function SignUpPage() {
 	return (
 		<form onSubmit={handleSubmit}>
 			<h2>Sign up</h2>
+
+			<div>
+				<label htmlFor="fullName">Full name</label>
+				<input
+					id="fullName"
+					type="text"
+					autoComplete="name"
+					value={fullName}
+					onChange={(e) => setFullName(e.target.value)}
+				/>
+			</div>
 
 			<div>
 				<label htmlFor="email">Email</label>

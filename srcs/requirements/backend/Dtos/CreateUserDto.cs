@@ -5,6 +5,10 @@ namespace backend.Dtos;
 public class CreateUserDto
 {
 	[Required]
+	[StringLength(100)]
+	public required string FullName { get; set; }
+
+	[Required]
 	[EmailAddress]
 	[StringLength(256)]
 	public required string Email { get; set; }
@@ -14,5 +18,4 @@ public class CreateUserDto
 	public required string Password { get; set; }
 
 }
-
 

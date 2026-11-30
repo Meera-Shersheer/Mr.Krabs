@@ -34,6 +34,7 @@ public class AuthController : ControllerBase
 		// TODO: validate the email
 		var newUser = new ApplicationUser
 		{
+			FullName = request.FullName.Trim(),
 			UserName = request.Email, // TODO: for now change later
 			Email = request.Email
 		};
@@ -125,5 +126,4 @@ public class AuthController : ControllerBase
 		return new JwtSecurityTokenHandler().WriteToken(token);
 	}
 }
-
 
