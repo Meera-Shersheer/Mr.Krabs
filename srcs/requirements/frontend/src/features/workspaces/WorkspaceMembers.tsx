@@ -28,15 +28,19 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 
 	const handleRemove = async (userId: string) => {
 		if (!window.confirm("Remove this member from the workspace?")) return;
+		const member = members.find((item) => item.userId === userId);
+		if (!member) return;
 		setBusy(userId);
-		await remove(userId);
+		await remove(userId, member.rowVersion);
 		setBusy(null);
 	};
 
 	const handleLeave = async () => {
 		if (!window.confirm(`Leave "${workspace.name}"?`)) return;
+		const membership = members.find((member) => member.userId === user?.id);
+		if (!membership) return;
 		setBusy("me");
-		const ok = await leave();
+		const ok = await leave(membership.rowVersion);
 		setBusy(null);
 		// After leaving, the workspace list no longer contains this workspace.
 		if (ok) await refreshWorkspaces();
@@ -81,7 +85,11 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 			{members.length === 0 && !isLoading && <p>No members found.</p>}
 
 			{isOrganization && !workspace.isOwner && (
-				<button type="button" disabled={busy === "me"} onClick={handleLeave}>
+				<button
+					type="button"
+					disabled={busy === "me" || !members.some((member) => member.userId === user?.id)}
+					onClick={handleLeave}
+				>
 					Leave workspace
 				</button>
 			)}

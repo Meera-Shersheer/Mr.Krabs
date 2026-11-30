@@ -45,11 +45,11 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 		}
 	};
 
-	const remove = async (userId: string): Promise<boolean> => {
+	const remove = async (userId: string, rowVersion: string): Promise<boolean> => {
 		if (workspaceId == null) return false;
 		setError(null);
 		try {
-			await workspaceMemberService.remove(workspaceId, userId);
+			await workspaceMemberService.remove(workspaceId, userId, rowVersion);
 			await refresh();
 			return true;
 		} catch (e) {
@@ -58,11 +58,11 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 		}
 	};
 
-	const leave = async (): Promise<boolean> => {
+	const leave = async (rowVersion: string): Promise<boolean> => {
 		if (workspaceId == null) return false;
 		setError(null);
 		try {
-			await workspaceMemberService.leave(workspaceId);
+			await workspaceMemberService.leave(workspaceId, rowVersion);
 			return true;
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "Could not leave workspace");

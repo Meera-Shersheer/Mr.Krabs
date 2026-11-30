@@ -17,12 +17,19 @@ export const workspaceMemberService = {
 			method: "POST",
 		}),
 
-	remove: (workspaceId: number, userId: string) =>
-		http<void>(`${base(workspaceId)}/${encodeURIComponent(userId)}`, {
-			method: "DELETE",
-		}),
+	remove: (workspaceId: number, userId: string, rowVersion: string) => {
+		const params = new URLSearchParams({ rowVersion });
+		return http<void>(
+			`${base(workspaceId)}/${encodeURIComponent(userId)}?${params.toString()}`,
+			{ method: "DELETE" }
+		);
+	},
 
 	// The current user leaves an organization workspace.
-	leave: (workspaceId: number) =>
-		http<void>(`${base(workspaceId)}/me`, { method: "DELETE" }),
+	leave: (workspaceId: number, rowVersion: string) => {
+		const params = new URLSearchParams({ rowVersion });
+		return http<void>(`${base(workspaceId)}/me?${params.toString()}`, {
+			method: "DELETE",
+		});
+	},
 };

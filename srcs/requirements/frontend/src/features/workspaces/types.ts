@@ -28,6 +28,7 @@ export interface WorkspaceMember {
 	email: string;
 	role: WorkspaceRole;
 	joinedAt: string;
+	rowVersion: string;
 }
 
 export interface WorkspaceInvitation {
