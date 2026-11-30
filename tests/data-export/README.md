@@ -2,6 +2,8 @@
 
 These tests start their own API on loopback. Each run creates a database with a new name in a local SQL Server container. The fixture inserts its own accounts and financial records. It uses the SQL Server container password without printing it. Use a disposable test container with the SQL Server `sqlcmd` tools installed. The tests leave the disposable databases available for inspection.
 
+On the GDPR branch, run `python3 tests/data-export/gdpr.py` after authentication and real-time changes are integrated. Use a disposable account to test an approved deletion, then check whether its previous session can still access protected APIs or receive events on an open SignalR connection.
+
 From the repository root, with the project's .NET SDK, matching `dotnet ef`, Docker and Python 3 available, run:
 
 ```bash
