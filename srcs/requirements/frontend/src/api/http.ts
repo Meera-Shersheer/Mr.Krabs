@@ -36,6 +36,18 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 		}
 
 		const responseBody = await res.text();
+		const workspaceMatch = path.match(/^\/workspaces\/(\d+)(?:\/|$)/);
+		if (
+			(res.status === 403 || res.status === 404) &&
+			workspaceMatch
+		) {
+			window.dispatchEvent(
+				new CustomEvent("workspace:access-error", {
+					detail: { workspaceId: Number(workspaceMatch[1]) },
+				})
+			);
+		}
+
 		let errorData: unknown = null;
 		if (responseBody) {
 			try {

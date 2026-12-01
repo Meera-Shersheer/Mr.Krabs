@@ -1,32 +1,43 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 
-const NAV_ITEMS = [
-	{ to: "/transactions", label: "Transactions" },
-	{ to: "/categories", label: "Categories" },
-	{ to: "/saving-goals", label: "Saving goals" },
-	{ to: "/budgets", label: "Budgets" },
-	{ to: "/workspaces", label: "Workspaces" },
-	{ to: "/notifications", label: "Notifications" },
+const WORKSPACE_NAV_ITEMS = [
+	{ path: "transactions", label: "Transactions" },
+	{ path: "categories", label: "Categories" },
+	{ path: "saving-goals", label: "Saving goals" },
+	{ path: "budgets", label: "Budgets" },
 ];
 
 interface AppLayoutProps {
 	/** Header content (brand, user menu, workspace switcher). */
 	header?: ReactNode;
-	children: ReactNode;
+	workspaceId?: number;
+	children?: ReactNode;
 }
 
 /**
  * App shell: header, navigation and the page container.
  * It is feature-agnostic on purpose — it must not import from `features/`.
  */
-export function AppLayout({ header, children }: AppLayoutProps) {
+export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
+	const workspaceNavItems = workspaceId
+		? WORKSPACE_NAV_ITEMS.map((item) => ({
+				to: `/workspaces/${workspaceId}/${item.path}`,
+				label: item.label,
+			}))
+		: [];
+	const navItems = [
+		...workspaceNavItems,
+		{ to: "/workspaces", label: "Workspaces" },
+		{ to: "/notifications", label: "Notifications" },
+	];
+
 	return (
 		<div>
 			{header}
 
 			<nav style={{ margin: "1rem 0", paddingBottom: "0.5rem", borderBottom: "1px solid #ddd" }}>
-				{NAV_ITEMS.map((item) => (
+				{navItems.map((item) => (
 					<NavLink
 						key={item.to}
 						to={item.to}
@@ -40,7 +51,7 @@ export function AppLayout({ header, children }: AppLayoutProps) {
 				))}
 			</nav>
 
-			<main>{children}</main>
+			<main>{children ?? <Outlet />}</main>
 		</div>
 	);
 }

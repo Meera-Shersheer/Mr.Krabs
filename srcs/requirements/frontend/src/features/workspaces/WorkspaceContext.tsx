@@ -1,14 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useState,
+} from "react";
 import type { ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { workspaceService } from "./workspaceService";
 import type { Workspace } from "./types";
 
-const WORKSPACE_KEY = "workspaceId";
-
 interface WorkspaceContextValue {
 	/** The workspace every feature page currently works against. */
 	workspace: Workspace | null;
+	personalWorkspace: Workspace | null;
 	workspaces: Workspace[];
 	isLoading: boolean;
 	error: string | null;
@@ -18,40 +24,28 @@ interface WorkspaceContextValue {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-function loadSavedWorkspaceId(): number | null {
-	const saved = localStorage.getItem(WORKSPACE_KEY);
-	if (!saved) return null;
-	const id = Number(saved);
-	return Number.isNaN(id) ? null : id;
-}
-
 /**
  * Global, cross-cutting state: loads the user's personal + organization
- * workspaces and remembers which one is active. Every feature page reads the
- * active workspace from here instead of managing its own selection.
+ * workspaces. Workspace routes derive the active workspace from the URL.
  */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
+	const location = useLocation();
+	const navigate = useNavigate();
 	const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-	const [workspace, setWorkspace] = useState<Workspace | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
 	const selectWorkspace = useCallback((next: Workspace) => {
-		setWorkspace(next);
-	}, []);
+		navigate(`/workspaces/${next.id}/transactions`);
+	}, [navigate]);
 
 	const refresh = useCallback(async () => {
 		setIsLoading(true);
 		setError(null);
 		try {
 			const data = await workspaceService.getAll();
-			const savedId = loadSavedWorkspaceId();
 			setWorkspaces(data);
-			setWorkspace((current) => {
-				const preferredId = current?.id ?? savedId;
-				return data.find((item) => item.id === preferredId) ?? data[0] ?? null;
-			});
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "Could not load workspaces");
 		} finally {
@@ -63,7 +57,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		if (!user) {
 			setWorkspaces([]);
-			setWorkspace(null);
 			setError(null);
 			setIsLoading(false);
 			return;
@@ -71,18 +64,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		refresh();
 	}, [user, refresh]);
 
-	// Remember the selection between visits.
-	useEffect(() => {
-		if (workspace) {
-			localStorage.setItem(WORKSPACE_KEY, String(workspace.id));
-		} else {
-			localStorage.removeItem(WORKSPACE_KEY);
-		}
-	}, [workspace]);
+	const workspacePath = location.pathname.match(/^\/workspaces\/([^/]+)/);
+	const routeWorkspaceId = workspacePath ? Number(workspacePath[1]) : null;
+	const personalWorkspace =
+		workspaces.find((item) => item.type === "Personal") ?? null;
+	const workspace = workspacePath
+		? workspaces.find((item) => item.id === routeWorkspaceId) ?? null
+		: personalWorkspace;
 
 	return (
 		<WorkspaceContext.Provider
-			value={{ workspace, workspaces, isLoading, error, selectWorkspace, refresh }}
+			value={{
+				workspace,
+				personalWorkspace,
+				workspaces,
+				isLoading,
+				error,
+				selectWorkspace,
+				refresh,
+			}}
 		>
 			{children}
 		</WorkspaceContext.Provider>
