@@ -10,6 +10,7 @@ public class CreateUserDto
 
 	[Required]
 	[EmailAddress]
+	[RegularExpression(@"^[^@\s]+@(?:[^.@\s]+\.)+[^.@\s]+$", ErrorMessage = "Enter a valid email address.")]
 	[StringLength(256)]
 	public required string Email { get; set; }
 
@@ -18,4 +19,3 @@ public class CreateUserDto
 	public required string Password { get; set; }
 
 }
-

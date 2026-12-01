@@ -20,6 +20,11 @@ export function SignUpPage() {
 			return;
 		}
 
+		if (!/^[^\s@]+@(?:[^.@\s]+\.)+[^.@\s]+$/.test(email.trim())) {
+			setError("Enter a valid email address.");
+			return;
+		}
+
 		if (password.length < 8) {
 			setError("Password must be at least 8 characters.");
 			return;
@@ -87,6 +92,8 @@ export function SignUpPage() {
 					id="email"
 					type="email"
 					autoComplete="email"
+					pattern="^[^\s@]+@(?:[^.@\s]+\.)+[^.@\s]+$"
+					title="Enter a valid email address."
 					value={email}
 					onChange={(e) => setEmail(e.target.value)}
 				/>

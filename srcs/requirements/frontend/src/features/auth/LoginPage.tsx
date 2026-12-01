@@ -18,6 +18,11 @@ export function LoginPage() {
 			return;
 		}
 
+		if (!/^[^\s@]+@(?:[^.@\s]+\.)+[^.@\s]+$/.test(email.trim())) {
+			setError("Enter a valid email address.");
+			return;
+		}
+
 		setIsSaving(true);
 		try {
 			await login({ email: email.trim(), password });
@@ -39,6 +44,8 @@ export function LoginPage() {
 					id="email"
 					type="email"
 					autoComplete="email"
+					pattern="^[^\s@]+@(?:[^.@\s]+\.)+[^.@\s]+$"
+					title="Enter a valid email address."
 					value={email}
 					onChange={(e) => setEmail(e.target.value)}
 				/>
