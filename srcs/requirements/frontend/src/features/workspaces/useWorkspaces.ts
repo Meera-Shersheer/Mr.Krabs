@@ -3,15 +3,14 @@ import { workspaceService } from "./workspaceService";
 import type { CreateWorkspaceDto, UpdateWorkspaceDto } from "./types";
 
 /**
- * Workspace CRUD actions. The list itself lives in `WorkspaceContext`, so this
- * hook only wraps the service and refreshes/corrects the global selection.
+ * Workspace CRUD actions. The workspace list lives in `WorkspaceContext`.
  */
 export function useWorkspaces() {
-	const { refresh, selectWorkspace } = useWorkspace();
+	const { addWorkspace, refresh, selectWorkspace } = useWorkspace();
 
 	const create = async (dto: CreateWorkspaceDto) => {
 		const created = await workspaceService.create(dto);
-		await refresh();
+		addWorkspace(created);
 		selectWorkspace(created);
 	};
 

@@ -1,77 +1,85 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { formatDateTime } from "../../lib/format";
 import { useWorkspace } from "./WorkspaceContext";
 import { useWorkspaces } from "./useWorkspaces";
 import { WorkspaceForm } from "./WorkspaceForm";
 import { WorkspaceInvitations } from "./WorkspaceInvitations";
-import { WorkspaceList } from "./WorkspaceList";
 import { WorkspaceMembers } from "./WorkspaceMembers";
-import type { CreateWorkspaceDto, Workspace } from "./types";
 
 export function WorkspacePage() {
-	const { workspace, workspaces, isLoading, error, selectWorkspace } = useWorkspace();
-	const { create, update, remove } = useWorkspaces();
-	const [editing, setEditing] = useState<Workspace | null>(null);
+	const { workspace, personalWorkspace, isLoading, error } = useWorkspace();
+	const { update, remove } = useWorkspaces();
+	const navigate = useNavigate();
+	const [isEditing, setIsEditing] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
 
-	const handleCreate = async (dto: CreateWorkspaceDto) => {
+	const handleUpdate = async ({ name }: { name: string }) => {
+		if (!workspace) return;
 		setActionError(null);
-		await create(dto);
+		await update(workspace.id, { name, rowVersion: workspace.rowVersion });
+		setIsEditing(false);
 	};
 
-	const handleUpdate = async (dto: CreateWorkspaceDto) => {
-		if (!editing) return;
-		await update(editing.id, { name: dto.name, rowVersion: editing.rowVersion });
-		setEditing(null);
-	};
-
-	const handleDelete = async (target: Workspace) => {
-		if (!window.confirm(`Delete "${target.name}"? All of its data will be removed.`)) {
+	const handleDelete = async () => {
+		if (!workspace) return;
+		if (!window.confirm(`Delete "${workspace.name}"? All of its data will be removed.`)) {
 			return;
 		}
 		setActionError(null);
 		try {
-			await remove(target.id, target.rowVersion);
+			await remove(workspace.id, workspace.rowVersion);
+			if (personalWorkspace) {
+				navigate(`/workspaces/${personalWorkspace.id}`, { replace: true });
+			}
 		} catch (e) {
 			setActionError(e instanceof Error ? e.message : "Something went wrong");
 		}
 	};
 
+	if (isLoading && !workspace) return <p>Loading workspace...</p>;
+	if (error) return <p role="alert">Could not load workspaces: {error}</p>;
+	if (!workspace) return <p>You don't have access to this workspace.</p>;
+
 	return (
 		<div>
-			<h2>Workspaces</h2>
+			<h2>
+				{workspace.name}{" "}
+				{workspace.isOwner && !isEditing && (
+					<button type="button" onClick={() => setIsEditing(true)}>
+						Edit
+					</button>
+				)}
+			</h2>
+			<p>Type: {workspace.type}</p>
+			<p>Created: {formatDateTime(workspace.createdAt)}</p>
+			<p>Role: {workspace.isOwner ? "Owner" : "Member"}</p>
 
-			{error && <p style={{ color: "red" }}>Error: {error}</p>}
-			{isLoading && workspaces.length === 0 && <p>Loading workspaces...</p>}
-
-			<h3>{editing ? "Rename workspace" : "Create an organization workspace"}</h3>
-			{editing ? (
+			{isEditing && (
 				<WorkspaceForm
-					key={editing.id}
-					initialValues={editing}
+					key={workspace.id}
+					initialValues={workspace}
 					onSubmit={handleUpdate}
 					submitLabel="Save changes"
-					onCancel={() => setEditing(null)}
+					onCancel={() => setIsEditing(false)}
 				/>
-			) : (
-				<WorkspaceForm onSubmit={handleCreate} />
 			)}
 
 			{actionError && <p style={{ color: "red" }}>{actionError}</p>}
-
-			<h3>Your workspaces</h3>
-			<WorkspaceList
-				workspaces={workspaces}
-				currentId={workspace?.id ?? null}
-				onSelect={selectWorkspace}
-				onEdit={setEditing}
-				onDelete={handleDelete}
-			/>
-
-			{workspace && (
-				<WorkspaceMembers key={`members-${workspace.id}`} workspace={workspace} />
+			{workspace.isOwner && workspace.type === "Organization" && (
+				<button type="button" onClick={handleDelete}>
+					Delete workspace
+				</button>
 			)}
-			{workspace && (
-				<WorkspaceInvitations key={`invitations-${workspace.id}`} workspace={workspace} />
+
+			{workspace.type === "Organization" && (
+				<>
+					<WorkspaceMembers key={`members-${workspace.id}`} workspace={workspace} />
+					<WorkspaceInvitations
+						key={`invitations-${workspace.id}`}
+						workspace={workspace}
+					/>
+				</>
 			)}
 		</div>
 	);

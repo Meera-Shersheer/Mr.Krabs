@@ -41,7 +41,7 @@ function WorkspaceRouteContent({ id, header }: Props & { id: number }) {
 	}, [id]);
 
 	let content: ReactNode;
-	if (isLoading) {
+	if (isLoading && !workspace) {
 		content = <p>Loading workspace...</p>;
 	} else if (error) {
 		content = (

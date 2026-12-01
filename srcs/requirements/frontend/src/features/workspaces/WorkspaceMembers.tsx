@@ -91,7 +91,7 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 
 			{members.length === 0 && !isLoading && <p>No members found.</p>}
 
-			{isOrganization && !workspace.isOwner && (
+			{isOrganization && !isOwner && (
 				<button
 					type="button"
 					disabled={busy === "me" || !members.some((member) => member.userId === user?.id)}

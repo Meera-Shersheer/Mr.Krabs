@@ -23,8 +23,8 @@ export function WorkspaceForm({
 		setError(null);
 
 		const trimmed = name.trim();
-		if (trimmed.length < 2 || trimmed.length > 100) {
-			setError("Workspace name must be between 2 and 100 characters.");
+		if (trimmed.length < 1 || trimmed.length > 100) {
+			setError("Workspace name is required and must be 100 characters or fewer.");
 			return;
 		}
 
@@ -45,6 +45,8 @@ export function WorkspaceForm({
 				<label htmlFor="workspace-name">Name</label>
 				<input
 					id="workspace-name"
+					required
+					maxLength={100}
 					value={name}
 					onChange={(e) => setName(e.target.value)}
 				/>

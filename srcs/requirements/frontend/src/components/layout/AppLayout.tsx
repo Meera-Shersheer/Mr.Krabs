@@ -28,7 +28,9 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 		: [];
 	const navItems = [
 		...workspaceNavItems,
-		{ to: "/workspaces", label: "Workspaces" },
+		...(workspaceId
+			? [{ to: `/workspaces/${workspaceId}`, label: "Workspace details" }]
+			: []),
 		{ to: "/notifications", label: "Notifications" },
 	];
 

@@ -19,6 +19,7 @@ interface WorkspaceContextValue {
 	isLoading: boolean;
 	error: string | null;
 	selectWorkspace: (workspace: Workspace) => void;
+	addWorkspace: (workspace: Workspace) => void;
 	refresh: () => Promise<void>;
 }
 
@@ -37,8 +38,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const [error, setError] = useState<string | null>(null);
 
 	const selectWorkspace = useCallback((next: Workspace) => {
-		navigate(`/workspaces/${next.id}/transactions`);
+		navigate(`/workspaces/${next.id}`);
 	}, [navigate]);
+	const addWorkspace = useCallback((next: Workspace) => {
+		setWorkspaces((current) => [
+			...current.filter((workspace) => workspace.id !== next.id),
+			next,
+		]);
+	}, []);
 
 	const refresh = useCallback(async () => {
 		setIsLoading(true);
@@ -81,6 +88,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 				isLoading,
 				error,
 				selectWorkspace,
+				addWorkspace,
 				refresh,
 			}}
 		>
