@@ -10,8 +10,10 @@ public class ResetPasswordDto
     public required string Email { get; set; }
 
     [Required]
+    [StringLength(4096)]
     public required string Token { get; set; }
 
     [Required]
+    [StringLength(100, MinimumLength = 8)]
     public required string NewPassword { get; set; }
 }

@@ -8,5 +8,6 @@ public class ConfirmEmailDto
     public required string UserId { get; set; }
 
     [Required]
+    [StringLength(4096)]
     public required string Token { get; set; }
 }

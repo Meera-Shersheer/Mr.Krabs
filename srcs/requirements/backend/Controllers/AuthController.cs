@@ -2,12 +2,15 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net.Mail;
 using System.Security.Claims;
 using System.Text;
+using backend.Data;
 using backend.Dtos;
 using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
@@ -21,52 +24,67 @@ namespace fintracker.API.Controllers;
 public class AuthController : ControllerBase
 {
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly AppDbContext _db;
+	private readonly int _refreshTokenValidityInDays;
 	private readonly IConfiguration _config;
 	private readonly IEmailSender _emailSender;
 	private readonly ILogger<AuthController> _logger;
 
 	public AuthController(
 		UserManager<ApplicationUser> userManager,
+		AppDbContext db,
+		IOptions<RefreshTokenOptions> refreshOptions,
 		IConfiguration config,
 		IEmailSender emailSender,
 		ILogger<AuthController> logger)
 	{
 		_userManager = userManager;
+		_db = db;
+		_refreshTokenValidityInDays = refreshOptions.Value.RefreshTokenValidityInDays;
 		_config = config;
 		_emailSender = emailSender;
 		_logger = logger;
 	}
 
-// TODO: identify the role and how it works
+	// Public signup assigns the default User role. Admin access is granted separately.
 	[HttpPost("register")]
 	public async Task<IActionResult> CreateUser([FromBody] CreateUserDto request)
 	{
-		// TODO: validate the email
+		// CreateUserDto validates the email format before the action runs.
 		var newUser = new ApplicationUser
 		{
-			UserName = request.Email, // TODO: for now change later
+			UserName = request.Email, // TODO: Decide whether usernames should be separate from email.
 			Email = request.Email
 		};
-		// The passwords have to have at least 6 characters,
-		//  one character has to be in lowercase,
-		// one has to be in uppercase,
-		// and there has to be one non-digit character.
-		var result = await _userManager.CreateAsync(newUser, request.Password);
-		if (result.Succeeded)
+		// Identity requires at least eight characters, with lowercase, uppercase, a digit, and a symbol.
+		// Save the user and default role together so a failed role assignment rolls back signup.
+		await using (var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted))
 		{
-			await _userManager.AddToRoleAsync(newUser, "User");
-			if (!await SendConfirmationEmailAsync(newUser))
+			var result = await _userManager.CreateAsync(newUser, request.Password);
+			if (!result.Succeeded)
 			{
-				return StatusCode(503, new
-				{
-					message = "The account was created, but the confirmation email could not be sent. Request another confirmation email and try again."
-				});
+				return IdentityValidationError("registration", result);
 			}
 
-			return Ok(new { message = "Account created. Check your email to confirm your account." });
+			var roleResult = await _userManager.AddToRoleAsync(newUser, "User");
+			if (!roleResult.Succeeded)
+			{
+				return IdentityFailure("assign default role", roleResult);
+			}
+
+			await transaction.CommitAsync(HttpContext.RequestAborted);
 		}
 
-		return BadRequest(result.Errors);
+		// Send email after the commit so a delivery failure can be retried through resend-confirmation.
+		if (!await SendConfirmationEmailAsync(newUser))
+		{
+			return StatusCode(503, new
+			{
+				message = "The account was created, but the confirmation email could not be sent. Request another confirmation email and try again."
+			});
+		}
+
+		return Ok(new { message = "Account created. Check your email to confirm your account." });
 	}
 
 	[HttpPost("resend-confirmation")]
@@ -118,8 +136,8 @@ public class AuthController : ControllerBase
 			return BadRequest(new { message = "Invalid or expired password reset token." });
 		}
 
-		user.RefreshToken = null;
-		user.RefreshTokenExpiryTime = DateTime.UtcNow;
+		// Identity saves revocation with the new password only after validating the reset.
+		ClearRefreshCredential(user);
 
 		var result = await _userManager.ResetPasswordAsync(user, token, request.NewPassword);
 		if (!result.Succeeded)
@@ -129,11 +147,9 @@ public class AuthController : ControllerBase
 				return BadRequest(new { message = "Invalid or expired password reset token." });
 			}
 
-			return BadRequest(new
-			{
-				message = "The new password does not meet the password requirements.",
-				errors = result.Errors.Select(error => error.Description)
-			});
+			return result.Errors.All(error => error.Code.StartsWith("Password", StringComparison.Ordinal))
+				? IdentityValidationError(nameof(request.NewPassword), result)
+				: IdentityFailure("reset password", result);
 		}
 
 		return Ok(new { message = "Password reset successfully. Please log in with your new password." });
@@ -161,7 +177,9 @@ public class AuthController : ControllerBase
 		var result = await _userManager.ConfirmEmailAsync(user, token);
 		if (!result.Succeeded)
 		{
-			return BadRequest(new { message = "Invalid or expired confirmation token." });
+			return result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.InvalidToken))
+				? BadRequest(new { message = "Invalid or expired confirmation token." })
+				: IdentityFailure("confirm email", result);
 		}
 
 		return Ok(new { message = "Email confirmed successfully. You can now log in." });
@@ -171,53 +189,129 @@ public class AuthController : ControllerBase
 	public async Task<IActionResult> Login([FromBody] LoginDto request)
 	{
 		var user = await _userManager.FindByEmailAsync(request.Email);
-		if (user != null)
+		// Use the same public response for unknown accounts, lockout, and bad passwords.
+		if (user == null || await _userManager.IsLockedOutAsync(user))
 		{
-			if (await _userManager.IsLockedOutAsync(user))
-				return Unauthorized(new { message = "Account is temporarily locked. Try again later." });
-			var passwordResult = await _userManager.CheckPasswordAsync(user, request.Password);
-			if (passwordResult)
+			return InvalidCredentials();
+		}
+
+		if (!await _userManager.CheckPasswordAsync(user, request.Password))
+		{
+			var failedAttempt = await _userManager.AccessFailedAsync(user);
+			return failedAttempt.Succeeded
+				? InvalidCredentials()
+				: IdentityFailure("record failed sign-in", failedAttempt);
+		}
+
+		var resetCount = await _userManager.ResetAccessFailedCountAsync(user);
+		if (!resetCount.Succeeded)
+		{
+			return IdentityFailure("reset sign-in failure count", resetCount);
+		}
+
+		if (!user.EmailConfirmed)
+		{
+			return StatusCode(403, new { message = "Please confirm your email before logging in." });
+		}
+
+		var (response, result) = await IssueSessionAsync(user);
+		return result.Succeeded ? Ok(response) : IdentityFailure("save login session", result);
+	}
+
+	[HttpPost("refresh")]
+	public async Task<IActionResult> Refresh([FromBody] TokenRequestDto request)
+	{
+		var userId = GetSessionUserId(request.AccessToken);
+		if (userId == null)
+		{
+			return InvalidSession();
+		}
+
+		var user = await _userManager.FindByIdAsync(userId);
+		var tokenHash = HashRefreshToken(request.RefreshToken);
+		if (user == null)
+		{
+			return InvalidSession();
+		}
+
+		// A concurrent write can change Identity's stamp without replacing the session.
+		// Reload once and check the credential and account state again before retrying.
+		for (var attempt = 0; ; attempt++)
+		{
+			// The database decides whether this refresh credential is still current and unexpired.
+			if (!MatchesRefreshCredential(user, tokenHash) ||
+				user.RefreshTokenExpiryTime <= DateTime.UtcNow ||
+				!user.EmailConfirmed ||
+				await _userManager.IsLockedOutAsync(user))
 			{
-				await _userManager.ResetAccessFailedCountAsync(user);
-				if (!user.EmailConfirmed)
-				{
-					return StatusCode(403, new { message = "Please confirm your email before logging in." });
-				}
+				return InvalidSession();
+			}
 
-				// Generate both tokens
-				var token = await GenerateJwtToken(user);
-				var refreshToken = GenerateRefreshToken();
-
-				// _ is for disarding the variable and not show a variable
-				// we save in the validity days
-				// Set Expiration (e.g., 7 days) and attach to user entity
-				// We use int.TryParse to safely fall back to 7 days if the appsettings key is missing
-				_ = int.TryParse(_config["Jwt:RefreshTokenValidityInDays"] ?? "7", out int validityDays);
-				user.RefreshToken = refreshToken;
-				user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(validityDays);
-
-				// Persist the new refresh token to SQL Server
-				var updateResult = await _userManager.UpdateAsync(user);
-				if (!updateResult.Succeeded)
-				{
-					return StatusCode(500, new { message = "Database failure while saving refresh token." });
-				}
-
-				// Return the complete payload to React
-				var response = new AuthResponseDto
-				{
-					Token = token,
-					RefreshToken = refreshToken,
-					Username = user.UserName!,
-					Email = user.Email!,
-					Id = user.Id
-				};
+			// Rotation is complete only after Identity saves the replacement credential.
+			var (response, result) = await IssueSessionAsync(user);
+			if (result.Succeeded)
+			{
 				return Ok(response);
 			}
-			else
-				await _userManager.AccessFailedAsync(user);
+
+			if (!IsConcurrencyFailure(result))
+			{
+				return IdentityFailure("rotate refresh token", result);
+			}
+
+			if (!await ReloadUserAsync(user) || !MatchesRefreshCredential(user, tokenHash))
+			{
+				return InvalidSession();
+			}
+
+			if (attempt == 1)
+			{
+				return IdentityFailure("rotate refresh token", result);
+			}
 		}
-		return Unauthorized(new {message = "Invalid Credentials"});
+	}
+
+	[HttpPost("logout")]
+	public async Task<IActionResult> Logout([FromBody] TokenRequestDto request)
+	{
+		var userId = GetSessionUserId(request.AccessToken);
+		if (userId == null)
+		{
+			return InvalidSession();
+		}
+
+		var user = await _userManager.FindByIdAsync(userId);
+		var tokenHash = HashRefreshToken(request.RefreshToken);
+		// Repeated logout is harmless, and an older credential cannot revoke a newer session.
+		if (user == null || !MatchesRefreshCredential(user, tokenHash))
+		{
+			return NoContent();
+		}
+
+		for (var attempt = 0; ; attempt++)
+		{
+			ClearRefreshCredential(user);
+			var result = await _userManager.UpdateAsync(user);
+			if (result.Succeeded)
+			{
+				return NoContent();
+			}
+
+			if (!IsConcurrencyFailure(result))
+			{
+				return IdentityFailure("revoke refresh token", result);
+			}
+
+			if (!await ReloadUserAsync(user) || !MatchesRefreshCredential(user, tokenHash))
+			{
+				return NoContent();
+			}
+
+			if (attempt == 1)
+			{
+				return IdentityFailure("revoke refresh token", result);
+			}
+		}
 	}
 
 	private async Task<bool> SendConfirmationEmailAsync(ApplicationUser user)
@@ -272,131 +366,128 @@ public class AuthController : ControllerBase
 		}
 	}
 
-	private async Task<string> GenerateJwtToken(ApplicationUser user)
+	private async Task<(AuthResponseDto Response, IdentityResult Result)> IssueSessionAsync(ApplicationUser user)
+	{
+		// Use the same Identity roles for the JWT claims and the response.
+		var roles = await _userManager.GetRolesAsync(user);
+		// Generate 64 cryptographically secure random bytes and encode them for the response.
+		var refreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+		var response = new AuthResponseDto
+		{
+			Token = GenerateJwtToken(user, roles),
+			RefreshToken = refreshToken,
+			Username = user.UserName!,
+			Email = user.Email!,
+			Id = user.Id,
+			Roles = roles
+		};
+
+		// Keep only the hash in SQL Server. The client receives the original credential.
+		user.RefreshToken = Convert.ToHexString(HashRefreshToken(refreshToken));
+		user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(_refreshTokenValidityInDays);
+		return (response, await _userManager.UpdateAsync(user));
+	}
+
+	private string GenerateJwtToken(ApplicationUser user, IList<string> roles)
 	{
 		var jwtSettings = _config.GetSection("Jwt");
 		var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
-
-
 		var claims = new List<Claim>
 		{
-			new Claim(JwtRegisteredClaimNames.Sub, user.Id),
-			new Claim(JwtRegisteredClaimNames.Email, user.Email!),
-			new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+			new(JwtRegisteredClaimNames.Sub, user.Id),
+			new(JwtRegisteredClaimNames.Email, user.Email!),
+			new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
 		};
 
-		var userRoles = await _userManager.GetRolesAsync(user);
-		foreach (var role in userRoles)
+		foreach (var role in roles)
 		{
 			claims.Add(new Claim(ClaimTypes.Role, role));
 		}
-		var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
 		var token = new JwtSecurityToken(
 			issuer: jwtSettings["Issuer"],
 			audience: jwtSettings["Audience"],
 			claims: claims,
 			expires: DateTime.UtcNow.AddMinutes(30),
-			signingCredentials: creds
-		);
+			signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
 		return new JwtSecurityTokenHandler().WriteToken(token);
 	}
 
-	// Generates a Cryptographically Secure Pseudorandom Number (CSPRNG).
-	// Standard GUIDs are predictable and insecure for authentication tokens.
-	// This generates 64 bytes (512 bits) of high-entropy randomness and converts it to a database-safe Base64 string.
-	private static string GenerateRefreshToken()
-	{
-		var randomNumber = new byte[64];
-		using var rng = RandomNumberGenerator.Create();
-		rng.GetBytes(randomNumber);
-		return Convert.ToBase64String(randomNumber);
-	}
-
-	private ClaimsPrincipal? GetPrincipalFromExpiredToken(string? token)
+	private string? GetSessionUserId(string token)
 	{
 		var jwtSettings = _config.GetSection("Jwt");
-		var tokenValidationParameters = new TokenValidationParameters
+		var validation = new TokenValidationParameters
 		{
-			ValidateAudience = true,
-			ValidateIssuer = true,
 			ValidAudience = jwtSettings["Audience"],
 			ValidIssuer = jwtSettings["Issuer"],
+			ValidateAudience = true,
+			ValidateIssuer = true,
 			ValidateIssuerSigningKey = true,
 			IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!)),
-			ValidateLifetime = false // Allow expired tokens to be read
+			ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+			// An expired signed JWT can identify the account when refreshing or logging out.
+			// The stored refresh credential is checked separately.
+			ValidateLifetime = false
 		};
+		// Keep the original sub claim, which contains the stable Identity user ID.
+		var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
 
-		var tokenHandler = new JwtSecurityTokenHandler();
-		var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out SecurityToken securityToken);
-
-		// Ensure the token is a valid JWT and uses the correct HMAC-SHA256 algorithm
-		if (securityToken is not JwtSecurityToken jwtSecurityToken ||
-			!jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+		try
 		{
-			throw new SecurityTokenException("Invalid token format");
+			var principal = handler.ValidateToken(token, validation, out _);
+			var userId = principal.FindFirstValue(JwtRegisteredClaimNames.Sub);
+			return string.IsNullOrWhiteSpace(userId) ? null : userId;
 		}
-
-		return principal;
+		catch (Exception exception) when (exception is SecurityTokenException or ArgumentException)
+		{
+			return null;
+		}
 	}
 
-	[HttpPost("refresh")]
-	public async Task<IActionResult> Refresh([FromBody] TokenRequestDto request)
+	private static byte[] HashRefreshToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+	private static bool MatchesRefreshCredential(ApplicationUser user, byte[] tokenHash)
 	{
-		// Decode the dead JWT to find the user
-		var principal = GetPrincipalFromExpiredToken(request.AccessToken);
-		if (principal == null)
-			return BadRequest(new { message = "Invalid access token." });
+		Span<byte> storedHash = stackalloc byte[32];
+		return user.RefreshToken is { Length: 64 } hash &&
+			Convert.FromHexString(hash, storedHash, out _, out var bytesWritten) == System.Buffers.OperationStatus.Done &&
+			bytesWritten == storedHash.Length &&
+			CryptographicOperations.FixedTimeEquals(storedHash, tokenHash);
+	}
 
-		// .NET maps standard "email" to the long ClaimTypes URI during validation.
-		// We check for ClaimTypes.Email first, falling back to JwtRegisteredClaimNames just in case mapping is disabled.
-		var email = principal.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value
-				?? principal.Claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Email)?.Value;
+	private static void ClearRefreshCredential(ApplicationUser user)
+	{
+		user.RefreshToken = null;
+		user.RefreshTokenExpiryTime = DateTime.UtcNow;
+	}
 
-		// Prevent the ArgumentNullException by verifying the claim was actually found
-		if (string.IsNullOrEmpty(email))
+	private static bool IsConcurrencyFailure(IdentityResult result) =>
+		result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+
+	private async Task<bool> ReloadUserAsync(ApplicationUser user)
+	{
+		var entry = _db.Entry(user);
+		await entry.ReloadAsync(HttpContext.RequestAborted);
+		return entry.State != EntityState.Detached;
+	}
+
+	private IActionResult InvalidCredentials() =>
+		Unauthorized(new { message = "Invalid credentials." });
+
+	private IActionResult InvalidSession() =>
+		Unauthorized(new { message = "Invalid or expired session. Please log in again." });
+
+	private IActionResult IdentityValidationError(string field, IdentityResult result) =>
+		ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
 		{
-			return BadRequest(new { message = "Invalid token structure: Email claim missing." });
-		}
+			[field] = result.Errors.Select(error => error.Description).ToArray()
+		}));
 
-		var user = await _userManager.FindByEmailAsync(email);
-
-		// Stateful Security Validation
-		// Does the user exist?
-		// Does the refresh token from React EXACTLY match the string in SQL Server?
-		// Is the current UTC time strictly before the expiration time saved in SQL Server?
-		if (user == null ||
-			user.RefreshToken != request.RefreshToken ||
-			user.RefreshTokenExpiryTime <= DateTime.UtcNow)
-		{
-			return BadRequest(new { message = "Invalid or expired refresh token. Please log in again." });
-		}
-
-		// Token Rotation
-		// Generate a new JWT using GenerateJwtToken.
-		// Generate a new Refresh Token using GenerateRefreshToken.
-		// Calculate the new expiration date (UtcNow + validity days).
-		// Update the user entity and save it via _userManager.UpdateAsync(user).
-
-		var newJwtToken = await GenerateJwtToken(user);
-		var newRefreshToken = GenerateRefreshToken();
-		_ = int.TryParse(_config["Jwt:RefreshTokenValidityInDays"] ?? "7", out int validityDays);
-		user.RefreshToken = newRefreshToken;
-		user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(validityDays);
-		var updateResult = await _userManager.UpdateAsync(user);
-
-
-		// Return the new pair to React
-		var response = new AuthResponseDto
-		{
-			Token = newJwtToken,
-			RefreshToken = newRefreshToken,
-			Username = user.UserName!,
-			Email = user.Email!,
-			Id = user.Id
-		};
-
-		return Ok(response);
+	private IActionResult IdentityFailure(string operation, IdentityResult result)
+	{
+		_logger.LogError("Identity failed to {Operation}. Error codes: {ErrorCodes}",
+			operation, string.Join(", ", result.Errors.Select(error => error.Code)));
+		return Problem(statusCode: 500, title: "The authentication operation could not be completed.");
 	}
 }

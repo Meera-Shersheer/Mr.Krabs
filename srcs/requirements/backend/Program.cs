@@ -48,12 +48,20 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
+	options.Password.RequiredLength = 8;
 	options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // Lock out for 15 mins
 	options.Lockout.MaxFailedAccessAttempts = 5; // Lock out after 5 failed logins
 	options.Lockout.AllowedForNewUsers = true; // Ensure this applies to everyone
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
+
+builder.Services.AddOptions<RefreshTokenOptions>()
+    .BindConfiguration("Jwt")
+    .Validate(options => options.RefreshTokenValidityInDays > 0 &&
+        options.RefreshTokenValidityInDays < (DateTime.MaxValue - DateTime.UtcNow).TotalDays,
+        "Jwt:RefreshTokenValidityInDays must be a positive number of whole days within the supported date range.")
+    .ValidateOnStart();
 
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
@@ -87,6 +95,8 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
+    // Validate before contacting the database for role seeding.
+    _ = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<RefreshTokenOptions>>().Value;
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     string[] roles = ["Admin", "User"];
 
@@ -94,7 +104,12 @@ using (var scope = app.Services.CreateScope())
     {
         if (!await roleManager.RoleExistsAsync(role))
         {
-            await roleManager.CreateAsync(new IdentityRole(role));
+            var result = await roleManager.CreateAsync(new IdentityRole(role));
+            if (!result.Succeeded && !await roleManager.RoleExistsAsync(role))
+            {
+                var codes = string.Join(", ", result.Errors.Select(error => error.Code));
+                throw new InvalidOperationException($"Could not seed the {role} role. Identity errors: {codes}");
+            }
         }
     }
 }

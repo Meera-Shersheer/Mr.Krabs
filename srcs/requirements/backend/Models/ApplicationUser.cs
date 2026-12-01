@@ -28,6 +28,8 @@ public class ApplicationUser : IdentityUser
     // Unlike the JWT (which is stateless),
 	// this must be stored in SQL Server (Stateful)
 	// to be validated against the client's request.
+
+	 // SHA-256 hash of the current refresh credential, stored as hex.
     public string? RefreshToken { get; set; }
     // The absolute UTC time when the refresh token expires.
 	// Always uses DateTime.UtcNow to prevent timezone offset bugs in SQL Server.
