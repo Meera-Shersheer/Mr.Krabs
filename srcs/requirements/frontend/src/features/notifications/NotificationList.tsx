@@ -20,7 +20,16 @@ export function NotificationList({
 	}
 
 	return (
-		<ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+		<ul
+			style={{
+				listStyle: "none",
+				padding: 0,
+				margin: 0,
+				width: "100%",
+				maxWidth: "100%",
+				boxSizing: "border-box",
+			}}
+		>
 			{notifications.map((notification) => (
 				<li
 					key={notification.id}
@@ -28,12 +37,21 @@ export function NotificationList({
 						padding: "0.5rem 0",
 						borderBottom: "1px solid #eee",
 						opacity: notification.isRead ? 0.7 : 1,
+						maxWidth: "100%",
+						boxSizing: "border-box",
 					}}
 				>
-					<div style={{ fontWeight: notification.isRead ? "normal" : "bold" }}>
+					<div
+						style={{
+							fontWeight: notification.isRead ? "normal" : "bold",
+							overflowWrap: "anywhere",
+						}}
+					>
 						{notification.msg}
 					</div>
-					<small>{formatDateTime(notification.createdAt)}</small>
+					<small style={{ overflowWrap: "anywhere" }}>
+						{formatDateTime(notification.createdAt)}
+					</small>
 					{!compact && (
 						<div style={{ marginTop: "0.25rem" }}>
 							<button type="button" onClick={() => onToggleRead(notification)}>

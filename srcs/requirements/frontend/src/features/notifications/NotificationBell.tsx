@@ -20,13 +20,15 @@ const badgeStyle: React.CSSProperties = {
 };
 
 const dropdownStyle: React.CSSProperties = {
-	position: "absolute",
-	right: 0,
-	zIndex: 10,
-	width: "22rem",
-	maxHeight: "24rem",
+	position: "fixed",
+	right: "1rem",
+	bottom: "4rem",
+	zIndex: 1000,
+	width: "min(22rem, calc(100vw - 2rem))",
+	maxHeight: "min(24rem, calc(100vh - 5rem))",
 	overflowY: "auto",
 	padding: "0.5rem",
+	boxSizing: "border-box",
 	background: "white",
 	border: "1px solid #ddd",
 	borderRadius: 4,
@@ -63,7 +65,12 @@ export function NotificationBell() {
 	return (
 		<div
 			ref={containerRef}
-			style={{ position: "relative", display: "inline-block", marginLeft: "1rem" }}
+			style={{
+				position: "fixed",
+				right: "1rem",
+				bottom: "1rem",
+				zIndex: 1000,
+			}}
 		>
 			<button
 				type="button"

@@ -14,6 +14,8 @@ interface NotificationsContextValue {
 	refresh: () => Promise<void>;
 	markRead: (notification: Notification, isRead: boolean) => Promise<void>;
 	remove: (notification: Notification) => Promise<void>;
+	markAllRead: () => Promise<void>;
+	removeAll: () => Promise<void>;
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
@@ -112,11 +114,65 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 		[refresh]
 	);
 
+	const markAllRead = useCallback(async () => {
+		setError(null);
+		const unread = notifications.filter((notification) => !notification.isRead);
+		const results = await Promise.allSettled(
+			unread.map((notification) =>
+				notificationService.setRead(notification.id, {
+					isRead: true,
+					rowVersion: notification.rowVersion,
+				})
+			)
+		);
+		const failures = results
+			.filter((result): result is PromiseRejectedResult => result.status === "rejected")
+			.map((result) => toErrorMessage(result.reason));
+		await refresh();
+		if (failures.length > 0) {
+			setError((current) =>
+				[current, `Could not mark ${failures.length} notification(s) as read: ${failures[0]}`]
+					.filter(Boolean)
+					.join(" ")
+			);
+		}
+	}, [notifications, refresh]);
+
+	const removeAll = useCallback(async () => {
+		setError(null);
+		const results = await Promise.allSettled(
+			notifications.map((notification) =>
+				notificationService.remove(notification.id, notification.rowVersion)
+			)
+		);
+		const failures = results
+			.filter((result): result is PromiseRejectedResult => result.status === "rejected")
+			.map((result) => toErrorMessage(result.reason));
+		await refresh();
+		if (failures.length > 0) {
+			setError((current) =>
+				[current, `Could not delete ${failures.length} notification(s): ${failures[0]}`]
+					.filter(Boolean)
+					.join(" ")
+			);
+		}
+	}, [notifications, refresh]);
+
 	const unreadCount = notifications.filter((notification) => !notification.isRead).length;
 
 	return (
 		<NotificationsContext.Provider
-			value={{ notifications, unreadCount, isLoading, error, refresh, markRead, remove }}
+			value={{
+				notifications,
+				unreadCount,
+				isLoading,
+				error,
+				refresh,
+				markRead,
+				remove,
+				markAllRead,
+				removeAll,
+			}}
 		>
 			{children}
 		</NotificationsContext.Provider>
