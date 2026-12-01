@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { CategoryForm } from "./CategoryForm";
 import { useCategories } from "./useCategories";
 import type { Category, CreateCategoryDto } from "./types";
 
 export function CategoriesPage() {
+	const { user } = useAuth();
 	const { workspace } = useWorkspace();
 	const workspaceId = workspace?.id ?? null;
 	const { categories, isLoading, error, create, update, remove } =
@@ -56,12 +58,16 @@ export function CategoriesPage() {
 				{categories.map((category) => (
 					<li key={category.id}>
 						{category.name}
-						<button type="button" onClick={() => setEditing(category)}>
-							Edit
-						</button>
-						<button type="button" onClick={() => handleDelete(category)}>
-							Delete
-						</button>
+						{(workspace.isOwner || category.createdByUserId === user?.id) && (
+							<>
+								<button type="button" onClick={() => setEditing(category)}>
+									Edit
+								</button>
+								<button type="button" onClick={() => handleDelete(category)}>
+									Delete
+								</button>
+							</>
+						)}
 					</li>
 				))}
 			</ul>
