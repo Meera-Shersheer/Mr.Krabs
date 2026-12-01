@@ -18,6 +18,10 @@ RUN dotnet publish -c release -o /app --no-restore
 
 # final stage/image
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# Embed readable text in Dashboard PDFs, including Arabic and East Asian category names.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fontconfig fonts-noto-core fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 ENTRYPOINT ["dotnet", "backend.dll"]
