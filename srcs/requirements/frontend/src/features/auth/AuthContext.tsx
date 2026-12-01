@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { authService } from "./authService";
 import { tokenStorage } from "./tokenStorage";
 import type { AuthResponse, LoginDto, CreateUserDto } from "./types";
@@ -28,6 +29,7 @@ function loadSavedUser(): User | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+	const navigate = useNavigate();
 	const [user, setUser] = useState<User | null>(loadSavedUser);
 
 	const saveSession = (response: AuthResponse) => {
@@ -53,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		tokenStorage.clear();
 		localStorage.removeItem(USER_KEY);
 		setUser(null);
+		navigate("/login", { replace: true });
 	};
 
 	// If http.ts reports an expired token, log the user out
@@ -60,10 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		const handleForcedLogout = () => {
 			localStorage.removeItem(USER_KEY);
 			setUser(null);
+			navigate("/login", { replace: true });
 		};
 		window.addEventListener("auth:logout", handleForcedLogout);
 		return () => window.removeEventListener("auth:logout", handleForcedLogout);
-	}, []);
+	}, [navigate]);
 
 	return (
 		<AuthContext.Provider value={{ user, login, register, logout }}>
