@@ -28,4 +28,5 @@ export interface SavingGoalContribution {
 export interface ContributeToSavingGoalDto {
 	amount: number;
 	date: string;
+	timeZoneId: string;
 }

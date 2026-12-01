@@ -43,9 +43,15 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 			return;
 		}
 
+		const timeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		if (!timeZoneId) {
+			setFormError("Could not determine your time zone. Check your browser settings and try again.");
+			return;
+		}
+
 		setIsSaving(true);
 		try {
-			await add({ amount: numericAmount, date });
+			await add({ amount: numericAmount, date, timeZoneId });
 			setAmount("");
 			await onChanged();
 		} catch (err) {
