@@ -26,6 +26,21 @@ FINAL_MIGRATION = "RemoveExportDecisionEmailQueue"
 REQUESTS = "/api/privacy/export-requests"
 QUEUE = "/api/admin/compliance/export-requests"
 
+# Explicit SQL expressions keep raw leading control characters in the fixture.
+CSV_FORMULA_CASES = (
+    ("=1+2", "N'=1+2'"),
+    (" +2+3", "N' +2+3'"),
+    ("-3+4", "N'-3+4'"),
+    (" @SUM(4,5)", "N' @SUM(4,5)'"),
+    ("＝5+6", "N'＝5+6'"),
+    (" ＋6+7", "N' ＋6+7'"),
+    ("－7+8", "N'－7+8'"),
+    ("　＠SUM(8,9)", "N'　＠SUM(8,9)'"),
+    ("\tTab first", "NCHAR(9)+N'Tab first'"),
+    ("\rCarriage return first", "NCHAR(13)+N'Carriage return first'"),
+    ("\nLine feed first", "NCHAR(10)+N'Line feed first'"),
+)
+
 
 def check(name, condition):
     print("PASS" if condition else "FAIL", name, flush=True)
@@ -99,6 +114,14 @@ def financial_fixture(workspace, user_id):
         DECLARE @goal int = SCOPE_IDENTITY();
         INSERT INTO SavingGoalContributions (SavingGoalId, CreatedByUserId, Amount, Date)
             VALUES (@goal, '{user_id}', 20, '2025-11-15');
+    """)
+
+
+def csv_formula_fixture(workspace, user_id):
+    labels = ", ".join(f"({expression})" for _, expression in CSV_FORMULA_CASES)
+    sql(f"""
+        INSERT INTO Categories (Name, WorkspaceId, CreatedByUserId)
+        SELECT Label, {workspace}, '{user_id}' FROM (VALUES {labels}) AS fixture(Label);
     """)
 
 
@@ -281,6 +304,15 @@ def main():
         check("Financial CSV preserves commas, quotes and line breaks in multilingual names",
               status == 200 and len(csv_rows) == 5 and
               next(row["name"] for row in csv_rows if row["record_type"] == "transaction") == 'متجر, "a"\r\nligne 2')
+
+        formula_user, formula_workspace, formula_uid, _ = account()
+        csv_formula_fixture(formula_workspace, formula_uid)
+        status, _, _, raw = exported(formula_user, admin, "csv")
+        csv_rows = list(csv.DictReader(io.StringIO(raw.decode(), newline="")))
+        check("Financial CSV guards ASCII, full-width formulas and raw leading control characters",
+              status == 200 and len(csv_rows) == len(CSV_FORMULA_CASES) and
+              all(row["record_type"] == "category" for row in csv_rows) and
+              {row["name"] for row in csv_rows} == {"'" + label for label, _ in CSV_FORMULA_CASES})
 
         rejected = submit(user)[1]["id"]
         assert decide(admin, rejected, "reject")[0] == 200
