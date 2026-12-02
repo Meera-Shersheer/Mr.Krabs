@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using backend.Dtos;
-using backend.Privacy;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -24,7 +23,7 @@ internal static class DashboardReportFiles
             decimal? income = null, decimal? expenses = null, decimal? balance = null, decimal? amount = null, decimal? percentage = null)
         {
             csv.Append(CultureInfo.InvariantCulture,
-                $"{section},{FinancialExportCsv.SafeText(label)},{categoryId},{start:yyyy-MM-dd},{end:yyyy-MM-dd},{income},{expenses},{balance},{amount},{percentage}\r\n");
+                $"{section},{CsvHelper.SafeText(label)},{categoryId},{start:yyyy-MM-dd},{end:yyyy-MM-dd},{income},{expenses},{balance},{amount},{percentage}\r\n");
         }
 
         AddRow("summary", "report", report.CategoryId, report.StartDate, report.EndDate, report.Income, report.Expense, report.Balance);

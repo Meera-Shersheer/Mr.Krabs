@@ -189,6 +189,30 @@ def verify_files(token, workspace, uid, ids):
              and any(row["section"] == "summary" and amount(row["expenses"] or 0) == 0 for row in unused_rows))
 
 
+def verify_csv_formula_guards():
+    token, workspace, uid, _ = qa.account()
+    qa.csv_formula_fixture(workspace, uid)
+    day = "2025-01-06"
+    qa.sql(f"""
+        INSERT INTO Transactions(Name,Amount,Date,Type,CategoryId,WorkspaceId,CreatedByUserId)
+        SELECT N'CSV formula fixture',1.23,'{day}',1,Id,{workspace},'{uid}'
+        FROM Categories WHERE WorkspaceId={workspace};
+    """)
+    path = report(workspace, day, day)
+    result, json_report, _, _ = qa.request(path, token)
+    status, _, _, raw = qa.request(path + "&format=csv", token)
+    rows = list(csv.DictReader(io.StringIO(raw.decode(), newline="")))
+    categories = [row for row in rows if row["section"] == "expense_category"]
+    expected = {"'" + label: Decimal("1.23") for label, _ in qa.CSV_FORMULA_CASES}
+    report_row = next(row for row in rows if row["section"] == "summary" and row["label"] == "report")
+    qa.check("EDGE21 Dashboard CSV guards ASCII, full-width formulas and raw controls without changing totals",
+             result == status == 200 and len(categories) == len(expected) and
+             {row["label"]: amount(row["amount"]) for row in categories} == expected and
+             amount(report_row["expenses"]) == amount(json_report["expense"]) == sum(expected.values()) and
+             {row["name"] for row in json_report["expensesByCategory"]} ==
+             {label for label, _ in qa.CSV_FORMULA_CASES})
+
+
 def verify_pdf_fallback_and_overflow(token, workspace, uid):
     for label, fixture_date in (("LineStart" + "\n" * 85 + "LineEnd", "2025-01-04"),
                                 ("Unsupported glyph " + chr(0x10FFFD), "2025-01-05")):
@@ -323,6 +347,7 @@ def main():
                  len(by_category) == 3 and all(amount(row["total"]) == Decimal("0.01") for row in by_category)
                  and amount(qa.request(path + "/balance?endDate=2024-02-28", token)[1]) == Decimal("100.03"))
         verify_files(token, workspace, uid, ids)
+        verify_csv_formula_guards()
         verify_pdf_fallback_and_overflow(token, workspace, uid)
         verify_large_and_concurrent(token, uid, process, database_log)
 
