@@ -23,7 +23,7 @@ internal static class DashboardReportFiles
             decimal? income = null, decimal? expenses = null, decimal? balance = null, decimal? amount = null, decimal? percentage = null)
         {
             csv.Append(CultureInfo.InvariantCulture,
-                $"{section},{SafeCsvText(label)},{categoryId},{start:yyyy-MM-dd},{end:yyyy-MM-dd},{income},{expenses},{balance},{amount},{percentage}\r\n");
+                $"{section},{CsvHelper.SafeText(label)},{categoryId},{start:yyyy-MM-dd},{end:yyyy-MM-dd},{income},{expenses},{balance},{amount},{percentage}\r\n");
         }
 
         AddRow("summary", "report", report.CategoryId, report.StartDate, report.EndDate, report.Income, report.Expense, report.Balance);
@@ -50,15 +50,6 @@ internal static class DashboardReportFiles
         AddRow("insight", "transaction_count", amount: report.ActivityInsights.TransactionCount);
         AddRow("insight", "category_count", amount: report.ActivityInsights.CategoryCount);
         return Encoding.UTF8.GetBytes(csv.ToString());
-    }
-
-    private static string SafeCsvText(string value)
-    {
-        var formulaCheck = value.TrimStart();
-        if (formulaCheck.Length > 0 && formulaCheck[0] is '=' or '+' or '-' or '@')
-            value = $"'{value}";
-
-        return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }
 
     public static byte[] WritePdf(DashboardReportDto report, string? selectedCategoryName)
