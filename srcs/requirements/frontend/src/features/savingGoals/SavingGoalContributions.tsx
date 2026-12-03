@@ -115,7 +115,10 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 							type="number"
 							step="0.01"
 							value={amount}
-							onChange={(e) => setAmount(e.target.value)}
+							onChange={(e) => {
+								const value = e.target.value;
+								if (/^\d*\.?\d{0,2}$/.test(value)) setAmount(value);
+							}}
 						/>
 					</div>
 					<div>

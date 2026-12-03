@@ -132,6 +132,8 @@ public class BudgetsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+        if (decimal.Round(d.MonthlyLimit, 2) != d.MonthlyLimit)
+            return BadRequest("Monthly limit cannot have more than 2 decimal places.");
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)
@@ -232,6 +234,8 @@ public class BudgetsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+        if (decimal.Round(d.MonthlyLimit, 2) != d.MonthlyLimit)
+            return BadRequest("Monthly limit cannot have more than 2 decimal places.");
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)

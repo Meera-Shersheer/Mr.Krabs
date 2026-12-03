@@ -117,6 +117,8 @@ public class TransactionsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+		if (decimal.Round(t.Amount, 2) != t.Amount)
+			return BadRequest("Amount cannot have more than 2 decimal places.");
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)
@@ -207,6 +209,8 @@ public class TransactionsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+		if (decimal.Round(d.Amount, 2) != d.Amount)
+			return BadRequest("Amount cannot have more than 2 decimal places.");
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)

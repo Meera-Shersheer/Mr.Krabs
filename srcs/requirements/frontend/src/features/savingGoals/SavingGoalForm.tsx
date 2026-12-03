@@ -75,7 +75,10 @@ export function SavingGoalForm({
 					type="number"
 					step="0.01"
 					value={targetAmount}
-					onChange={(e) => setTargetAmount(e.target.value)}
+					onChange={(e) => {
+						const value = e.target.value;
+						if (/^\d*\.?\d{0,2}$/.test(value)) setTargetAmount(value);
+					}}
 				/>
 			</div>
 

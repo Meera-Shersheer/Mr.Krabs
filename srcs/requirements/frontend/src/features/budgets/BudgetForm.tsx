@@ -93,7 +93,10 @@ export function BudgetForm({
 					type="number"
 					step="0.01"
 					value={monthlyLimit}
-					onChange={(e) => setMonthlyLimit(e.target.value)}
+					onChange={(e) => {
+						const value = e.target.value;
+						if (/^\d*\.?\d{0,2}$/.test(value)) setMonthlyLimit(value);
+					}}
 				/>
 			</div>
 

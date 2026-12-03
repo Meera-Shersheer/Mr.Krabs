@@ -103,6 +103,8 @@ public class SavingGoalsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+		if (decimal.Round(s.TargetAmount, 2) != s.TargetAmount)
+			return BadRequest("Target amount cannot have more than 2 decimal places.");
         var workspace = await _context.Workspaces
             .FirstOrDefaultAsync(w => w.Id == workspaceId);
         if (workspace is null)
@@ -178,6 +180,8 @@ public class SavingGoalsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+		if (decimal.Round(s.TargetAmount, 2) != s.TargetAmount)
+			return BadRequest("Target amount cannot have more than 2 decimal places.");
         var workspaceExists = await _context.Workspaces
             .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)
@@ -361,6 +365,8 @@ public class SavingGoalsController : ControllerBase
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
+		if (decimal.Round(c.Amount, 2) != c.Amount)
+			return BadRequest("Amount cannot have more than 2 decimal places.");
         var workspaceExists = await _context.Workspaces
             .AnyAsync(w => w.Id == workspaceId);
         if (workspaceExists is false)
