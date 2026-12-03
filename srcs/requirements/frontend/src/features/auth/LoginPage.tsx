@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { useAuth } from "./AuthContext";
 
 export function LoginPage() {
@@ -28,7 +29,7 @@ export function LoginPage() {
 			await login({ email: email.trim(), password });
 			// no redirect here: once login succeeds, `user` is set and the app switches pages (Step 7)
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(err));
 		} finally {
 			setIsSaving(false);
 		}

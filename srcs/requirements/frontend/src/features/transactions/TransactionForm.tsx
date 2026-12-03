@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { todayIso } from "../../lib/format";
 import type { Category } from "../categories/types";
 import type { Transaction, CreateTransactionDto, TransactionType } from "./types";
@@ -75,7 +76,7 @@ export function TransactionForm({
 				setType("Expense");
 			}
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(err));
 		} finally {
 			setIsSaving(false);
 		}

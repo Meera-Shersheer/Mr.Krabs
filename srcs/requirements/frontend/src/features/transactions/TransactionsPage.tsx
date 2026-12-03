@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
+import { getFriendlyErrorMessage } from "../../api/http";
+import { useAuth } from "../auth/AuthContext";
 import { formatDate, formatMoney } from "../../lib/format";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { canModify } from "../workspaces/permissions";
 import { TransactionForm } from "./TransactionForm";
 import { useTransactions } from "./useTransactions";
 import type { CreateTransactionDto, Transaction } from "./types";
 
 export function TransactionsPage() {
+	const { user } = useAuth();
 	const { workspace } = useWorkspace();
 	const workspaceId = workspace?.id ?? null;
 	const { transactions, isLoading, error, create, update, remove } =
 		useTransactions(workspaceId);
 	const { categories } = useCategories(workspaceId);
 	const [editing, setEditing] = useState<Transaction | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
 
 	// Editing state belongs to the old workspace; drop it when switching.
 	useEffect(() => {
@@ -31,7 +36,12 @@ export function TransactionsPage() {
 
 	const handleDelete = async (transaction: Transaction) => {
 		if (!window.confirm("Delete this transaction?")) return;
-		await remove(transaction.id, transaction.rowVersion);
+		setActionError(null);
+		try {
+			await remove(transaction.id, transaction.rowVersion);
+		} catch (e) {
+			setActionError(getFriendlyErrorMessage(e));
+		}
 	};
 
 	return (
@@ -54,7 +64,8 @@ export function TransactionsPage() {
 
 			<h3>Transactions</h3>
 			{isLoading && <p>Loading...</p>}
-			{error && <p style={{ color: "red" }}>Error: {error}</p>}
+			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
 
 			<ul>
 				{transactions.map((transaction) => (
@@ -62,12 +73,16 @@ export function TransactionsPage() {
 						<strong>{transaction.name}</strong> — {transaction.categoryName} —{" "}
 						{formatMoney(transaction.amount)} — {formatDate(transaction.date)} —{" "}
 						{transaction.type}
-						<button type="button" onClick={() => setEditing(transaction)}>
-							Edit
-						</button>
-						<button type="button" onClick={() => handleDelete(transaction)}>
-							Delete
-						</button>
+						{canModify(transaction, user, workspace) && (
+							<>
+								<button type="button" onClick={() => setEditing(transaction)}>
+									Edit
+								</button>
+								<button type="button" onClick={() => handleDelete(transaction)}>
+									Delete
+								</button>
+							</>
+						)}
 					</li>
 				))}
 			</ul>

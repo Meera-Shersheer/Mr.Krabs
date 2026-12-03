@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getFriendlyErrorMessage } from "../../api/http";
 import type { CreateWorkspaceDto, Workspace } from "./types";
 
 interface Props {
@@ -33,7 +34,7 @@ export function WorkspaceForm({
 			await onSubmit({ name: trimmed });
 			if (!initialValues) setName("");
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(err));
 		} finally {
 			setIsSaving(false);
 		}

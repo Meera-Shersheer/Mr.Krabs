@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { transactionService } from "./transactionService";
 import type { Transaction, CreateTransactionDto, UpdateTransactionDto } from "./types";
 
 /**
  * Transactions of the active workspace. Create/update throw so the form can
- * display backend validation messages; delete stores the error in state.
+ * display backend validation messages; failed deletes are surfaced by the page.
  */
 export function useTransactions(workspaceId: number | null) {
 	const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -22,7 +23,7 @@ export function useTransactions(workspaceId: number | null) {
 		try {
 			setTransactions(await transactionService.getAll(workspaceId));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
@@ -34,14 +35,24 @@ export function useTransactions(workspaceId: number | null) {
 
 	const create = async (dto: CreateTransactionDto) => {
 		if (workspaceId == null) return;
-		await transactionService.create(workspaceId, dto);
-		await refresh();
+		try {
+			await transactionService.create(workspaceId, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const update = async (id: number, dto: UpdateTransactionDto) => {
 		if (workspaceId == null) return;
-		await transactionService.update(workspaceId, id, dto);
-		await refresh();
+		try {
+			await transactionService.update(workspaceId, id, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const remove = async (id: number, rowVersion: string) => {
@@ -51,7 +62,8 @@ export function useTransactions(workspaceId: number | null) {
 			await transactionService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
 		}
 	};
 

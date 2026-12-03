@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { workspaceService } from "./workspaceService";
 import type { Workspace } from "./types";
@@ -54,7 +55,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 			const data = await workspaceService.getAll();
 			setWorkspaces(data);
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not load workspaces");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { canModify } from "../workspaces/permissions";
 import { CategoryForm } from "./CategoryForm";
 import { useCategories } from "./useCategories";
 import type { Category, CreateCategoryDto } from "./types";
@@ -12,6 +14,7 @@ export function CategoriesPage() {
 	const { categories, isLoading, error, create, update, remove } =
 		useCategories(workspaceId);
 	const [editing, setEditing] = useState<Category | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
 
 	// Editing state belongs to the old workspace; drop it when switching.
 	useEffect(() => {
@@ -30,7 +33,12 @@ export function CategoriesPage() {
 
 	const handleDelete = async (category: Category) => {
 		if (!window.confirm(`Delete category "${category.name}"?`)) return;
-		await remove(category.id, category.rowVersion);
+		setActionError(null);
+		try {
+			await remove(category.id, category.rowVersion);
+		} catch (e) {
+			setActionError(getFriendlyErrorMessage(e));
+		}
 	};
 
 	return (
@@ -52,13 +60,14 @@ export function CategoriesPage() {
 
 			<h3>Categories</h3>
 			{isLoading && <p>Loading...</p>}
-			{error && <p style={{ color: "red" }}>Error: {error}</p>}
+			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
 
 			<ul>
 				{categories.map((category) => (
 					<li key={category.id}>
 						{category.name}
-						{(workspace.isOwner || category.createdByUserId === user?.id) && (
+						{canModify(category, user, workspace) && (
 							<>
 								<button type="button" onClick={() => setEditing(category)}>
 									Edit

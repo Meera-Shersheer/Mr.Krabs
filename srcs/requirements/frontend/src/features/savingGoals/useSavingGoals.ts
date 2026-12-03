@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { savingGoalService } from "./savingGoalService";
 import type {
 	SavingGoal,
@@ -25,7 +26,7 @@ export function useSavingGoals(workspaceId: number | null) {
 		try {
 			setGoals(await savingGoalService.getAll(workspaceId));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
@@ -37,14 +38,24 @@ export function useSavingGoals(workspaceId: number | null) {
 
 	const create = async (dto: CreateSavingGoalDto) => {
 		if (workspaceId == null) return;
-		await savingGoalService.create(workspaceId, dto);
-		await refresh();
+		try {
+			await savingGoalService.create(workspaceId, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const update = async (id: number, dto: UpdateSavingGoalDto) => {
 		if (workspaceId == null) return;
-		await savingGoalService.update(workspaceId, id, dto);
-		await refresh();
+		try {
+			await savingGoalService.update(workspaceId, id, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const remove = async (id: number, rowVersion: string) => {
@@ -54,7 +65,8 @@ export function useSavingGoals(workspaceId: number | null) {
 			await savingGoalService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
 		}
 	};
 
@@ -83,7 +95,7 @@ export function useSavingGoalContributions(
 				await savingGoalService.getContributions(workspaceId, goalId)
 			);
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
@@ -95,8 +107,13 @@ export function useSavingGoalContributions(
 
 	const add = async (dto: ContributeToSavingGoalDto) => {
 		if (workspaceId == null || goalId == null) return;
-		await savingGoalService.addContribution(workspaceId, goalId, dto);
-		await refresh();
+		try {
+			await savingGoalService.addContribution(workspaceId, goalId, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const remove = async (contributionId: number) => {
@@ -110,7 +127,8 @@ export function useSavingGoalContributions(
 			);
 			await refresh();
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
 		}
 	};
 

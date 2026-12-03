@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { formatMoney } from "../../lib/format";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { canModify } from "../workspaces/permissions";
 import { SavingGoalContributions } from "./SavingGoalContributions";
 import { SavingGoalForm } from "./SavingGoalForm";
 import { useSavingGoals } from "./useSavingGoals";
 import type { CreateSavingGoalDto, SavingGoal } from "./types";
 
 export function SavingGoalsPage() {
+	const { user } = useAuth();
 	const { workspace } = useWorkspace();
 	const workspaceId = workspace?.id ?? null;
 	const { goals, isLoading, error, refresh, create, update, remove } =
@@ -14,6 +18,7 @@ export function SavingGoalsPage() {
 
 	const [editing, setEditing] = useState<SavingGoal | null>(null);
 	const [selectedId, setSelectedId] = useState<number | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
 
 	// Editing/expanded state belongs to the old workspace; drop it on switch.
 	useEffect(() => {
@@ -37,8 +42,13 @@ export function SavingGoalsPage() {
 		if (!window.confirm(`Delete saving goal "${goal.name}" and its contributions?`)) {
 			return;
 		}
-		await remove(goal.id, goal.rowVersion);
-		if (selectedId === goal.id) setSelectedId(null);
+		setActionError(null);
+		try {
+			await remove(goal.id, goal.rowVersion);
+			if (selectedId === goal.id) setSelectedId(null);
+		} catch (e) {
+			setActionError(getFriendlyErrorMessage(e));
+		}
 	};
 
 	return (
@@ -60,7 +70,8 @@ export function SavingGoalsPage() {
 
 			<h3>Saving goals</h3>
 			{isLoading && <p>Loading...</p>}
-			{error && <p style={{ color: "red" }}>Error: {error}</p>}
+			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
 
 			<ul>
 				{goals.map((goal) => {
@@ -72,12 +83,16 @@ export function SavingGoalsPage() {
 						<li key={goal.id}>
 							<strong>{goal.name}</strong> — {formatMoney(goal.savedAmount)} /{" "}
 							{formatMoney(goal.targetAmount)} ({progress}%)
-							<button type="button" onClick={() => setEditing(goal)}>
-								Edit
-							</button>
-							<button type="button" onClick={() => handleDelete(goal)}>
-								Delete
-							</button>
+							{canModify(goal, user, workspace) && (
+								<>
+									<button type="button" onClick={() => setEditing(goal)}>
+										Edit
+									</button>
+									<button type="button" onClick={() => handleDelete(goal)}>
+										Delete
+									</button>
+								</>
+							)}
 							<button
 								type="button"
 								onClick={() => setSelectedId(selectedId === goal.id ? null : goal.id)}

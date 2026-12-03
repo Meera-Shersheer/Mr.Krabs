@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { formatDateTime } from "../../lib/format";
 import { useWorkspace } from "./WorkspaceContext";
 import { useWorkspaces } from "./useWorkspaces";
@@ -33,7 +34,7 @@ export function WorkspacePage() {
 				navigate(`/workspaces/${personalWorkspace.id}`, { replace: true });
 			}
 		} catch (e) {
-			setActionError(e instanceof Error ? e.message : "Something went wrong");
+			setActionError(getFriendlyErrorMessage(e));
 		}
 	};
 

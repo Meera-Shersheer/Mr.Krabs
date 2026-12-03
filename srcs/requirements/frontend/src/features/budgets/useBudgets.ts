@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { budgetService } from "./budgetService";
 import type { Budget, CreateBudgetDto, UpdateBudgetDto } from "./types";
 
@@ -19,7 +20,7 @@ export function useBudgets(workspaceId: number | null) {
 		try {
 			setBudgets(await budgetService.getAll(workspaceId));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
@@ -31,14 +32,24 @@ export function useBudgets(workspaceId: number | null) {
 
 	const create = async (dto: CreateBudgetDto) => {
 		if (workspaceId == null) return;
-		await budgetService.create(workspaceId, dto);
-		await refresh();
+		try {
+			await budgetService.create(workspaceId, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const update = async (id: number, dto: UpdateBudgetDto) => {
 		if (workspaceId == null) return;
-		await budgetService.update(workspaceId, id, dto);
-		await refresh();
+		try {
+			await budgetService.update(workspaceId, id, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const remove = async (id: number, rowVersion: string) => {
@@ -48,7 +59,8 @@ export function useBudgets(workspaceId: number | null) {
 			await budgetService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
 		}
 	};
 

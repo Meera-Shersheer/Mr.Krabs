@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { workspaceInvitationService } from "./workspaceInvitationService";
 import type { WorkspaceInvitation } from "./types";
 
@@ -23,7 +24,7 @@ export function useWorkspaceInvitations(
 		try {
 			setReceived(await workspaceInvitationService.getReceived());
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not load invitations");
+			setError(getFriendlyErrorMessage(e));
 		}
 	}, []);
 
@@ -35,7 +36,7 @@ export function useWorkspaceInvitations(
 		try {
 			setSent(await workspaceInvitationService.getSent(workspaceId));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not load sent invitations");
+			setError(getFriendlyErrorMessage(e));
 		}
 	}, [workspaceId, canManageSent]);
 
@@ -60,7 +61,8 @@ export function useWorkspaceInvitations(
 			await refreshSent();
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not send invitation");
+			if (e instanceof ApiError && e.status === 404) await refreshSent();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};
@@ -72,7 +74,8 @@ export function useWorkspaceInvitations(
 			await refreshReceived();
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not accept invitation");
+			if (e instanceof ApiError && e.status === 404) await refreshReceived();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};
@@ -84,7 +87,8 @@ export function useWorkspaceInvitations(
 			await refreshReceived();
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not decline invitation");
+			if (e instanceof ApiError && e.status === 404) await refreshReceived();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};
@@ -97,7 +101,8 @@ export function useWorkspaceInvitations(
 			await refreshSent();
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not cancel invitation");
+			if (e instanceof ApiError && e.status === 404) await refreshSent();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};

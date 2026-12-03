@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { categoryService } from "./categoryService";
 import type { Category, CreateCategoryDto, UpdateCategoryDto } from "./types";
 
@@ -22,7 +23,7 @@ export function useCategories(workspaceId: number | null) {
 		try {
 			setCategories(await categoryService.getAll(workspaceId));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
@@ -34,14 +35,24 @@ export function useCategories(workspaceId: number | null) {
 
 	const create = async (dto: CreateCategoryDto) => {
 		if (workspaceId == null) return;
-		await categoryService.create(workspaceId, dto);
-		await refresh();
+		try {
+			await categoryService.create(workspaceId, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const update = async (id: number, dto: UpdateCategoryDto) => {
 		if (workspaceId == null) return;
-		await categoryService.update(workspaceId, id, dto);
-		await refresh();
+		try {
+			await categoryService.update(workspaceId, id, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const remove = async (id: number, rowVersion: string) => {
@@ -51,8 +62,8 @@ export function useCategories(workspaceId: number | null) {
 			await categoryService.remove(workspaceId, id, rowVersion);
 			await refresh();
 		} catch (e) {
-			// Deletes are button-driven, so surface the error instead of throwing.
-			setError(e instanceof Error ? e.message : "Something went wrong");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
 		}
 	};
 

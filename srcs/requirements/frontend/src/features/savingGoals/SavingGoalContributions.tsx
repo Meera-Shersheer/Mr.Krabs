@@ -1,5 +1,9 @@
 import { useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { formatDate, formatMoney, todayIso } from "../../lib/format";
+import { canModify } from "../workspaces/permissions";
+import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { useSavingGoalContributions } from "./useSavingGoals";
 import type { SavingGoal } from "./types";
 
@@ -11,6 +15,8 @@ interface Props {
 }
 
 export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props) {
+	const { user } = useAuth();
+	const { workspace } = useWorkspace();
 	const { contributions, isLoading, error, add, remove } =
 		useSavingGoalContributions(workspaceId, goal.id);
 
@@ -18,6 +24,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 	const [date, setDate] = useState(todayIso());
 	const [isSaving, setIsSaving] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
 
 	const remaining = goal.targetAmount - goal.savedAmount;
 
@@ -55,7 +62,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 			setAmount("");
 			await onChanged();
 		} catch (err) {
-			setFormError(err instanceof Error ? err.message : "Something went wrong");
+			setFormError(getFriendlyErrorMessage(err));
 		} finally {
 			setIsSaving(false);
 		}
@@ -63,8 +70,13 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 
 	const handleDelete = async (contributionId: number) => {
 		if (!window.confirm("Delete this contribution?")) return;
-		await remove(contributionId);
-		await onChanged();
+		setActionError(null);
+		try {
+			await remove(contributionId);
+			await onChanged();
+		} catch (err) {
+			setActionError(getFriendlyErrorMessage(err));
+		}
 	};
 
 	return (
@@ -77,6 +89,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 
 			{isLoading && <p>Loading contributions...</p>}
 			{error && <p style={{ color: "red" }}>{error}</p>}
+			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
 
 			<ul>
 				{contributions.map((contribution) => (
@@ -84,9 +97,11 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 						{formatMoney(contribution.amount)} by{" "}
 						{contribution.createdByUserName || "a member"} on{" "}
 						{formatDate(contribution.date)}
-						<button type="button" onClick={() => handleDelete(contribution.id)}>
-							Delete
-						</button>
+						{workspace && canModify(contribution, user, workspace) && (
+							<button type="button" onClick={() => handleDelete(contribution.id)}>
+								Delete
+							</button>
+						)}
 					</li>
 				))}
 			</ul>

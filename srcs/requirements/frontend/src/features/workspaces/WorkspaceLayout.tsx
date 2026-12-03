@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useParams } from "react-router-dom";
 import { AppLayout } from "../../components/layout/AppLayout";
@@ -27,18 +26,6 @@ function WorkspaceRouteContent({ id, header }: Props & { id: number }) {
 		error,
 		refresh,
 	} = useWorkspace();
-	const [accessDenied, setAccessDenied] = useState(false);
-
-	useEffect(() => {
-		const handleAccessError = (event: Event) => {
-			const detail = (event as CustomEvent<{ workspaceId: number }>).detail;
-			if (detail?.workspaceId === id) setAccessDenied(true);
-		};
-		window.addEventListener("workspace:access-error", handleAccessError);
-		return () => {
-			window.removeEventListener("workspace:access-error", handleAccessError);
-		};
-	}, [id]);
 
 	let content: ReactNode;
 	if (isLoading && !workspace) {
@@ -52,7 +39,7 @@ function WorkspaceRouteContent({ id, header }: Props & { id: number }) {
 				</button>
 			</div>
 		);
-	} else if (!workspace || accessDenied) {
+	} else if (!workspace) {
 		content = (
 			<div role="alert">
 				<p>You don't have access to this workspace.</p>

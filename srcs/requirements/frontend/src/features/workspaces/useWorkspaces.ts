@@ -1,4 +1,5 @@
 import { useWorkspace } from "./WorkspaceContext";
+import { ApiError } from "../../api/http";
 import { workspaceService } from "./workspaceService";
 import type { CreateWorkspaceDto, UpdateWorkspaceDto } from "./types";
 
@@ -15,13 +16,23 @@ export function useWorkspaces() {
 	};
 
 	const update = async (id: number, dto: UpdateWorkspaceDto) => {
-		await workspaceService.update(id, dto);
-		await refresh();
+		try {
+			await workspaceService.update(id, dto);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	const remove = async (id: number, rowVersion: string) => {
-		await workspaceService.remove(id, rowVersion);
-		await refresh();
+		try {
+			await workspaceService.remove(id, rowVersion);
+			await refresh();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			throw e;
+		}
 	};
 
 	return { create, update, remove };

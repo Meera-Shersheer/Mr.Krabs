@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { workspaceMemberService } from "./workspaceMemberService";
 import type { WorkspaceMember } from "./types";
 
@@ -22,7 +23,7 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 		try {
 			setMembers(await workspaceMemberService.getAll(workspaceId));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not load members");
+			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
@@ -49,7 +50,8 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 			await refresh();
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not transfer ownership");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};
@@ -62,7 +64,8 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 			await refresh();
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not remove member");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};
@@ -74,7 +77,8 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 			await workspaceMemberService.leave(workspaceId, rowVersion);
 			return true;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "Could not leave workspace");
+			if (e instanceof ApiError && e.status === 404) await refresh();
+			setError(getFriendlyErrorMessage(e));
 			return false;
 		}
 	};

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getFriendlyErrorMessage } from "../../api/http";
 import { formatMoney } from "../../lib/format";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
@@ -12,6 +13,7 @@ export function BudgetsPage() {
 	const { budgets, isLoading, error, create, update, remove } = useBudgets(workspaceId);
 	const { categories } = useCategories(workspaceId);
 	const [editing, setEditing] = useState<Budget | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
 
 	// Editing state belongs to the old workspace; drop it when switching.
 	useEffect(() => {
@@ -30,7 +32,12 @@ export function BudgetsPage() {
 
 	const handleDelete = async (budget: Budget) => {
 		if (!window.confirm(`Delete the ${budget.categoryName} budget?`)) return;
-		await remove(budget.id, budget.rowVersion);
+		setActionError(null);
+		try {
+			await remove(budget.id, budget.rowVersion);
+		} catch (e) {
+			setActionError(getFriendlyErrorMessage(e));
+		}
 	};
 
 	return (
@@ -58,7 +65,8 @@ export function BudgetsPage() {
 
 			<h3>Budgets</h3>
 			{isLoading && <p>Loading...</p>}
-			{error && <p style={{ color: "red" }}>Error: {error}</p>}
+			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
 
 			<ul>
 				{budgets.map((budget) => (
