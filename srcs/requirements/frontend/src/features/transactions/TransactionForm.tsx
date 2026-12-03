@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
-import { todayIso } from "../../lib/format";
+import { todayLocalISO } from "../../lib/format";
 import type { Category } from "../categories/types";
 import type { Transaction, CreateTransactionDto, TransactionType } from "./types";
 
@@ -22,7 +22,7 @@ export function TransactionForm({
 	const [name, setName] = useState(initialValues?.name ?? "");
 	const [categoryName, setCategoryName] = useState(initialValues?.categoryName ?? "");
 	const [amount, setAmount] = useState(initialValues ? String(initialValues.amount) : "");
-	const [date, setDate] = useState(initialValues?.date ?? todayIso());
+	const [date, setDate] = useState(initialValues?.date ?? todayLocalISO());
 	const [type, setType] = useState<TransactionType>(initialValues?.type ?? "Expense");
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function TransactionForm({
 			return;
 		}
 
-		if (date > todayIso()) {
+		if (date > todayLocalISO()) {
 			setError("Transaction date cannot be in the future.");
 			return;
 		}
@@ -72,7 +72,7 @@ export function TransactionForm({
 				setName("");
 				setCategoryName("");
 				setAmount("");
-				setDate(todayIso());
+				setDate(todayLocalISO());
 				setType("Expense");
 			}
 		} catch (err) {
@@ -125,7 +125,7 @@ export function TransactionForm({
 				<input
 					id="transaction-date"
 					type="date"
-					max={todayIso()}
+					max={todayLocalISO()}
 					value={date}
 					onChange={(e) => setDate(e.target.value)}
 				/>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { getFriendlyErrorMessage } from "../../api/http";
-import { formatDate, formatMoney, todayIso } from "../../lib/format";
+import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
 import { canModify } from "../workspaces/permissions";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { useSavingGoalContributions } from "./useSavingGoals";
@@ -21,7 +21,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 		useSavingGoalContributions(workspaceId, goal.id);
 
 	const [amount, setAmount] = useState("");
-	const [date, setDate] = useState(todayIso());
+	const [date, setDate] = useState(todayLocalISO());
 	const [isSaving, setIsSaving] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 			setFormError("Please pick a date.");
 			return;
 		}
-		if (date > todayIso()) {
+		if (date > todayLocalISO()) {
 			setFormError("Contribution date cannot be in the future.");
 			return;
 		}
@@ -96,7 +96,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 					<li key={contribution.id}>
 						{formatMoney(contribution.amount)} by{" "}
 						{contribution.createdByUserName || "a member"} on{" "}
-						{formatDate(contribution.date)}
+						{formatDateOnly(contribution.date)}
 						{workspace && canModify(contribution, user, workspace) && (
 							<button type="button" onClick={() => handleDelete(contribution.id)}>
 								Delete
@@ -123,7 +123,7 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 						<input
 							id={`contribution-date-${goal.id}`}
 							type="date"
-							max={todayIso()}
+							max={todayLocalISO()}
 							value={date}
 							onChange={(e) => setDate(e.target.value)}
 						/>

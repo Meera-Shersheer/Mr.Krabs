@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { useAuth } from "../auth/AuthContext";
-import { formatDate, formatMoney } from "../../lib/format";
+import { formatDateOnly, formatMoney } from "../../lib/format";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { canModify } from "../workspaces/permissions";
@@ -71,7 +71,7 @@ export function TransactionsPage() {
 				{transactions.map((transaction) => (
 					<li key={transaction.id}>
 						<strong>{transaction.name}</strong> — {transaction.categoryName} —{" "}
-						{formatMoney(transaction.amount)} — {formatDate(transaction.date)} —{" "}
+						{formatMoney(transaction.amount)} — {formatDateOnly(transaction.date)} —{" "}
 						{transaction.type}
 						{canModify(transaction, user, workspace) && (
 							<>

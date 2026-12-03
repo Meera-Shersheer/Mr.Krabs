@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
-import { todayIso } from "../../lib/format";
+import { todayLocalISO } from "../../lib/format";
 import type { Category } from "../categories/types";
 import type { Budget, CreateBudgetDto } from "./types";
 
@@ -24,7 +24,7 @@ export function BudgetForm({
 		initialValues ? String(initialValues.monthlyLimit) : ""
 	);
 	const [month, setMonth] = useState(
-		initialValues?.date.slice(0, 7) ?? todayIso().slice(0, 7)
+		initialValues?.date.slice(0, 7) ?? todayLocalISO().slice(0, 7)
 	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);

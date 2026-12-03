@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
-import { formatDate, formatMoney } from "../../lib/format";
+import { formatDateOnly, formatMoney } from "../../lib/format";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { BudgetForm } from "./BudgetForm";
@@ -68,7 +68,7 @@ export function BudgetsPage() {
 			<ul>
 				{budgets.map((budget) => (
 					<li key={budget.id}>
-						<strong>{budget.categoryName}</strong> — {formatDate(budget.date)} — limit{" "}
+						<strong>{budget.categoryName}</strong> — {formatDateOnly(budget.date)} — limit{" "}
 						{formatMoney(budget.monthlyLimit)} — spent {formatMoney(budget.amountSpent)}{" "}
 						— remaining {formatMoney(budget.remainingAmount)}
 						<button type="button" onClick={() => setEditing(budget)}>
