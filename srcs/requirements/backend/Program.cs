@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Models;
 using backend.Hubs;
+using backend.Services;
 
 
 // builder is the object used to configure and prepare the application.
@@ -50,6 +51,8 @@ builder.Services.AddCors(options =>
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddSingleton<ConnectionTracker>();		
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {

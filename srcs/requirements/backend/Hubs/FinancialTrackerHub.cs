@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using backend.Data;
 using backend.Models;
+using backend.Services;
 
 namespace backend.Hubs;
 
@@ -10,12 +11,15 @@ namespace backend.Hubs;
 public class FinancialTrackerHub : Hub
 {
     private readonly AppDbContext _context;
+    private readonly ConnectionTracker _tracker;
 
 
-    public FinancialTrackerHub(AppDbContext context)
+    public FinancialTrackerHub(AppDbContext context, ConnectionTracker tracker)
     {
         _context = context;
+        _tracker = tracker;
     }
+    
 
     // SignalR automatically calls it whenever a client establishes a connection to your Hub, You don't call it yourself
     // User opens your Financial Tracker, React establishes a SignalR connection, 
@@ -23,6 +27,9 @@ public class FinancialTrackerHub : Hub
     // What happens when a client connects
     public override async Task OnConnectedAsync()
     {
+        var userId = Context.UserIdentifier;
+        if (userId is not null)
+            _tracker.AddConnection(userId, Context.ConnectionId);        
         // This calls the parent class's implementation
         await base.OnConnectedAsync();
     }
@@ -33,7 +40,9 @@ public class FinancialTrackerHub : Hub
     // SignalR automatically removes disconnected connections from their groups
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        // What happens when a client disconnects
+        var userId = Context.UserIdentifier;
+        if (userId is not null)
+            _tracker.RemoveConnection(userId, Context.ConnectionId);        
         await base.OnDisconnectedAsync(exception);
     }
     

@@ -7,6 +7,7 @@ using backend.Data;
 using backend.Models;
 using backend.Dtos;
 using backend.Hubs;
+using backend.Services;
 
 namespace backend.Controllers;
 
@@ -19,12 +20,14 @@ public class WorkspaceMembersController : ControllerBase
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IHubContext<FinancialTrackerHub> _hubContext;
+    private readonly ConnectionTracker _tracker;
 
-    public WorkspaceMembersController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
+    public WorkspaceMembersController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext, ConnectionTracker tracker)
     {
         _context = context;
         _userManager = userManager;
         _hubContext = hubContext;
+        _tracker = tracker;
     }
 
     // GET /api/workspaces/{workspaceId}/members
@@ -233,14 +236,19 @@ public class WorkspaceMembersController : ControllerBase
                 ActorUserId = currentUser.Id,
                 Msg = $"{owner.User.FullName} removed {workspaceMember.User.FullName} from the workspace {workspaceMember.Workspace.Name}"               
             })
-            .ToListAsync();
+            .ToListAsync();    
         _context.Notifications.AddRange(recipientNotifications);                       
         if (!await TrySaveChangesAsync())
             return Conflict("The workspace member was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceMemberDeleted");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");               
+            .SendAsync("NotificationsUpdated");   
+        var userConnectionIds = _tracker.GetConnections(userId);
+        foreach (var connectionId in userConnectionIds)
+        {
+            await _hubContext.Groups.RemoveFromGroupAsync(connectionId, $"workspace_{workspaceId}");
+        }              
         return NoContent();  
     }     
 
@@ -297,7 +305,12 @@ public class WorkspaceMembersController : ControllerBase
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceMemberLeft");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");   
+            .SendAsync("NotificationsUpdated");  
+        var userConnectionIds = _tracker.GetConnections(currentUser.Id);
+        foreach (var connectionId in userConnectionIds)
+        {
+            await _hubContext.Groups.RemoveFromGroupAsync(connectionId, $"workspace_{workspaceId}");
+        }                
         return NoContent();                
     }
     private async Task<bool> TrySaveChangesAsync()
