@@ -134,7 +134,19 @@ public class TransactionsController : ControllerBase
 				c.WorkspaceId == workspaceId);
 		if (category is null)
 			return NotFound("Category not found.");
-		var timeZone = TimeZoneInfo.FindSystemTimeZoneById(t.TimeZoneId);
+		TimeZoneInfo timeZone;
+		try
+		{
+			timeZone = TimeZoneInfo.FindSystemTimeZoneById(t.TimeZoneId);
+		}
+		catch (TimeZoneNotFoundException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
+		catch (InvalidTimeZoneException)
+		{
+			return BadRequest("Invalid timezone.");
+		}
 		var localDate = DateOnly.FromDateTime(
 			TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
 		if (t.Date > localDate)
