@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
-import { formatMoney } from "../../lib/format";
+import { formatDate, formatMoney } from "../../lib/format";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { BudgetForm } from "./BudgetForm";
@@ -44,10 +44,7 @@ export function BudgetsPage() {
 		<div>
 			<h2>Budgets — {workspace.name}</h2>
 
-			<p>
-				Budgets are per category and per month. The backend does not return the month
-				in the list, so when editing a budget pick its month again.
-			</p>
+			<p>Budgets are per category and per month.</p>
 
 			<h3>{editing ? "Edit budget" : "Add budget"}</h3>
 			{editing ? (
@@ -71,7 +68,7 @@ export function BudgetsPage() {
 			<ul>
 				{budgets.map((budget) => (
 					<li key={budget.id}>
-						<strong>{budget.categoryName}</strong> — limit{" "}
+						<strong>{budget.categoryName}</strong> — {formatDate(budget.date)} — limit{" "}
 						{formatMoney(budget.monthlyLimit)} — spent {formatMoney(budget.amountSpent)}{" "}
 						— remaining {formatMoney(budget.remainingAmount)}
 						<button type="button" onClick={() => setEditing(budget)}>

@@ -23,9 +23,9 @@ export function BudgetForm({
 	const [monthlyLimit, setMonthlyLimit] = useState(
 		initialValues ? String(initialValues.monthlyLimit) : ""
 	);
-	// The backend does not send the budget month back, so editing starts at the
-	// current month and the user can pick the correct one.
-	const [month, setMonth] = useState(todayIso().slice(0, 7));
+	const [month, setMonth] = useState(
+		initialValues?.date.slice(0, 7) ?? todayIso().slice(0, 7)
+	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 

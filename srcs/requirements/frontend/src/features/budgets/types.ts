@@ -2,6 +2,7 @@ export interface Budget {
 	id: number;
 	categoryId: number;
 	categoryName: string;
+	date: string;
 	monthlyLimit: number;
 	amountSpent: number;
 	remainingAmount: number;
