@@ -18,7 +18,7 @@ import { useWorkspace } from "./features/workspaces/WorkspaceContext";
 
 function App() {
 	const { user } = useAuth();
-	const { workspace, personalWorkspace, isLoading, error } = useWorkspace();
+	const { activeWorkspaceId, personalWorkspace, isLoading, error } = useWorkspace();
 
 	if (!user) {
 		return (
@@ -61,15 +61,16 @@ function App() {
 		</div>
 	);
 
-	const personalWorkspaceRedirect = (path = "") => {
+	const activeWorkspaceRedirect = (path = "") => {
 		if (isLoading) return <p>Loading workspace...</p>;
 		if (error) return <p role="alert">Could not load workspaces: {error}</p>;
-		if (!personalWorkspace) {
+		const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
+		if (!targetWorkspaceId) {
 			return <p role="alert">Your personal workspace could not be found.</p>;
 		}
 		return (
 			<Navigate
-				to={`/workspaces/${personalWorkspace.id}${path}`}
+				to={`/workspaces/${targetWorkspaceId}${path}`}
 				replace
 			/>
 		);
@@ -77,8 +78,8 @@ function App() {
 
 	return (
 		<Routes>
-			<Route element={<AppLayout header={header} workspaceId={workspace?.id} />}>
-				<Route path="/workspaces" element={personalWorkspaceRedirect()} />
+			<Route element={<AppLayout header={header} workspaceId={activeWorkspaceId ?? undefined} />}>
+				<Route path="/workspaces" element={activeWorkspaceRedirect()} />
 				<Route path="/notifications" element={<NotificationsPage />} />
 				<Route path="/invitations" element={<InvitationsPage />} />
 			</Route>
@@ -92,12 +93,12 @@ function App() {
 				<Route path="saving-goals" element={<SavingGoalsPage />} />
 				<Route path="budgets" element={<BudgetsPage />} />
 			</Route>
-			<Route path="/" element={personalWorkspaceRedirect()} />
-			<Route path="/transactions" element={personalWorkspaceRedirect("/transactions")} />
-			<Route path="/categories" element={personalWorkspaceRedirect("/categories")} />
-			<Route path="/saving-goals" element={personalWorkspaceRedirect("/saving-goals")} />
-			<Route path="/budgets" element={personalWorkspaceRedirect("/budgets")} />
-			<Route path="*" element={personalWorkspaceRedirect()} />
+			<Route path="/" element={activeWorkspaceRedirect()} />
+			<Route path="/transactions" element={activeWorkspaceRedirect("/transactions")} />
+			<Route path="/categories" element={activeWorkspaceRedirect("/categories")} />
+			<Route path="/saving-goals" element={activeWorkspaceRedirect("/saving-goals")} />
+			<Route path="/budgets" element={activeWorkspaceRedirect("/budgets")} />
+			<Route path="*" element={activeWorkspaceRedirect()} />
 		</Routes>
 	);
 }

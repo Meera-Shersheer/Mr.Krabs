@@ -7,7 +7,13 @@ import type { CreateWorkspaceDto, UpdateWorkspaceDto } from "./types";
  * Workspace CRUD actions. The workspace list lives in `WorkspaceContext`.
  */
 export function useWorkspaces() {
-	const { addWorkspace, refresh, selectWorkspace } = useWorkspace();
+	const {
+		addWorkspace,
+		clearLastWorkspace,
+		lastWorkspaceId,
+		refresh,
+		selectWorkspace,
+	} = useWorkspace();
 
 	const create = async (dto: CreateWorkspaceDto) => {
 		const created = await workspaceService.create(dto);
@@ -28,6 +34,7 @@ export function useWorkspaces() {
 	const remove = async (id: number, rowVersion: string) => {
 		try {
 			await workspaceService.remove(id, rowVersion);
+			if (lastWorkspaceId === id) clearLastWorkspace(id);
 			await refresh();
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) await refresh();

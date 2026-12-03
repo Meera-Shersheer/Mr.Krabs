@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { useWorkspace } from "./WorkspaceContext";
 import { workspaceMemberService } from "./workspaceMemberService";
 import type { WorkspaceMember } from "./types";
 
@@ -9,6 +10,7 @@ import type { WorkspaceMember } from "./types";
  * converted into `error` state instead of being thrown.
  */
 export function useWorkspaceMembers(workspaceId: number | null) {
+	const { clearLastWorkspace, lastWorkspaceId } = useWorkspace();
 	const [members, setMembers] = useState<WorkspaceMember[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -75,6 +77,7 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 		setError(null);
 		try {
 			await workspaceMemberService.leave(workspaceId, rowVersion);
+			if (lastWorkspaceId === workspaceId) clearLastWorkspace(workspaceId);
 			return true;
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) await refresh();

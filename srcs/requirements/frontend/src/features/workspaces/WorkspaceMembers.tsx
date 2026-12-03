@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { formatDateTime } from "../../lib/format";
 import { useAuth } from "../auth/AuthContext";
 import { useWorkspace } from "./WorkspaceContext";
@@ -7,7 +8,8 @@ import type { Workspace } from "./types";
 
 export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 	const { user } = useAuth();
-	const { refresh: refreshWorkspaces } = useWorkspace();
+	const { personalWorkspace, refresh: refreshWorkspaces } = useWorkspace();
+	const navigate = useNavigate();
 	const { members, isLoading, error, transferOwnership, remove, leave } =
 		useWorkspaceMembers(workspace.id);
 	const [busy, setBusy] = useState<string | null>(null);
@@ -50,7 +52,12 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 		const ok = await leave(membership.rowVersion);
 		setBusy(null);
 		// After leaving, the workspace list no longer contains this workspace.
-		if (ok) await refreshWorkspaces();
+		if (ok) {
+			await refreshWorkspaces();
+			navigate(personalWorkspace ? `/workspaces/${personalWorkspace.id}` : "/", {
+				replace: true,
+			});
+		}
 	};
 
 	return (
