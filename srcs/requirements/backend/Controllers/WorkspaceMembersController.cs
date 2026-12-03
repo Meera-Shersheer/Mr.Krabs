@@ -223,7 +223,7 @@ public class WorkspaceMembersController : ControllerBase
             {
                 RecipientUserId = m.UserId,
                 ActorUserId = currentUser.Id,
-                Msg = $"{owner.User.FullName} removed {workspaceMember.User.FullName} from the workspace {workspaceMember.Workspace.Name}"               
+                Msg = $"{owner.User.FullName} removed {(m.UserId == workspaceMember.UserId ? "you" : workspaceMember.User.FullName)} from the workspace {workspaceMember.Workspace.Name}"
             })
             .ToListAsync();
         _context.Notifications.AddRange(recipientNotifications);                       
