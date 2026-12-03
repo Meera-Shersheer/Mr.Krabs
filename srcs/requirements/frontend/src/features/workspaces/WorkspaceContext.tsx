@@ -55,7 +55,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const previousUserId = useRef(user?.id ?? null);
 
 	const selectWorkspace = useCallback((next: Workspace) => {
-		navigate(`/workspaces/${next.id}`);
+		navigate(`/workspaces/${next.id}/dashboard`);
 	}, [navigate]);
 	const addWorkspace = useCallback((next: Workspace) => {
 		setWorkspaces((current) => [

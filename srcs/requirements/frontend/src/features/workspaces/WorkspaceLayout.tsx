@@ -46,7 +46,7 @@ function WorkspaceRouteContent({ id, header }: Props & { id: number }) {
 				<Link
 					to={
 						personalWorkspace
-							? `/workspaces/${personalWorkspace.id}/transactions`
+							? `/workspaces/${personalWorkspace.id}/dashboard`
 							: "/"
 					}
 				>

@@ -54,9 +54,12 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 		// After leaving, the workspace list no longer contains this workspace.
 		if (ok) {
 			await refreshWorkspaces();
-			navigate(personalWorkspace ? `/workspaces/${personalWorkspace.id}` : "/", {
-				replace: true,
-			});
+			navigate(
+				personalWorkspace
+					? `/workspaces/${personalWorkspace.id}/dashboard`
+					: "/",
+				{ replace: true }
+			);
 		}
 	};
 

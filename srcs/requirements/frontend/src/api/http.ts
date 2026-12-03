@@ -53,64 +53,7 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 		},
 	});
 
-	if (!res.ok) {
-		if (res.status === 401 && token) {
-			tokenStorage.clear();
-			window.dispatchEvent(new Event("auth:logout"));
-		}
-
-		const responseBody = await res.text();
-		let errorData: unknown = null;
-		if (responseBody) {
-			try {
-				errorData = JSON.parse(responseBody);
-			} catch {
-				errorData = responseBody;
-			}
-		}
-
-		let errorMessage = "";
-
-		// ASP.NET can return several error shapes:
-		// 1. a plain string from Conflict("...") / BadRequest("...")
-		// 2. an array of Identity errors: [{ code, description }]
-		// 3. a validation ProblemDetails object: { title, errors: { Field: [msg] } }
-		// 4. a custom object: { message: "..." }
-		if (typeof errorData === "string") {
-			errorMessage = errorData;
-		} else if (Array.isArray(errorData)) {
-			errorMessage = errorData
-				.map((e) => e?.description ?? e?.message ?? String(e))
-				.join(" ");
-		} else if (errorData && typeof errorData === "object") {
-			const responseError = errorData as Record<string, unknown>;
-			const fieldErrors = responseError.errors;
-			if (fieldErrors && typeof fieldErrors === "object") {
-				const messages = Object.values(fieldErrors as Record<string, unknown>)
-					.flatMap((value) => Array.isArray(value) ? value : [value])
-					.flat()
-					.filter((message): message is string => typeof message === "string");
-				if (messages.length > 0) errorMessage = messages.join(" ");
-			}
-			if (!errorMessage) {
-				errorMessage = [
-					responseError.detail as string | undefined,
-					responseError.Detail as string | undefined,
-					responseError.message as string | undefined,
-					responseError.Message as string | undefined,
-					responseError.title as string | undefined,
-				].find((message) => typeof message === "string" && message.trim()) ?? "";
-			}
-		}
-
-		errorMessage = errorMessage.trim();
-		const errorDetails =
-			errorData && typeof errorData === "object" && "errors" in errorData
-				? errorData.errors as Record<string, string[]>
-				: undefined;
-
-		throw new ApiError(res.status, errorMessage, errorDetails);
-	}
+	await ensureOk(res, token);
 
 	// 204 No Content (typical for DELETE / PUT)
 	if (res.status === 204) {
@@ -118,4 +61,110 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 	}
 
 	return res.json() as Promise<T>;
+}
+
+export interface DownloadResult {
+	blob: Blob;
+	filename: string | null;
+}
+
+/** Fetches a binary response (for example a CSV or PDF export). */
+export async function httpDownload(
+	path: string,
+	options: RequestInit = {}
+): Promise<DownloadResult> {
+	const token = tokenStorage.get();
+
+	const res = await fetch(`${BASE_URL}${path}`, {
+		...options,
+		headers: {
+			...(token ? { Authorization: `Bearer ${token}` } : {}),
+			...options.headers,
+		},
+	});
+
+	await ensureOk(res, token);
+
+	return {
+		blob: await res.blob(),
+		filename: getFilename(res.headers.get("Content-Disposition")),
+	};
+}
+
+async function ensureOk(res: Response, token: string | null): Promise<void> {
+	if (res.ok) return;
+
+	if (res.status === 401 && token) {
+		tokenStorage.clear();
+		window.dispatchEvent(new Event("auth:logout"));
+	}
+
+	throw await readApiError(res);
+}
+
+async function readApiError(res: Response): Promise<ApiError> {
+	const responseBody = await res.text();
+	let errorData: unknown = null;
+	if (responseBody) {
+		try {
+			errorData = JSON.parse(responseBody);
+		} catch {
+			errorData = responseBody;
+		}
+	}
+
+	let errorMessage = "";
+
+	// ASP.NET can return several error shapes:
+	// 1. a plain string from Conflict("...") / BadRequest("...")
+	// 2. an array of Identity errors: [{ code, description }]
+	// 3. a validation ProblemDetails object: { title, errors: { Field: [msg] } }
+	// 4. a custom object: { message: "..." }
+	if (typeof errorData === "string") {
+		errorMessage = errorData;
+	} else if (Array.isArray(errorData)) {
+		errorMessage = errorData
+			.map((e) => e?.description ?? e?.message ?? String(e))
+			.join(" ");
+	} else if (errorData && typeof errorData === "object") {
+		const responseError = errorData as Record<string, unknown>;
+		const fieldErrors = responseError.errors;
+		if (fieldErrors && typeof fieldErrors === "object") {
+			const messages = Object.values(fieldErrors as Record<string, unknown>)
+				.flatMap((value) => Array.isArray(value) ? value : [value])
+				.flat()
+				.filter((message): message is string => typeof message === "string");
+			if (messages.length > 0) errorMessage = messages.join(" ");
+		}
+		if (!errorMessage) {
+			errorMessage = [
+				responseError.detail as string | undefined,
+				responseError.Detail as string | undefined,
+				responseError.message as string | undefined,
+				responseError.Message as string | undefined,
+				responseError.title as string | undefined,
+			].find((message) => typeof message === "string" && message.trim()) ?? "";
+		}
+	}
+
+	errorMessage = errorMessage.trim();
+	const errorDetails =
+		errorData && typeof errorData === "object" && "errors" in errorData
+			? errorData.errors as Record<string, string[]>
+			: undefined;
+
+	return new ApiError(res.status, errorMessage, errorDetails);
+}
+
+function getFilename(disposition: string | null): string | null {
+	if (!disposition) return null;
+
+	const match = /filename\*?=(?:UTF-8''|")?([^";]+)"?/i.exec(disposition);
+	if (!match) return null;
+
+	try {
+		return decodeURIComponent(match[1].trim());
+	} catch {
+		return match[1].trim();
+	}
 }

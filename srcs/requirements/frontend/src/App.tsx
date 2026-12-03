@@ -6,6 +6,7 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
 import { BudgetsPage } from "./features/budgets/BudgetsPage";
 import { CategoriesPage } from "./features/categories/CategoriesPage";
+import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { NotificationBell } from "./features/notifications/NotificationBell";
 import { InvitationsPage } from "./features/notifications/InvitationsPage";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
@@ -61,7 +62,7 @@ function App() {
 		</div>
 	);
 
-	const activeWorkspaceRedirect = (path = "") => {
+	const activeWorkspaceRedirect = (path = "/dashboard") => {
 		if (isLoading) return <p>Loading workspace...</p>;
 		if (error) return <p role="alert">Could not load workspaces: {error}</p>;
 		const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
@@ -88,12 +89,14 @@ function App() {
 				element={<WorkspaceLayout header={header} />}
 			>
 				<Route index element={<WorkspacePage />} />
+				<Route path="dashboard" element={<DashboardPage />} />
 				<Route path="transactions" element={<TransactionsPage />} />
 				<Route path="categories" element={<CategoriesPage />} />
 				<Route path="saving-goals" element={<SavingGoalsPage />} />
 				<Route path="budgets" element={<BudgetsPage />} />
 			</Route>
 			<Route path="/" element={activeWorkspaceRedirect()} />
+			<Route path="/dashboard" element={activeWorkspaceRedirect("/dashboard")} />
 			<Route path="/transactions" element={activeWorkspaceRedirect("/transactions")} />
 			<Route path="/categories" element={activeWorkspaceRedirect("/categories")} />
 			<Route path="/saving-goals" element={activeWorkspaceRedirect("/saving-goals")} />

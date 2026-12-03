@@ -31,7 +31,9 @@ export function WorkspacePage() {
 		try {
 			await remove(workspace.id, workspace.rowVersion);
 			if (personalWorkspace) {
-				navigate(`/workspaces/${personalWorkspace.id}`, { replace: true });
+				navigate(`/workspaces/${personalWorkspace.id}/dashboard`, {
+				replace: true,
+			});
 			}
 		} catch (e) {
 			setActionError(getFriendlyErrorMessage(e));

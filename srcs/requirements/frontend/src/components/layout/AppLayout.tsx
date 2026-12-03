@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
 const WORKSPACE_NAV_ITEMS = [
+	{ path: "dashboard", label: "Dashboard" },
 	{ path: "transactions", label: "Transactions" },
 	{ path: "categories", label: "Categories" },
 	{ path: "saving-goals", label: "Saving goals" },
@@ -24,15 +25,22 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 		? WORKSPACE_NAV_ITEMS.map((item) => ({
 				to: `/workspaces/${workspaceId}/${item.path}`,
 				label: item.label,
+				end: false,
 			}))
 		: [];
 	const navItems = [
 		...workspaceNavItems,
 		...(workspaceId
-			? [{ to: `/workspaces/${workspaceId}`, label: "Workspace details" }]
+			? [
+					{
+						to: `/workspaces/${workspaceId}`,
+						label: "Workspace details",
+						end: true,
+					},
+				]
 			: []),
-		{ to: "/notifications", label: "Notifications" },
-		{ to: "/invitations", label: "Invitations" },
+		{ to: "/notifications", label: "Notifications", end: false },
+		{ to: "/invitations", label: "Invitations", end: false },
 	];
 
 	return (
@@ -44,6 +52,7 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 					<NavLink
 						key={item.to}
 						to={item.to}
+						end={item.end}
 						style={({ isActive }) => ({
 							marginRight: "1rem",
 							fontWeight: isActive ? "bold" : "normal",
