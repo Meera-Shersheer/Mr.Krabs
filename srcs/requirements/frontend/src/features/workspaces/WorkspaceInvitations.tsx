@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { formatDateTime } from "../../lib/format";
-import { useWorkspace } from "./WorkspaceContext";
 import { useWorkspaceInvitations } from "./useWorkspaceInvitations";
 import type { Workspace } from "./types";
 
 export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
-	const { refresh: refreshWorkspaces } = useWorkspace();
 	const canManage = workspace.type === "Organization" && workspace.isOwner;
-	const { received, sent, isLoading, error, invite, accept, decline, cancel } =
+	const { sent, isLoading, error, invite, cancel } =
 		useWorkspaceInvitations(workspace.id, canManage);
 
 	const [email, setEmail] = useState("");
@@ -30,47 +28,12 @@ export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 		if (ok) setEmail("");
 	};
 
-	const handleAccept = async (id: number, rowVersion: string) => {
-		const ok = await accept(id, rowVersion);
-		// Accepting adds the workspace to the user's list.
-		if (ok) await refreshWorkspaces();
-	};
-
 	return (
 		<section>
 			<h3>Invitations</h3>
 
 			{isLoading && <p>Loading invitations...</p>}
 			{error && <p style={{ color: "red" }}>{error}</p>}
-
-			<h4>Received</h4>
-			{received.length === 0 && !isLoading && <p>No invitations received.</p>}
-			<ul>
-				{received.map((invitation) => (
-					<li key={invitation.id}>
-						{invitation.workspaceName} — invited by{" "}
-						{invitation.inviterName || "a member"} — {invitation.status} —{" "}
-						{formatDateTime(invitation.createdAt)}
-						{invitation.status === "Pending" && (
-							<>
-								{" "}
-								<button
-									type="button"
-									onClick={() => handleAccept(invitation.id, invitation.rowVersion)}
-								>
-									Accept
-								</button>
-								<button
-									type="button"
-									onClick={() => decline(invitation.id, invitation.rowVersion)}
-								>
-									Decline
-								</button>
-							</>
-						)}
-					</li>
-				))}
-			</ul>
 
 			{canManage && (
 				<>

@@ -7,6 +7,7 @@ import { SignUpPage } from "./features/auth/SignUpPage";
 import { BudgetsPage } from "./features/budgets/BudgetsPage";
 import { CategoriesPage } from "./features/categories/CategoriesPage";
 import { NotificationBell } from "./features/notifications/NotificationBell";
+import { InvitationsPage } from "./features/notifications/InvitationsPage";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { SavingGoalsPage } from "./features/savingGoals/SavingGoalsPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
@@ -79,6 +80,7 @@ function App() {
 			<Route element={<AppLayout header={header} workspaceId={workspace?.id} />}>
 				<Route path="/workspaces" element={personalWorkspaceRedirect()} />
 				<Route path="/notifications" element={<NotificationsPage />} />
+				<Route path="/invitations" element={<InvitationsPage />} />
 			</Route>
 			<Route
 				path="/workspaces/:workspaceId"

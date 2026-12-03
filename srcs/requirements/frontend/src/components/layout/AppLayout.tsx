@@ -32,6 +32,7 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 			? [{ to: `/workspaces/${workspaceId}`, label: "Workspace details" }]
 			: []),
 		{ to: "/notifications", label: "Notifications" },
+		{ to: "/invitations", label: "Invitations" },
 	];
 
 	return (

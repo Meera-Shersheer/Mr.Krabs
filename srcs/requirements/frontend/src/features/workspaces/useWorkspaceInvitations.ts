@@ -13,7 +13,8 @@ import type { WorkspaceInvitation } from "./types";
  */
 export function useWorkspaceInvitations(
 	workspaceId: number | null,
-	canManageSent: boolean
+	canManageSent: boolean,
+	includeReceived = false
 ) {
 	const [received, setReceived] = useState<WorkspaceInvitation[]>([]);
 	const [sent, setSent] = useState<WorkspaceInvitation[]>([]);
@@ -21,12 +22,15 @@ export function useWorkspaceInvitations(
 	const [error, setError] = useState<string | null>(null);
 
 	const refreshReceived = useCallback(async () => {
+		if (!includeReceived) {
+			return;
+		}
 		try {
 			setReceived(await workspaceInvitationService.getReceived());
 		} catch (e) {
 			setError(getFriendlyErrorMessage(e));
 		}
-	}, []);
+	}, [includeReceived]);
 
 	const refreshSent = useCallback(async () => {
 		if (workspaceId == null || !canManageSent) {
@@ -68,6 +72,7 @@ export function useWorkspaceInvitations(
 	};
 
 	const accept = async (id: number, rowVersion: string): Promise<boolean> => {
+		if (!includeReceived) return false;
 		setError(null);
 		try {
 			await workspaceInvitationService.accept(id, rowVersion);
@@ -81,6 +86,7 @@ export function useWorkspaceInvitations(
 	};
 
 	const decline = async (id: number, rowVersion: string): Promise<boolean> => {
+		if (!includeReceived) return false;
 		setError(null);
 		try {
 			await workspaceInvitationService.decline(id, rowVersion);
