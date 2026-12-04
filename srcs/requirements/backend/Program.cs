@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using backend.Data;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using backend.Services;
 
@@ -56,6 +57,10 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
 
+builder.Services.AddScoped<HashedRecoveryCodeUserStore>();
+builder.Services.AddScoped<IUserStore<ApplicationUser>>(services =>
+    services.GetRequiredService<HashedRecoveryCodeUserStore>());
+
 builder.Services.AddOptions<RefreshTokenOptions>()
     .BindConfiguration("Jwt")
     .Validate(options => options.RefreshTokenValidityInDays > 0 &&
@@ -69,7 +74,16 @@ builder.Services.AddControllers();
 builder.Services.AddAuthorization();
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
+    });
+    options.OperationFilter<BearerSwaggerOperationFilter>();
+});
 
 builder.Services.AddAuthentication(options =>
 {
@@ -112,6 +126,9 @@ using (var scope = app.Services.CreateScope())
             }
         }
     }
+
+    var recoveryStore = scope.ServiceProvider.GetRequiredService<HashedRecoveryCodeUserStore>();
+    await recoveryStore.HashExistingRecoveryCodesAsync();
 }
 
 app.UseCors("Frontend");

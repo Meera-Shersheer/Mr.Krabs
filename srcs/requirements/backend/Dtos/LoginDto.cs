@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace backend.Dtos;
 //  coming from the frontend 
-public class LoginDto
+public class LoginDto : TwoFactorProofDto
 {
     [Required]
     [EmailAddress]

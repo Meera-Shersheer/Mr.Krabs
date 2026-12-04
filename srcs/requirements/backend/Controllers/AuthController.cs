@@ -21,7 +21,7 @@ namespace fintracker.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 
-public class AuthController : ControllerBase
+public partial class AuthController : ControllerBase
 {
 	private readonly UserManager<ApplicationUser> _userManager;
 	private readonly AppDbContext _db;
@@ -186,6 +186,8 @@ public class AuthController : ControllerBase
 	}
 
 	[HttpPost("login")]
+	[ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+	[ProducesResponseType<TwoFactorRequiredResponse>(StatusCodes.Status202Accepted)]
 	public async Task<IActionResult> Login([FromBody] LoginDto request)
 	{
 		var user = await _userManager.FindByEmailAsync(request.Email);
@@ -197,21 +199,37 @@ public class AuthController : ControllerBase
 
 		if (!await _userManager.CheckPasswordAsync(user, request.Password))
 		{
-			var failedAttempt = await _userManager.AccessFailedAsync(user);
-			return failedAttempt.Succeeded
-				? InvalidCredentials()
-				: IdentityFailure("record failed sign-in", failedAttempt);
-		}
-
-		var resetCount = await _userManager.ResetAccessFailedCountAsync(user);
-		if (!resetCount.Succeeded)
-		{
-			return IdentityFailure("reset sign-in failure count", resetCount);
+			return await RecordFailedLoginAsync(user);
 		}
 
 		if (!user.EmailConfirmed)
 		{
 			return StatusCode(403, new { message = "Please confirm your email before logging in." });
+		}
+
+		// A correct password alone must not reset failures or issue tokens for a 2FA account.
+		if (user.TwoFactorEnabled)
+		{
+			return await CompleteTwoFactorLoginAsync(user, request);
+		}
+
+		return await CompleteLoginAsync(user);
+	}
+
+	private async Task<IActionResult> RecordFailedLoginAsync(ApplicationUser user)
+	{
+		var failedAttempt = await _userManager.AccessFailedAsync(user);
+		return failedAttempt.Succeeded || IsConcurrencyFailure(failedAttempt)
+			? InvalidCredentials()
+			: IdentityFailure("record failed sign-in", failedAttempt);
+	}
+
+	private async Task<IActionResult> CompleteLoginAsync(ApplicationUser user)
+	{
+		var resetCount = await _userManager.ResetAccessFailedCountAsync(user);
+		if (!resetCount.Succeeded)
+		{
+			return IdentityFailure("reset sign-in failure count", resetCount);
 		}
 
 		var (response, result) = await IssueSessionAsync(user);
