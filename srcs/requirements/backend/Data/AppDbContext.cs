@@ -32,6 +32,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     // public DbSet<UserSavingGoal> UserSavingGoals { get; set; }
     // public DbSet<Notification> Notifications { get; set; }
 
+    // Model: EF Core's representation of your application's database structure.
+    // You generally don't call this method yourself.
+    // You override it so EF Core can call your version at the appropriate time.
+    // Think of this method as a configuration tool that EF Core gives you while it is constructing its model.
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // The keyword base means refer to the parent-class implementation.
+        // The child has added behavior while preserving the parent's behavior.
+        base.OnModelCreating(modelBuilder);
+
+
+        // Configure the Amount column.
+        modelBuilder.Entity<Transaction>()
+            .Property(t => t.Amount)
+            .HasPrecision(18, 2);
+    }
+
 }
 
 // Method provided by DbSet:
