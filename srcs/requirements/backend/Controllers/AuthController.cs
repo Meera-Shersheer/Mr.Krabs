@@ -224,8 +224,17 @@ public partial class AuthController : ControllerBase
 			: IdentityFailure("record failed sign-in", failedAttempt);
 	}
 
-	private async Task<IActionResult> CompleteLoginAsync(ApplicationUser user)
+	private async Task<IActionResult> CompleteLoginAsync(ApplicationUser user, UserLoginInfo? externalLogin = null)
 	{
+		if (externalLogin != null)
+		{
+			var link = await _userManager.AddLoginAsync(user, externalLogin);
+			if (!link.Succeeded)
+			{
+				return IdentityFailure("link external login", link);
+			}
+		}
+
 		var resetCount = await _userManager.ResetAccessFailedCountAsync(user);
 		if (!resetCount.Succeeded)
 		{

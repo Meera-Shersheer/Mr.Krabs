@@ -85,7 +85,7 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<BearerSwaggerOperationFilter>();
 });
 
-builder.Services.AddAuthentication(options =>
+var authentication = builder.Services.AddAuthentication(options =>
 {
 	options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
 	options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -103,6 +103,10 @@ builder.Services.AddAuthentication(options =>
 		IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
 	};
 });
+
+var google = GoogleSignInOptions.Read(builder.Configuration);
+builder.Services.AddSingleton(google);
+google.Configure(authentication);
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
@@ -135,6 +139,7 @@ app.UseCors("Frontend");
 
 app.UseSwagger();
 app.UseSwaggerUI();
+google.UsePublicOrigin(app);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

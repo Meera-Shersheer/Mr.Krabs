@@ -146,7 +146,8 @@ public partial class AuthController
 		return NoContent();
 	}
 
-	private async Task<IActionResult> CompleteTwoFactorLoginAsync(ApplicationUser user, LoginDto request)
+	private async Task<IActionResult> CompleteTwoFactorLoginAsync(
+		ApplicationUser user, TwoFactorProofDto request, UserLoginInfo? externalLogin = null)
 	{
 		if (request.TwoFactorCode == null && request.RecoveryCode == null)
 		{
@@ -161,7 +162,7 @@ public partial class AuthController
 			return await RejectSecondFactorAsync(user, proof, transaction);
 		}
 
-		var result = await CompleteLoginAsync(user);
+		var result = await CompleteLoginAsync(user, externalLogin);
 		if (result is OkObjectResult)
 		{
 			await transaction.CommitAsync(HttpContext.RequestAborted);
