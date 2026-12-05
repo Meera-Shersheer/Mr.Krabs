@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/http";
@@ -41,8 +41,6 @@ export function GoogleCallbackPage() {
 
     return null;
   });
-  // Prevent duplicate completion requests during React Strict Mode.
-  const started = useRef(false);
 
   const completeGoogle = useCallback(async (dto: GoogleLoginDto) => {
     try {
@@ -90,17 +88,14 @@ export function GoogleCallbackPage() {
 
   // Complete Google authentication when the backend redirects here.
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-  
     if (oauth !== "google") {
       return;
     }
-  
+
     const timeoutId = window.setTimeout(() => {
       void completeGoogle({});
     }, 0);
-  
+
     return () => {
       window.clearTimeout(timeoutId);
     };
