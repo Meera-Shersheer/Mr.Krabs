@@ -1,7 +1,9 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { authService } from "./authService";
 import { tokenStorage } from "./tokenStorage";
+import { AuthContext } from "./authContext";
+import type { User } from "./authContext";
 import type {
   AuthResponse,
   LoginDto,
@@ -9,17 +11,6 @@ import type {
   CreateUserDto,
 } from "./types";
 
-type User = Omit<AuthResponse, "token" | "refreshToken">;
-
-interface AuthContextValue {
-  user: User | null;
-  login: (dto: LoginDto) => Promise<LoginResponse>;
-  register: (dto: CreateUserDto) => Promise<string>;
-  logout: () => Promise<void>;
-  completeExternalLogin: (response: AuthResponse) => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 const USER_KEY = "user";
 
@@ -116,14 +107,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         completeExternalLogin: saveSession, }} > {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside <AuthProvider>");
-  }
-
-  return context;
 }

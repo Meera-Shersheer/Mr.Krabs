@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/http";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "./useAuth";
 import { authService } from "./authService";
 import type { GoogleLoginDto } from "./types";
 
@@ -16,8 +16,6 @@ export function GoogleCallbackPage() {
 
   const oauth = searchParams.get("oauth");
 
-  const [stage, setStage] = useState<CallbackStage>("loading");
-  const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const [linkPassword, setLinkPassword] = useState("");
@@ -25,13 +23,28 @@ export function GoogleCallbackPage() {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
+
+  const [stage, setStage] = useState<CallbackStage>(() => {
+    if (oauth === "error") return "error";
+    if (oauth !== "google") return "error";
+    return "loading";
+  });
+
+  const [error, setError] = useState<string | null>(() => {
+    if (oauth === "error") {
+      return "Google sign-in was cancelled or failed. Please try again.";
+    }
+
+    if (oauth !== "google") {
+      return "Invalid Google authentication callback.";
+    }
+
+    return null;
+  });
   // Prevent duplicate completion requests during React Strict Mode.
   const started = useRef(false);
 
   const completeGoogle = useCallback(async (dto: GoogleLoginDto) => {
-    setIsSaving(true);
-    setError(null);
-
     try {
       const response = await authService.googleComplete(dto);
 
@@ -79,22 +92,19 @@ export function GoogleCallbackPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-
-    if (oauth === "error") {
-      setStage("error");
-      setError("Google sign-in was cancelled or failed. Please try again.");
-      return;
-    }
-
+  
     if (oauth !== "google") {
-      setStage("error");
-      setError("Invalid Google authentication callback.");
       return;
     }
-
-    void completeGoogle({});
+  
+    const timeoutId = window.setTimeout(() => {
+      void completeGoogle({});
+    }, 0);
+  
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
   }, [oauth, completeGoogle]);
-
 
 	const handleLinkSubmit = (e: FormEvent) => {
 		e.preventDefault();
@@ -103,7 +113,9 @@ export function GoogleCallbackPage() {
 			setError("Please enter your existing account password.");
 			return;
 		}
-		void completeGoogle({ password: linkPassword });
+		setError(null);
+    setIsSaving(true);
+    void completeGoogle({ password: linkPassword });
 	};
 
   const handleTwoFactorSubmit = (e: FormEvent) => {
@@ -119,6 +131,8 @@ export function GoogleCallbackPage() {
           : "Please enter your authenticator code.");
       return;
     }
+    setError(null);
+    setIsSaving(true);
 
     void completeGoogle({
       ...(linkPassword ? { password: linkPassword } : {}),

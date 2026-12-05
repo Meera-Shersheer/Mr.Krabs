@@ -1,6 +1,6 @@
 
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
-import { useAuth } from "./features/auth/AuthContext";
+import { useAuth } from "./features/auth/useAuth";
 import { AppLayout } from "./components/layout/AppLayout";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
