@@ -1,5 +1,6 @@
 import { http } from "../../api/http";
-import type { CreateUserDto, LoginDto, AuthResponse, RegisterResponse } from "./types";
+import type { CreateUserDto, LoginDto, AuthResponse, RegisterResponse, ConfirmEmailResponse,
+              ResendConfirmationResponse, } from "./types";
 
 export const authService = {
   register: (dto: CreateUserDto) =>
@@ -12,5 +13,17 @@ export const authService = {
     http<AuthResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify(dto),
+    }),
+    
+  confirmEmail: (userId: string, token: string) =>
+    http<ConfirmEmailResponse>("/auth/confirm-email", {
+      method: "POST",
+      body: JSON.stringify({ userId, token }),
+    }),
+
+  resendConfirmation: (email: string) =>
+    http<ResendConfirmationResponse>("/auth/resend-confirmation", {
+      method: "POST",
+      body: JSON.stringify({ email }),
     }),
 };

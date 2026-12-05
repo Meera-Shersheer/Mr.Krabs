@@ -21,3 +21,11 @@ export interface AuthResponse {
 export interface RegisterResponse {
   message: string;
 }
+
+export interface ConfirmEmailResponse {
+  message: string;
+}
+
+export interface ResendConfirmationResponse {
+  message: string;
+}

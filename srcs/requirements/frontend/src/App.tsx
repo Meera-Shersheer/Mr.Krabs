@@ -5,6 +5,7 @@ import { AppLayout } from "./components/layout/AppLayout";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
 import { TransactionsPage } from "./features/transactions/TransactionsPage";
+import { ConfirmEmailPage } from "./features/auth/ConfirmEmailPage";
 
 function GuestRoute() {
   const { user } = useAuth();
@@ -22,6 +23,8 @@ function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
+        <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+        
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />

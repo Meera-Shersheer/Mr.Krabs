@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthContext";
+import { authService } from "./authService";
 
 export function SignUpPage() {
   const { register } = useAuth();
@@ -11,6 +12,10 @@ export function SignUpPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,17 +31,17 @@ export function SignUpPage() {
       setError("Password must be at least 8 characters.");
       return;
     }
-    
+
     if (!/[a-z]/.test(password)) {
       setError("Password must contain at least one lowercase letter.");
       return;
     }
-    
+
     if (!/[A-Z]/.test(password)) {
       setError("Password must contain at least one uppercase letter.");
       return;
     }
-    
+
     if (!/[^a-zA-Z0-9]/.test(password)) {
       setError("Password must contain at least one special character.");
       return;
@@ -58,17 +63,64 @@ export function SignUpPage() {
     }
   };
 
+  const handleResendConfirmation = async () => {
+    setIsResending(true);
+    setResendMessage(null);
+    setError(null);
+
+    try {
+      const response = await authService.resendConfirmation(email.trim());
+      setResendMessage(response.message);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to resend confirmation email. Please try again."
+      );
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+
+
+
+
   return (
     <>
       {success ? (
-      <div>
-        <h2>Account created</h2>
-        <p>{success}</p>
-        <p>
-          Already confirmed your email? <Link to="/login">Log in</Link>
-        </p>
-      </div>
-    ) : (
+        <div>
+            <h2>Account created</h2>
+              
+            <p>{success}</p>
+              
+            <p>
+              We've sent a confirmation email to <strong>{email}</strong>.
+              Please check your inbox and follow the instructions in the email
+              before logging in.
+            </p>
+              
+            <p>
+              Didn't receive the email?
+            </p>
+              
+            <button
+              type="button"
+              onClick={handleResendConfirmation}
+              disabled={isResending}
+            >
+              {isResending ? "Sending..." : "Resend confirmation email"}
+            </button>
+              
+            {resendMessage && <p>{resendMessage}</p>}
+              
+            {error && <p style={{ color: "red" }}>{error}</p>}
+              
+            <p>
+              Already confirmed your email? <Link to="/login">Log in</Link>
+            </p>
+          </div>
+        ) : (
       <>
         <form onSubmit={handleSubmit}>
           <h2>Sign up</h2>

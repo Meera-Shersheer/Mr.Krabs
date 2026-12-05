@@ -38,14 +38,29 @@ export async function http<T>(path: string, options: RequestInit = {}): Promise<
 
 		const errorData = await res.json().catch(() => null);
 
-		// Extract standard .NET error fields, checking for both camelCase and PascalCase
-		const errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
-		const errorDetails = errorData?.details ?? errorData?.Details ?? null;
+		// // Extract standard .NET error fields, checking for both camelCase and PascalCase
+		// const errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
+		// const errorDetails = errorData?.details ?? errorData?.Details ?? null;
 
+		const errorMessage =
+		  errorData?.message ??
+		  errorData?.Message ??
+		  errorData?.detail ??
+		  errorData?.Detail ??
+		  errorData?.title ??
+		  errorData?.Title ??
+		  res.statusText ??
+		  "Something went wrong.";
+			
+		const fieldErrors =
+		  errorData?.errors ??
+		  errorData?.Errors ??
+		  undefined;
+			
 		throw new ApiError(
-			res.status,
-			errorMessage,
-			errorDetails
+		  res.status,
+		  errorMessage,
+		  fieldErrors
 		);
 	}
 
