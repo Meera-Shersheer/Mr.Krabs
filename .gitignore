@@ -11,3 +11,4 @@ srcs/.env
 **/.env.example
 **/appsettings.json
 .env.example
+env.example

@@ -2,13 +2,13 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { authService } from "./authService";
 import { tokenStorage } from "./tokenStorage";
-import type { AuthResponse, LoginDto, CreateUserDto } from "./types";
+import type { AuthResponse, LoginDto, LoginResponse, CreateUserDto } from "./types";
 
 type User = Omit<AuthResponse, "token">;
 
 interface AuthContextValue {
   user: User | null;
-  login: (dto: LoginDto) => Promise<void>;
+  login: (dto: LoginDto) => Promise<LoginResponse>;
   register: (dto: CreateUserDto) => Promise<string>;
   logout: () => void;
 }
@@ -37,9 +37,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userInfo);
   };
 
-  const login = async (dto: LoginDto) => {
+  const login = async (dto: LoginDto): Promise<LoginResponse> => {
     const response = await authService.login(dto);
-    saveSession(response);
+  
+    if ("token" in response) {
+      saveSession(response);
+    }
+  
+    return response;
   };
 
   const register = async (dto: CreateUserDto) => {

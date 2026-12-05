@@ -1,6 +1,17 @@
 import { http } from "../../api/http";
-import type { CreateUserDto, LoginDto, AuthResponse, RegisterResponse, ConfirmEmailResponse,
-              ResendConfirmationResponse, } from "./types";
+import type {
+  CreateUserDto,
+  LoginDto,
+  AuthResponse,
+  RegisterResponse,
+  ConfirmEmailResponse,
+  ResendConfirmationResponse,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  PasswordResetResponse,
+  LoginResponse,
+} from "./types";
+
 
 export const authService = {
   register: (dto: CreateUserDto) =>
@@ -10,7 +21,7 @@ export const authService = {
     }),
 
   login: (dto: LoginDto) =>
-    http<AuthResponse>("/auth/login", {
+    http<LoginResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify(dto),
     }),
@@ -26,4 +37,15 @@ export const authService = {
       method: "POST",
       body: JSON.stringify({ email }),
     }),
+  forgotPassword: (dto: ForgotPasswordDto) =>
+    http<PasswordResetResponse>("/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify(dto),
+  }),
+
+  resetPassword: (dto: ResetPasswordDto) =>
+    http<PasswordResetResponse>("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify(dto),
+  }),
 };

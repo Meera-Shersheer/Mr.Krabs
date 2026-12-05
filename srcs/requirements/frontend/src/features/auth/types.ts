@@ -8,6 +8,8 @@ export interface CreateUserDto {
 export interface LoginDto {
   email: string;
   password: string;
+  twoFactorCode?: string;
+  recoveryCode?: string;
 }
 
 // Backend: AuthResponseDto (what the backend sends back)
@@ -29,3 +31,24 @@ export interface ConfirmEmailResponse {
 export interface ResendConfirmationResponse {
   message: string;
 }
+
+export interface ForgotPasswordDto {
+  email: string;
+}
+
+export interface ResetPasswordDto {
+  email: string;
+  token: string;
+  newPassword: string;
+}
+
+export interface PasswordResetResponse {
+  message: string;
+}
+
+export interface TwoFactorRequiredResponse {
+  requiresTwoFactor: true;
+}
+
+
+export type LoginResponse = AuthResponse | TwoFactorRequiredResponse;
