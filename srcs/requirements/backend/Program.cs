@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Models;
-// using backend.Hubs;
+using backend.Hubs;
+using backend.Services;
 
 
 // builder is the object used to configure and prepare the application.
@@ -51,6 +52,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddSingleton<ConnectionTracker>();		
+
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
 	options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // Lock out for 15 mins
@@ -77,6 +80,25 @@ builder.Services.AddAuthentication(options =>
 	};
 });
 
+
+// for sondos to check if the user is authenticated when using SignalR, we need to add this code below
+// options.Events = new JwtBearerEvents
+// {
+//     OnMessageReceived = context =>
+//     {
+//         var accessToken = context.Request.Query["access_token"];
+//         var path = context.HttpContext.Request.Path;
+
+//         if (!string.IsNull.Empty(accessToken) &&
+//             path.StartsWithSegments("/hubs/financial-tracker"))
+//         {
+//             context.Token = accessToken;
+//         }
+
+//         return Task.CompletedTask;
+//     }
+// };
+
 builder.Services.AddAuthorization();
 builder.Services.AddSwaggerGen();
 builder.Services.AddEndpointsApiExplorer();
@@ -88,7 +110,7 @@ builder.Services.AddControllers()
         );
     }); // to send enums as strings instead of int in JSON for the frontend to understand
 
-// builder.Services.AddSignalR();
+builder.Services.AddSignalR();
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
@@ -108,12 +130,11 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 // Maps your controller actions to HTTP endpoints
-// makes routes such as /api/savinggoals accessible
 app.MapControllers();
 
-// Maps your SignalR hub to a URL endpoint
-// makes /savinggoalhub accessible for SignalR connections
-// app.MapHub<SavingGoalHub>("/hubs/savinggoalhub");
+// exposes your Hub at a URL that clients can connect to
+// https://localhost/hubs/financial-tracker
+app.MapHub<FinancialTrackerHub>("/hubs/financial-tracker");
 
 app.Run();
 

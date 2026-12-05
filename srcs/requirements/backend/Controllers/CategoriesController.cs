@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.SignalR;
 using backend.Models;
 using backend.Data;
 using backend.Dtos;
-using Microsoft.Data.SqlClient;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -16,10 +18,12 @@ public class CategoriesController : ControllerBase
 {
 	private readonly AppDbContext _context;
 	private readonly UserManager<ApplicationUser> _userManager;
-	public CategoriesController(AppDbContext context, UserManager<ApplicationUser> userManager)
+	private readonly IHubContext<FinancialTrackerHub> _hubContext;
+	public CategoriesController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
 	{
 		_context = context;
 		_userManager = userManager;
+		_hubContext = hubContext;
 	}
 
     // the member of the workspace can get all the categories
@@ -147,6 +151,10 @@ public class CategoriesController : ControllerBase
         {
             return Conflict("Category already exists.");
         }
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("CategoryCreated");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");    
         var categoryDto = new CategoryDto
         {
             Id = category.Id,
@@ -226,6 +234,10 @@ public class CategoriesController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);              
         if (!await TrySaveChangesAsync())
             return Conflict("This category was modified by another request.");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("CategoryUpdated");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");                
         return NoContent();
     }
 
@@ -293,6 +305,10 @@ public class CategoriesController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);           
         if (!await TrySaveChangesAsync())
             return Conflict("This category was modified by another request.");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("CategoryDeleted");
+        await _hubContext.Clients.Group($"workspace_{workspaceId}")
+            .SendAsync("NotificationsUpdated");                
         return NoContent();      
     }    
     private async Task<bool> TrySaveChangesAsync()

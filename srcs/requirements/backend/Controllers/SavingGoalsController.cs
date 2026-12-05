@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 using backend.Data;
 using backend.Models;
 using backend.Dtos;
-// using backend.Hubs;
+using backend.Hubs;
 
 namespace backend.Controllers;
 
@@ -17,14 +17,15 @@ public class SavingGoalsController : ControllerBase
 {
 	private readonly AppDbContext _context;
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly IHubContext<FinancialTrackerHub> _hubContext;
 
 	// IHubContext allows other parts of your application, such as controllers and services, to send messages through a Hub
 	// private readonly IHubContext<SavingGoalHub> _hubContext;
-	public SavingGoalsController(AppDbContext context, UserManager<ApplicationUser> userManager) //, IHubContext<SavingGoalHub> hubContext)
+	public SavingGoalsController(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<FinancialTrackerHub> hubContext)
 	{
 		_context = context;
 		_userManager = userManager;
-		// _hubContext = hubContext;
+		_hubContext = hubContext;
 	}   
 
 	// GET api/workspaces/{workspaceId}/saving-goals
@@ -157,7 +158,12 @@ public class SavingGoalsController : ControllerBase
 				&& (sqlEx.Number == 2601 || sqlEx.Number == 2627))
 		{
 			return Conflict("Saving goal name already exists.");
-}		var savingGoalDto = new SavingGoalDto
+		}
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("SavingGoalCreated");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");
+		var savingGoalDto = new SavingGoalDto
 		{
 			Id = savingGoal.Id,
 			Name = savingGoal.Name,
@@ -250,10 +256,10 @@ public class SavingGoalsController : ControllerBase
 		{
 			return Conflict("Saving goal name already exists.");
 		}	
-		// // Notify all connections in this saving goal's group.
-		// await _hubContext.Clients
-		// 	.Group($"savinggoal_{id}")
-		// 	.SendAsync("SavingGoalUpdated");			
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("SavingGoalUpdated");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");		
 		return NoContent();
 	}
 
@@ -310,11 +316,11 @@ public class SavingGoalsController : ControllerBase
             .ToListAsync();
         _context.Notifications.AddRange(recipientNotifications);   			
         if (!await TrySaveChangesAsync())
-            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
-		// // Notify all connections in this saving goal's group.
-		// await _hubContext.Clients
-		// 	.Group($"savinggoal_{id}")
-		// 	.SendAsync("SavingGoalDeleted");		
+            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");	
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("SavingGoalDeleted");		
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");	
 		return NoContent();
 	}
 
@@ -431,7 +437,11 @@ public class SavingGoalsController : ControllerBase
             .ToListAsync();
         _context.Notifications.AddRange(recipientNotifications);   				
         if (!await TrySaveChangesAsync())
-            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");			
+            return Conflict( "The saving goal was modified by another request. Please refresh and try again.");	
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("SavingGoalContributionAdded");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");			
 		var savingGoalContributionDto = new SavingGoalContributionDto
 		{
 			Id = savingGoalContribution.Id,
@@ -440,11 +450,7 @@ public class SavingGoalsController : ControllerBase
 			CreatedByUserName = currentUser.FullName,
 			Amount = savingGoalContribution.Amount,
 			Date = savingGoalContribution.Date
-		};
-		// // Notify all connections in this saving goal's group.
-		// await _hubContext.Clients
-		// 	.Group($"savinggoal_{id}")
-		// 	.SendAsync("ContributionAdded", savingGoalContributionDto);		
+		};	
 		return CreatedAtAction(
 			nameof(GetAllSavingGoalContributions),
 			new { workspaceId = workspaceId, id = id },
@@ -508,10 +514,10 @@ public class SavingGoalsController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);  		
         if (!await TrySaveChangesAsync())
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
-		// // Notify all connections in this saving goal's group.
-		// await _hubContext.Clients
-		// 	.Group($"savinggoal_{id}")
-		// 	.SendAsync("ContributionDeleted");				
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("SavingGoalContributionDeleted");
+		await _hubContext.Clients.Group($"workspace_{workspaceId}")
+			.SendAsync("NotificationsUpdated");				
 		return NoContent();
 	}
     private async Task<bool> TrySaveChangesAsync()
