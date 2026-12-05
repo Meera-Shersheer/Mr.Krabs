@@ -10,16 +10,18 @@ export function SignUpPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const [accountCreated, setAccountCreated] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
-  const [, setAccountCreated] = useState(false);
-
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     setError(null);
     setSuccess(null);
 
@@ -28,8 +30,8 @@ export function SignUpPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (password.length < 8 || password.length > 100) {
+      setError("Password must be between 8 and 100 characters.");
       return;
     }
 
@@ -40,6 +42,11 @@ export function SignUpPage() {
 
     if (!/[A-Z]/.test(password)) {
       setError("Password must contain at least one uppercase letter.");
+      return;
+    }
+
+    if (!/[0-9]/.test(password)) {
+      setError("Password must contain at least one digit.");
       return;
     }
 
@@ -54,17 +61,26 @@ export function SignUpPage() {
     }
 
     setIsSaving(true);
+
     try {
-      const message = await register({ email: email.trim(), password });
+      const message = await register({
+        email: email.trim(),
+        password,
+      });
+
       setSuccess(message);
+      setAccountCreated(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
+        // The backend has already created the account.
         setAccountCreated(true);
         setError(
-          "Your account may have been created, but we couldn't send the confirmation email. Please try resending it."
+          "Your account was created, but we couldn't send the confirmation email. Please request another confirmation email."
         );
       } else {
-        setError(err instanceof Error ? err.message : "Something went wrong");
+        setError(
+          err instanceof Error ? err.message : "Something went wrong."
+        );
       }
     } finally {
       setIsSaving(false);
@@ -90,94 +106,90 @@ export function SignUpPage() {
     }
   };
 
+  if (accountCreated) {
+    return (
+      <div>
+        <h2>Account created</h2>
 
+        {success && <p>{success}</p>}
 
+        <p>
+          We've created an account for <strong>{email}</strong>.
+          Please confirm your email before logging in.
+        </p>
 
+        <p>
+          Didn't receive the email? You can request another confirmation
+          message below.
+        </p>
+
+        <button
+          type="button"
+          onClick={handleResendConfirmation}
+          disabled={isResending}
+        >
+          {isResending ? "Sending..." : "Resend confirmation email"}
+        </button>
+
+        {resendMessage && <p>{resendMessage}</p>}
+
+        {error && <p style={{ color: "red" }}>{error}</p>}
+
+        <p>
+          Already confirmed your email? <Link to="/login">Log in</Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>
-      {success ? (
+      <form onSubmit={handleSubmit}>
+        <h2>Sign up</h2>
+
         <div>
-            <h2>Account created</h2>
-              
-            <p>{success}</p>
-              
-            <p>
-              We've sent a confirmation email to <strong>{email}</strong>.
-              Please check your inbox and follow the instructions in the email
-              before logging in.
-            </p>
-              
-            <p>
-              Didn't receive the email?
-            </p>
-              
-            <button
-              type="button"
-              onClick={handleResendConfirmation}
-              disabled={isResending}
-            >
-              {isResending ? "Sending..." : "Resend confirmation email"}
-            </button>
-              
-            {resendMessage && <p>{resendMessage}</p>}
-              
-            {error && <p style={{ color: "red" }}>{error}</p>}
-              
-            <p>
-              Already confirmed your email? <Link to="/login">Log in</Link>
-            </p>
-          </div>
-        ) : (
-      <>
-        <form onSubmit={handleSubmit}>
-          <h2>Sign up</h2>
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
 
-          <div>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
+        <div>
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
 
-          <div>
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
+        <div>
+          <label htmlFor="confirmPassword">Confirm password</label>
+          <input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </div>
 
-          <div>
-            <label htmlFor="confirmPassword">Confirm password</label>
-            <input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-            />
-          </div>
+        {error && <p style={{ color: "red" }}>{error}</p>}
 
-          {error && <p style={{ color: "red" }}>{error}</p>}
+        <button type="submit" disabled={isSaving}>
+          {isSaving ? "Creating account..." : "Sign up"}
+        </button>
+      </form>
 
-          <button type="submit" disabled={isSaving}>
-            {isSaving ? "Creating account..." : "Sign up"}
-          </button>
-        </form>
-
-        <p>
-          Already have an account? <Link to="/login">Log in</Link>
-        </p>
-      </>
-    )}
-  </>
+      <p>
+        Already have an account? <Link to="/login">Log in</Link>
+      </p>
+    </>
   );
 }

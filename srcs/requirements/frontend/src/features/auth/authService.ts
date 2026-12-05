@@ -12,7 +12,7 @@ import type {
   GoogleLoginDto,
   GoogleCompletionResponse,
 } from "./types";
-
+import type { SessionTokens } from "./tokenStorage";
 
 export const authService = {
   register: (dto: CreateUserDto) =>
@@ -26,7 +26,7 @@ export const authService = {
       method: "POST",
       body: JSON.stringify(dto),
     }),
-    
+
   confirmEmail: (userId: string, token: string) =>
     http<ConfirmEmailResponse>("/auth/confirm-email", {
       method: "POST",
@@ -38,21 +38,32 @@ export const authService = {
       method: "POST",
       body: JSON.stringify({ email }),
     }),
+
   forgotPassword: (dto: ForgotPasswordDto) =>
     http<PasswordResetResponse>("/auth/forgot-password", {
-    method: "POST",
-    body: JSON.stringify(dto),
-  }),
+      method: "POST",
+      body: JSON.stringify(dto),
+    }),
 
   resetPassword: (dto: ResetPasswordDto) =>
     http<PasswordResetResponse>("/auth/reset-password", {
-    method: "POST",
-    body: JSON.stringify(dto),
-  }),
+      method: "POST",
+      body: JSON.stringify(dto),
+    }),
+
   googleComplete: (dto: GoogleLoginDto = {}) =>
-  http<GoogleCompletionResponse>("/auth/google/complete", {
-    method: "POST",
-    body: JSON.stringify(dto),
-    credentials: "include",
-  }),
+    http<GoogleCompletionResponse>("/auth/google/complete", {
+      method: "POST",
+      body: JSON.stringify(dto),
+      credentials: "include",
+    }),
+
+  logout: (tokens: SessionTokens) =>
+    http<void>("/auth/logout", {
+      method: "POST",
+      body: JSON.stringify({
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      }),
+    }),
 };

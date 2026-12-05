@@ -3,71 +3,183 @@ import { tokenStorage } from "../features/auth/tokenStorage";
 const BASE_URL = import.meta.env.VITE_API_URL;
 
 export class ApiError extends Error {
-	public status: number;
-	public fieldErrors?: Record<string, string[]>;
+  public status: number;
+  public fieldErrors?: Record<string, string[]>;
 
-	constructor(
-		status: number,
-		message: string,
-		fieldErrors?: Record<string, string[]>
-	) {
-		super(message);
-		this.status = status;
-		this.fieldErrors = fieldErrors;
-	}
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors?: Record<string, string[]>
+  ) {
+    super(message);
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
 }
 
-export async function http<T>(path: string, options: RequestInit = {}): Promise<T> {
-	const token = tokenStorage.get();
+type RefreshResult = "refreshed" | "invalid" | "unavailable";
 
-	const res = await fetch(`${BASE_URL}${path}`, {
-		...options,
-		headers: {
-			"Content-Type": "application/json",
-			...(token ? { Authorization: `Bearer ${token}` } : {}),
-			...options.headers,
-		},
-	});
+interface RefreshResponse {
+  token: string;
+  refreshToken: string;
+}
 
-	if (!res.ok) {
-		if (res.status === 401 && token) {
-			// the saved token is expired or invalid
-			tokenStorage.clear();
-			window.dispatchEvent(new Event("auth:logout"));
-		}
+// Public authentication endpoints should not trigger a refresh attempt.
+const NO_REFRESH_PATHS = [
+  "/auth/register",
+  "/auth/login",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/confirm-email",
+  "/auth/resend-confirmation",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/google/complete",
+];
 
-		const errorData = await res.json().catch(() => null);
+let refreshPromise: Promise<RefreshResult> | null = null;
 
-		// // Extract standard .NET error fields, checking for both camelCase and PascalCase
-		// const errorMessage = errorData?.message ?? errorData?.Message ?? res.statusText;
-		// const errorDetails = errorData?.details ?? errorData?.Details ?? null;
+function shouldSkipRefresh(path: string): boolean {
+  return NO_REFRESH_PATHS.includes(path);
+}
 
-		const errorMessage =
-		  errorData?.message ??
-		  errorData?.Message ??
-		  errorData?.detail ??
-		  errorData?.Detail ??
-		  errorData?.title ??
-		  errorData?.Title ??
-		  res.statusText ??
-		  "Something went wrong.";
-			
-		const fieldErrors =
-		  errorData?.errors ??
-		  errorData?.Errors ??
-		  undefined;
-			
-		throw new ApiError(
-		  res.status,
-		  errorMessage,
-		  fieldErrors
-		);
-	}
+async function refreshSession(): Promise<RefreshResult> {
+  const session = tokenStorage.getSession();
 
-	// 204 No Content (typical for DELETE / PUT)
-	if (res.status === 204) {
-		return undefined as T;
-	}
+  if (!session) {
+    return "invalid";
+  }
 
-	return res.json() as Promise<T>;
+  try {
+    const response = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      }),
+    });
+
+    if (!response.ok) {
+      // These responses indicate that the saved session is no longer valid.
+      if (response.status === 400 || response.status === 401) {
+        return "invalid";
+      }
+
+      // A server/network problem should not automatically destroy the session.
+      return "unavailable";
+    }
+
+    const data = (await response.json()) as RefreshResponse;
+
+    if (!data.token || !data.refreshToken) {
+      return "unavailable";
+    }
+
+    // The backend rotates both credentials.
+    tokenStorage.set(data.token, data.refreshToken);
+
+    return "refreshed";
+  } catch {
+    return "unavailable";
+  }
+}
+
+function getRefreshResult(): Promise<RefreshResult> {
+  if (!refreshPromise) {
+    refreshPromise = refreshSession().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
+async function sendRequest(
+  path: string,
+  options: RequestInit,
+  token: string | null
+): Promise<Response> {
+  const headers = new Headers(options.headers);
+
+  headers.set("Content-Type", "application/json");
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    headers.delete("Authorization");
+  }
+
+  return fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+}
+
+async function parseError(response: Response): Promise<ApiError> {
+  const errorData = await response.json().catch(() => null);
+
+  const errorMessage =
+    errorData?.message ??
+    errorData?.Message ??
+    errorData?.detail ??
+    errorData?.Detail ??
+    errorData?.title ??
+    errorData?.Title ??
+    response.statusText ??
+    "Something went wrong.";
+
+  const fieldErrors =
+    errorData?.errors ??
+    errorData?.Errors ??
+    undefined;
+
+  return new ApiError(response.status, errorMessage, fieldErrors);
+}
+
+export async function http<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const originalToken = tokenStorage.get();
+
+  let response = await sendRequest(path, options, originalToken);
+
+  if (
+    response.status === 401 &&
+    originalToken &&
+    !shouldSkipRefresh(path)
+  ) {
+    const currentToken = tokenStorage.get();
+
+    // Another request may already have refreshed the session.
+    if (currentToken && currentToken !== originalToken) {
+      response = await sendRequest(path, options, currentToken);
+    } else {
+      const refreshResult = await getRefreshResult();
+
+      if (refreshResult === "refreshed") {
+        response = await sendRequest(
+          path,
+          options,
+          tokenStorage.get()
+        );
+      } else if (refreshResult === "invalid") {
+        tokenStorage.clear();
+        window.dispatchEvent(new Event("auth:logout"));
+      }
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseError(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json() as Promise<T>;
 }
