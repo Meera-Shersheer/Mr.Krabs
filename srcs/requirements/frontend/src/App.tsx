@@ -33,7 +33,6 @@ function App() {
           <Route path="/signup" element={<SignUpPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/auth/google/callback" element={<GoogleCallbackPage />}/>
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -43,6 +42,7 @@ function App() {
         <Route path="/" element={<Navigate to="/transactions" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
+      <Route path="/auth/google/callback" element={<GoogleCallbackPage />}/>
     </Routes>
   );
   }

@@ -18,6 +18,8 @@ export interface AuthResponse {
   id: string;
   email: string;
   username: string;
+  refreshToken: string;
+  roles: string[];
 }
 
 export interface RegisterResponse {

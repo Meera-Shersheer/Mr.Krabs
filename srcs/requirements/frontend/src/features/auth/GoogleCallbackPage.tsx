@@ -55,10 +55,21 @@ export function GoogleCallbackPage() {
         return;
       }
 
-      setStage("error");
-      setError(
-        err instanceof Error ? err.message : "Google sign-in failed."
+      const submittedCredentials = Boolean(
+        dto.password || dto.twoFactorCode || dto.recoveryCode
       );
+
+      if ( err instanceof ApiError &&
+        err.status === 401 &&
+        err.message === "Invalid credentials." &&
+        submittedCredentials) {
+        // Keep the current form visible so the user can retry.
+        setError(err.message);
+        return;
+      }
+
+      setStage("error");
+      setError( err instanceof Error ? err.message : "Google sign-in failed." );
     } finally {
       setIsSaving(false);
     }
@@ -84,16 +95,16 @@ export function GoogleCallbackPage() {
     void completeGoogle({});
   }, [oauth, completeGoogle]);
 
-  const handleLinkSubmit = (e: FormEvent) => {
-    e.preventDefault();
 
-    if (!linkPassword.trim()) {
-      setError("Please enter your existing account password.");
-      return;
-    }
+	const handleLinkSubmit = (e: FormEvent) => {
+		e.preventDefault();
 
-    void completeGoogle({ password: linkPassword });
-  };
+		if (!linkPassword.trim()) {
+			setError("Please enter your existing account password.");
+			return;
+		}
+		void completeGoogle({ password: linkPassword });
+	};
 
   const handleTwoFactorSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -103,25 +114,20 @@ export function GoogleCallbackPage() {
       : twoFactorCode.trim();
 
     if (!code) {
-      setError(
-        useRecoveryCode
+      setError( useRecoveryCode
           ? "Please enter your recovery code."
-          : "Please enter your authenticator code."
-      );
+          : "Please enter your authenticator code.");
       return;
     }
 
     void completeGoogle({
       ...(linkPassword ? { password: linkPassword } : {}),
-      ...(useRecoveryCode
-        ? { recoveryCode: code }
-        : { twoFactorCode: code }),
-    });
+      ...(useRecoveryCode ? { recoveryCode: code } : { twoFactorCode: code }),});
   };
 
   if (stage === "loading") {
     return <p>Completing Google sign-in...</p>;
-  }
+	}
 
   if (stage === "error") {
     return (
