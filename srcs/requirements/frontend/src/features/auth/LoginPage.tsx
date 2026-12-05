@@ -15,6 +15,12 @@ export function LoginPage() {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
+
+
+  const handleGoogleSignIn = () => {
+    window.location.href = `${import.meta.env.VITE_API_URL}/auth/google`;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -160,6 +166,17 @@ return (
         </button>
       )}
     </form>
+    {!requiresTwoFactor && (
+      <>
+        <div>
+          <span>Or</span>
+        </div>
+        
+        <button type="button" onClick={handleGoogleSignIn}>
+          Continue with Google
+        </button>
+      </>
+    )}
 
     <p>
       Don't have an account? <Link to="/signup">Sign up</Link>

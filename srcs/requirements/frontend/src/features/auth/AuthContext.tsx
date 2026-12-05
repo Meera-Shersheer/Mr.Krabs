@@ -11,6 +11,7 @@ interface AuthContextValue {
   login: (dto: LoginDto) => Promise<LoginResponse>;
   register: (dto: CreateUserDto) => Promise<string>;
   logout: () => void;
+  completeExternalLogin: (response: AuthResponse) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -69,8 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
-      {children}
+<AuthContext.Provider
+  value={{ user, login, register, logout, completeExternalLogin: saveSession }}>
+        {children}
     </AuthContext.Provider>
   );
 }

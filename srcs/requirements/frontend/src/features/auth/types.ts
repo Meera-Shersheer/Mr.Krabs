@@ -50,5 +50,16 @@ export interface TwoFactorRequiredResponse {
   requiresTwoFactor: true;
 }
 
-
 export type LoginResponse = AuthResponse | TwoFactorRequiredResponse;
+
+export interface GoogleLoginDto {
+  password?: string;
+  twoFactorCode?: string;
+  recoveryCode?: string;
+}
+
+export interface GoogleLinkRequiredResponse {
+  requiresAccountLink: true;
+}
+
+export type GoogleCompletionResponse =  | AuthResponse  | TwoFactorRequiredResponse  | GoogleLinkRequiredResponse;

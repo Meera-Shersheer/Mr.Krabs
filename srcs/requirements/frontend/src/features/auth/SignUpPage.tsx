@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { authService } from "./authService";
+import { ApiError } from "../../api/http";
 
 export function SignUpPage() {
   const { register } = useAuth();
@@ -14,7 +15,7 @@ export function SignUpPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [isResending, setIsResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
-
+  const [, setAccountCreated] = useState(false);
 
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,7 +58,14 @@ export function SignUpPage() {
       const message = await register({ email: email.trim(), password });
       setSuccess(message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      if (err instanceof ApiError && err.status === 503) {
+        setAccountCreated(true);
+        setError(
+          "Your account may have been created, but we couldn't send the confirmation email. Please try resending it."
+        );
+      } else {
+        setError(err instanceof Error ? err.message : "Something went wrong");
+      }
     } finally {
       setIsSaving(false);
     }

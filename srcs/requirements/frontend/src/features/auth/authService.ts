@@ -9,6 +9,8 @@ import type {
   ResetPasswordDto,
   PasswordResetResponse,
   LoginResponse,
+  GoogleLoginDto,
+  GoogleCompletionResponse,
 } from "./types";
 
 
@@ -46,5 +48,11 @@ export const authService = {
     http<PasswordResetResponse>("/auth/reset-password", {
     method: "POST",
     body: JSON.stringify(dto),
+  }),
+  googleComplete: (dto: GoogleLoginDto = {}) =>
+  http<GoogleCompletionResponse>("/auth/google/complete", {
+    method: "POST",
+    body: JSON.stringify(dto),
+    credentials: "include",
   }),
 };

@@ -8,6 +8,7 @@ import { TransactionsPage } from "./features/transactions/TransactionsPage";
 import { ConfirmEmailPage } from "./features/auth/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
+import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
 
 function GuestRoute() {
   const { user } = useAuth();
@@ -32,6 +33,7 @@ function App() {
           <Route path="/signup" element={<SignUpPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/auth/google/callback" element={<GoogleCallbackPage />}/>
         </Route>
 
         <Route element={<ProtectedRoute />}>
