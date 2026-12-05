@@ -10,6 +10,11 @@ export function LoginPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -19,10 +24,32 @@ export function LoginPage() {
       return;
     }
 
+    if (requiresTwoFactor) {
+      const code = useRecoveryCode ? recoveryCode.trim() : twoFactorCode.trim();
+
+      if (!code) {
+        setError(
+          useRecoveryCode
+            ? "Please enter your recovery code."
+            : "Please enter your authenticator code."
+        );
+        return;
+      }
+    }
+
     setIsSaving(true);
+
     try {
-      await login({ email: email.trim(), password });
-      // no redirect here: once login succeeds, `user` is set and the app switches pages (Step 7)
+      const response = await login({email: email.trim(), password,
+        ...(requiresTwoFactor ? useRecoveryCode
+            ? { recoveryCode: recoveryCode.trim() }
+            : { twoFactorCode: twoFactorCode.trim() }
+          : {}),
+      });
+
+      if ("requiresTwoFactor" in response) {
+        setRequiresTwoFactor(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -30,45 +57,116 @@ export function LoginPage() {
     }
   };
 
-  return (
-    <>
-      <form onSubmit={handleSubmit}>
-        <h2>Log in</h2>
 
-        <div>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+return (
+  <>
+    <form onSubmit={handleSubmit}>
+      <h2>Log in</h2>
 
-        <div>
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
+      {!requiresTwoFactor && (
+        <>
+          <div>
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
 
-        {error && <p style={{ color: "red" }}>{error}</p>}
+          <div>
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+        </>
+      )}
 
-        <button type="submit" disabled={isSaving}>
-          {isSaving ? "Logging in..." : "Log in"}
+      {requiresTwoFactor && (
+        <>
+          <h3>Two-factor authentication</h3>
+
+          {useRecoveryCode ? (
+            <div>
+              <label htmlFor="recoveryCode">Recovery code</label>
+              <input
+                id="recoveryCode"
+                type="text"
+                autoComplete="off"
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value)}
+              />
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="twoFactorCode">Authenticator code</label>
+              <input
+                id="twoFactorCode"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value)}
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setUseRecoveryCode(!useRecoveryCode);
+              setTwoFactorCode("");
+              setRecoveryCode("");
+              setError(null);
+            }}
+          >
+            {useRecoveryCode
+              ? "Use authenticator code instead"
+              : "Use a recovery code instead"}
+          </button>
+        </>
+      )}
+
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      <button type="submit" disabled={isSaving}>
+        {isSaving
+          ? "Please wait..."
+          : requiresTwoFactor
+            ? "Verify and log in"
+            : "Log in"}
+      </button>
+
+      {requiresTwoFactor && (
+        <button
+          type="button"
+          onClick={() => {
+            setRequiresTwoFactor(false);
+            setTwoFactorCode("");
+            setRecoveryCode("");
+            setUseRecoveryCode(false);
+            setError(null);
+          }}
+        >
+          Back to login
         </button>
-      </form>
-      <p>
-        Don't have an account? <Link to="/signup">Sign up</Link>
-      </p>
-      <p>
-        <Link to="/forgot-password">Forgot your password?</Link>
-      </p>
-    </>
-);
-}
+      )}
+    </form>
+
+    <p>
+      Don't have an account? <Link to="/signup">Sign up</Link>
+    </p>
+
+    <p>
+      <Link to="/forgot-password">Forgot your password?</Link>
+    </p>
+  </>
+);}

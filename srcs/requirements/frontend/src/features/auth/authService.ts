@@ -2,7 +2,6 @@ import { http } from "../../api/http";
 import type {
   CreateUserDto,
   LoginDto,
-  AuthResponse,
   RegisterResponse,
   ConfirmEmailResponse,
   ResendConfirmationResponse,
