@@ -41,9 +41,11 @@ export function useSavingGoals(workspaceId: number | null) {
 		refresh();
 	}, [refresh]);
 
-	useRealtimeRefresh(SAVING_GOAL_EVENTS, refresh, {
-		enabled: workspaceId != null,
-	});
+	useRealtimeRefresh(
+		[...SAVING_GOAL_EVENTS, ...SAVING_GOAL_CONTRIBUTION_EVENTS],
+		refresh,
+		{ enabled: workspaceId != null }
+	);
 
 	const create = async (dto: CreateSavingGoalDto) => {
 		if (workspaceId == null) return;
