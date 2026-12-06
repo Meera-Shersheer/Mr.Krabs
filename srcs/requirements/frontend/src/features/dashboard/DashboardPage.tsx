@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { getFriendlyErrorMessage } from "../../api/http";
+import { useRef, useState } from "react";
+import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { dashboardService } from "./dashboardService";
@@ -31,6 +31,7 @@ export function DashboardPage() {
 	const [filterError, setFilterError] = useState<string | null>(null);
 	const [downloading, setDownloading] = useState<DashboardReportFormat | null>(null);
 	const [downloadError, setDownloadError] = useState<string | null>(null);
+	const reportElement = useRef<HTMLElement | null>(null);
 	const { report, isLoading, error, refresh } = useDashboard(
 		workspaceId,
 		filters
@@ -46,6 +47,9 @@ export function DashboardPage() {
 			? categories.find((category) => category.categoryId === report.categoryId)
 					?.name ?? "Selected category"
 			: null;
+	const netChange = report
+		? report.summary.totalIncome - report.summary.totalExpenses
+		: 0;
 
 	const handleApply = (event: React.FormEvent) => {
 		event.preventDefault();
@@ -72,21 +76,38 @@ export function DashboardPage() {
 		setDownloading(format);
 		setDownloadError(null);
 		try {
-			const { blob, filename } = await dashboardService.downloadReport(
+			if (format === "pdf") {
+				if (!reportElement.current) {
+					throw new Error("The dashboard report is not ready to export.");
+				}
+				const { downloadDashboardPdf } = await import("./dashboardPdf");
+				await downloadDashboardPdf(
+					reportElement.current,
+					`dashboard-report-${report?.startDate}-${report?.endDate}.pdf`
+				);
+				return;
+			}
+
+			const { blob, filename } = await dashboardService.downloadCsv(
 				workspace.id,
-				filters,
-				format
+				filters
 			);
 			const url = URL.createObjectURL(blob);
 			const anchor = document.createElement("a");
 			anchor.href = url;
-			anchor.download = filename ?? `dashboard-report.${format}`;
+			anchor.download = filename ?? "dashboard-report.csv";
 			document.body.appendChild(anchor);
 			anchor.click();
 			anchor.remove();
 			window.setTimeout(() => URL.revokeObjectURL(url), 0);
 		} catch (e) {
-			setDownloadError(getFriendlyErrorMessage(e));
+			setDownloadError(
+				e instanceof ApiError
+					? getFriendlyErrorMessage(e)
+					: e instanceof Error
+						? e.message
+						: "Could not generate the report. Please try again."
+			);
 		} finally {
 			setDownloading(null);
 		}
@@ -165,65 +186,65 @@ export function DashboardPage() {
 
 			{report && (
 				<>
-					<h3>
-						Summary — {formatDateOnly(report.startDate)} to{" "}
-						{formatDateOnly(report.endDate)}
-					</h3>
-					{selectedCategoryName && (
-						<p>
-							Filtered by category: <strong>{selectedCategoryName}</strong>.
-							Workspace balance and savings figures cover the whole workspace.
-						</p>
-					)}
+					<section ref={reportElement} className="dashboard-report">
+						<h3>
+							Summary — {formatDateOnly(report.startDate)} to{" "}
+							{formatDateOnly(report.endDate)}
+						</h3>
+						{selectedCategoryName && (
+							<p>
+								Filtered by category: <strong>{selectedCategoryName}</strong>.
+								Workspace balance and savings figures cover the whole workspace.
+							</p>
+						)}
 
-					<dl>
-						<dt>Income</dt>
-						<dd>{formatMoney(report.income)}</dd>
-						<dt>Expenses</dt>
-						<dd>{formatMoney(report.expense)}</dd>
-						<dt>Net change</dt>
-						<dd>{formatMoney(report.netChange)}</dd>
-						<dt>Opening balance</dt>
-						<dd>{formatMoney(report.openingBalance)}</dd>
-						<dt>Closing balance</dt>
-						<dd>{formatMoney(report.balance)}</dd>
-						<dt>Workspace balance</dt>
-						<dd>{formatMoney(report.workspaceBalance)}</dd>
-						<dt>Allocated to saving goals</dt>
-						<dd>{formatMoney(report.allocatedToSavingGoals)}</dd>
-						<dt>Available to spend</dt>
-						<dd>{formatMoney(report.availableToSpend)}</dd>
-					</dl>
+						<dl>
+							<dt>Income</dt>
+							<dd>{formatMoney(report.summary.totalIncome)}</dd>
+							<dt>Expenses</dt>
+							<dd>{formatMoney(report.summary.totalExpenses)}</dd>
+							<dt>Net change</dt>
+							<dd>{formatMoney(netChange)}</dd>
+							<dt>Workspace balance</dt>
+							<dd>{formatMoney(report.summary.totalBalance)}</dd>
+							<dt>Allocated to saving goals</dt>
+							<dd>{formatMoney(report.summary.totalSavings)}</dd>
+							<dt>Available to spend</dt>
+							<dd>{formatMoney(report.summary.availableToSpend)}</dd>
+						</dl>
 
-					<IncomeExpenseChart
-						periods={report.incomeVsExpenses}
-						granularity={report.granularity}
-					/>
-					<RunningBalanceChart points={report.runningBalance} />
-					<ExpensesByCategoryChart categories={report.expensesByCategory} />
+						<IncomeExpenseChart
+							periods={report.charts.incomeVsExpenses}
+							granularity={report.granularity}
+						/>
+						<RunningBalanceChart points={report.charts.runningBalance} />
+						<ExpensesByCategoryChart
+							categories={report.charts.expensesByCategory}
+						/>
 
-					<h3>Activity insights</h3>
-					<ul>
-						<li>
-							Top spending category:{" "}
-							{report.activityInsights.topSpendingCategory
-								? `${report.activityInsights.topSpendingCategory.name} — ${formatMoney(
-										report.activityInsights.topSpendingCategory.expense
-									)} (${report.activityInsights.topSpendingCategory.percentage}%)`
-								: "None"}
-						</li>
-						<li>
-							Completed saving goals:{" "}
-							{report.activityInsights.completedSavingGoals}
-						</li>
-						<li>
-							Active saving goals:{" "}
-							{report.activityInsights.activeSavingGoals}
-						</li>
-						<li>Budgets on track: {report.activityInsights.budgetsOnTrack}</li>
-						<li>Transactions: {report.activityInsights.transactionCount}</li>
-						<li>Categories: {report.activityInsights.categoryCount}</li>
-					</ul>
+						<h3>Activity insights</h3>
+						<ul>
+							<li>
+								Top spending category:{" "}
+								{report.activityInsights.topSpendingCategory
+									? `${report.activityInsights.topSpendingCategory.name} — ${formatMoney(
+											report.activityInsights.topSpendingCategory.expense
+										)} (${report.activityInsights.topSpendingCategory.percentage}%)`
+									: "None"}
+							</li>
+							<li>
+								Completed saving goals:{" "}
+								{report.activityInsights.completedSavingGoals}
+							</li>
+							<li>
+								Active saving goals:{" "}
+								{report.activityInsights.activeSavingGoals}
+							</li>
+							<li>Budgets on track: {report.activityInsights.budgetsOnTrack}</li>
+							<li>Transactions: {report.activityInsights.transactionCount}</li>
+							<li>Categories: {report.activityInsights.categoryCount}</li>
+						</ul>
+					</section>
 
 					<h3>Export report</h3>
 					<button

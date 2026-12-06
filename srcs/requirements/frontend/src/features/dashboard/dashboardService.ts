@@ -3,7 +3,6 @@ import { http, httpDownload } from "../../api/http";
 import type {
 	DashboardFilters,
 	DashboardReport,
-	DashboardReportFormat,
 } from "./types";
 
 const base = (workspaceId: number) => `/workspaces/${workspaceId}/dashboard`;
@@ -25,13 +24,9 @@ export const dashboardService = {
 			`${base(workspaceId)}/report?${reportParams(filters).toString()}`
 		),
 
-	downloadReport: (
-		workspaceId: number,
-		filters: DashboardFilters,
-		format: DashboardReportFormat
-	) => {
+	downloadCsv: (workspaceId: number, filters: DashboardFilters) => {
 		const params = reportParams(filters);
-		params.set("format", format);
+		params.set("format", "csv");
 		return httpDownload(`${base(workspaceId)}/report?${params.toString()}`);
 	},
 };
