@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -25,6 +26,71 @@ public class CategoriesController : ControllerBase
 		_userManager = userManager;
 		_hubContext = hubContext;
 	}
+
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(int workspaceId, [FromQuery] string? q,
+        [FromQuery] bool? used, [FromQuery] string sort = "name",
+        [FromQuery] string direction = "asc", [FromQuery] int page = 1, [FromQuery] int pageSize = 25)
+    {
+        var term = q?.Trim();
+        if (term?.Length > 100 || !SearchValidation.IsValidPage(page, pageSize) ||
+            sort is not ("name" or "transactionCount") || direction is not ("asc" or "desc"))
+            return BadRequest("Invalid search keyword, sort, direction, page, or page size.");
+
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        // Keep membership, the result count, and the page in the same database read.
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (!await _context.Workspaces.AnyAsync(workspace => workspace.Id == workspaceId))
+            return NotFound("Workspace not found.");
+        if (!await _context.WorkspaceMembers.AnyAsync(member =>
+            member.WorkspaceId == workspaceId && member.UserId == currentUser.Id))
+            return Forbid();
+
+        var categories = _context.Categories.AsNoTracking().Where(category => category.WorkspaceId == workspaceId);
+        if (!string.IsNullOrEmpty(term))
+            categories = categories.Where(category => category.Name.Contains(term));
+
+        if (used is bool isUsed)
+        {
+            // Either reference in this workspace can mark the category as used.
+            categories = categories.Where(category =>
+                (category.Transactions.Any(row => row.WorkspaceId == workspaceId) ||
+                 category.Budgets.Any(row => row.WorkspaceId == workspaceId)) == isUsed);
+        }
+
+        // A transaction in another workspace must never affect the transaction count.
+        var query = categories.Select(category => new
+        {
+            Category = category,
+            TransactionCount = category.Transactions.Count(row => row.WorkspaceId == workspaceId)
+        });
+
+        var ordered = (sort, direction) switch
+        {
+            ("name", "desc") => query.OrderByDescending(row => row.Category.Name),
+            ("transactionCount", "asc") => query.OrderBy(row => row.TransactionCount),
+            ("transactionCount", "desc") => query.OrderByDescending(row => row.TransactionCount),
+            _ => query.OrderBy(row => row.Category.Name)
+        };
+
+        var total = await query.CountAsync();
+        var items = await ordered.ThenBy(row => row.Category.Id).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(row => new
+            {
+                row.Category.Id,
+                row.Category.Name,
+                row.Category.WorkspaceId,
+                row.Category.CreatedByUserId,
+                row.Category.RowVersion,
+                row.TransactionCount
+            }).ToListAsync();
+
+        await transaction.CommitAsync();
+        return Ok(new { page, pageSize, total, totalPages = SearchValidation.TotalPages(total, pageSize), items });
+    }
 
     // the member of the workspace can get all the categories
     // GET /api/workspaces/{workspaceId}/categories	
