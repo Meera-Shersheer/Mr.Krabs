@@ -18,12 +18,11 @@ public class DashboardController : ControllerBase
 {
 	private readonly AppDbContext _context;
 	private readonly UserManager<ApplicationUser> _userManager;
-	private readonly ILogger<DashboardController> _logger;
-	private bool IsInvalidDateRange(DateOnly? startDate, DateOnly? endDate)
+
+	public DashboardController(AppDbContext context, UserManager<ApplicationUser> userManager)
 	{
-		return startDate.HasValue &&
-			endDate.HasValue &&
-			startDate.Value > endDate.Value;
+		_context = context;
+		_userManager = userManager;
 	}
 
 	private async Task<ActionResult?> CheckWorkspaceAccess(int workspaceId)
@@ -50,151 +49,16 @@ public class DashboardController : ControllerBase
 		return null;
 	}
 
-	private IQueryable<Transaction> GetFilteredTransactions(int workspaceId, TransactionType type, DateOnly? startDate, DateOnly? endDate)
-	{
-		var transactions = _context.Transactions.Where(
-			t => t.WorkspaceId == workspaceId &&
-				t.Type == type);
-
-		if (startDate.HasValue)
-			transactions = transactions.Where(t => t.Date >= startDate.Value);
-
-		if (endDate.HasValue)
-			transactions = transactions.Where(t => t.Date <= endDate.Value);
-
-		return transactions;
-	}
-	public DashboardController(AppDbContext context, UserManager<ApplicationUser> userManager,
-		ILogger<DashboardController> logger)
-	{
-		_context = context;
-		_userManager = userManager;
-		_logger = logger;
-	}
-
-	[HttpGet("income")]
-	public async Task<ActionResult<decimal>> GetIncome([FromRoute] int workspaceId,[FromQuery] DateOnly? startDate,
-		[FromQuery] DateOnly? endDate)	
-	{
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError != null)
-			return accessError;
-	
-		if (IsInvalidDateRange(startDate, endDate))
-    		return BadRequest("Start date cannot be after end date.");
-
-		var income = GetFilteredTransactions(workspaceId, TransactionType.Income, startDate, endDate);
-		var totalIncome = await income.SumAsync(t => t.Amount);
-
-		return Ok(totalIncome);
-	}
-
-	[HttpGet("expense")]
-	public  async Task<ActionResult<decimal>> GetExpenses([FromRoute] int workspaceId, [FromQuery] DateOnly? startDate, [FromQuery] DateOnly? endDate)
-	{
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError != null)
-			return accessError;
-		
-		if (IsInvalidDateRange(startDate, endDate))
-    		return BadRequest("Start date cannot be after end date.");
-		var expenses = GetFilteredTransactions(workspaceId, TransactionType.Expense, startDate, endDate);
-		var totalExpenses = await expenses.SumAsync(t => t.Amount);
-
-		return Ok(totalExpenses);
-	}
-
-	[HttpGet("balance")]
-	public async Task<ActionResult<decimal>> GetBalance([FromRoute] int workspaceId, [FromQuery] DateOnly? startDate, [FromQuery] DateOnly? endDate)
-	{
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError != null)
-			return accessError;
-
-		if (IsInvalidDateRange(startDate, endDate))
-    		return BadRequest("Start date cannot be after end date.");
-		
-		// Read both sides of the period balance in one query.
-		var transactions = WorkspaceTransactions(workspaceId)
-			.Where(row => (row.Type == TransactionType.Income || row.Type == TransactionType.Expense) &&
-				(!startDate.HasValue || row.Date >= startDate) && (!endDate.HasValue || row.Date <= endDate));
-		var balance = await transactions.SumAsync(row => row.Type == TransactionType.Income ? row.Amount : -row.Amount);
-		return Ok(balance);
-	}
-
-	[HttpGet("expenses-by-category")]
-	public async Task<IActionResult> GetExpensesByCategory([FromRoute] int workspaceId, [FromQuery] DateOnly? startDate,
-    [FromQuery] DateOnly? endDate)
-	{
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError != null)
-			return accessError;
-
-		if (IsInvalidDateRange(startDate, endDate))
-    		return BadRequest("Start date cannot be after end date.");
-		var expenses = GetFilteredTransactions(workspaceId, TransactionType.Expense, startDate, endDate);
-		var result = expenses.GroupBy(t => new
-		{
-			t.CategoryId,
-			t.Category.Name,
-			CategoryWorkspaceId = t.Category.WorkspaceId
-		})
-		.Select(g => new
-		{
-			g.Key.CategoryId,
-			CategoryName = g.Key.Name,
-			g.Key.CategoryWorkspaceId,
-			Total = g.Sum(t => t.Amount)
-		});
-
-		var categoryResult = await result.ToListAsync();
-		// Check the same rows we return so a foreign category name stays private.
-		if (categoryResult.Any(row => row.CategoryWorkspaceId != workspaceId))
-			return Conflict("A transaction references a category outside this workspace.");
-
-		return Ok(categoryResult.Select(row => new { row.CategoryId, row.CategoryName, row.Total }));
-	}
-
-	[HttpGet("expenses-over-time")]
-	public async Task<IActionResult> GetExpensesOverTime([FromRoute] int workspaceId, [FromQuery] DateOnly? startDate,[FromQuery] DateOnly? endDate)	
-	{
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError != null)
-			return accessError;
-		
-		if (IsInvalidDateRange(startDate, endDate))
-    		return BadRequest("Start date cannot be after end date.");
-		var expenses = GetFilteredTransactions(workspaceId, TransactionType.Expense, startDate, endDate);
-		var monthlyGroups = expenses.GroupBy(t => new
-		{
-			t.Date.Year,
-			t.Date.Month
-		});
-
-		var result = monthlyGroups.Select(g => new
-		{
-			Year = g.Key.Year,
-			Month = g.Key.Month,
-			Total = g.Sum(t => t.Amount)
-		});
-
-		var monthlyExpenses = await result
-			.OrderBy(x => x.Year)
-			.ThenBy(x => x.Month)
-			.ToListAsync();
-
-		return Ok(monthlyExpenses);
-	}
-
 	[HttpGet("report")]
+	[ProducesResponseType(typeof(DashboardReportDto), StatusCodes.Status200OK, "application/json")]
 	public async Task<IActionResult> GetReport(int workspaceId, [FromQuery] DateOnly? startDate,
 		[FromQuery] DateOnly? endDate, [FromQuery] int? categoryId, [FromQuery] string format = "json")
 	{
 		if (startDate is not { } start || endDate is not { } end ||
 			end.DayNumber < start.DayNumber || end.DayNumber - start.DayNumber > 3660)
 			return BadRequest("Provide an inclusive startDate and endDate in order, at most 3660 days apart.");
-		if (categoryId is <= 0 || format is not ("json" or "csv" or "pdf"))
-			return BadRequest("Provide a positive categoryId or omit it, and use format=json, csv, or pdf.");
+		if (categoryId is <= 0 || format is not ("json" or "csv"))
+			return BadRequest("Provide a positive categoryId or omit it, and use format=json or csv.");
 
 		await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 		var accessError = await CheckWorkspaceAccess(workspaceId);
@@ -256,94 +120,16 @@ public class DashboardController : ControllerBase
 		var completedGoals = goals.Count(goal => goal.Allocated >= goal.TargetAmount);
 		var insights = new DashboardInsights(spending.FirstOrDefault(row => row.Expense > 0), completedGoals,
 			goals.Count - completedGoals, budgetsOnTrack, days.Sum(row => row.TransactionCount), categories.Count);
-		var report = new DashboardReportDto(start, end, categoryId, granularity, income, expense, opening,
-			balances?.WorkspaceBalance ?? 0m, goals.Sum(goal => goal.Allocated), periods, runningBalance, spending, insights, categoryOptions);
+		var summary = new DashboardSummary(income, expense, balances?.WorkspaceBalance ?? 0m,
+			goals.Sum(goal => goal.Allocated));
+		var charts = new DashboardCharts(periods, runningBalance, spending);
+		var report = new DashboardReportDto(start, end, categoryId, granularity, summary, charts, insights, categoryOptions);
 
 		Response.Headers.CacheControl = "no-store";
 		if (format == "csv")
 			return File(DashboardReportFiles.WriteCsv(report, selectedCategoryName), "text/csv; charset=utf-8", "dashboard-report.csv");
-		if (format != "pdf")
-			return Ok(report);
 
-		try
-		{
-			return File(DashboardReportFiles.WritePdf(report, selectedCategoryName), "application/pdf", "dashboard-report.pdf");
-		}
-		catch (Exception error) when (error is QuestPDF.Drawing.Exceptions.DocumentLayoutException
-			or QuestPDF.Drawing.Exceptions.DocumentDrawingException)
-		{
-			_logger.LogWarning("Dashboard PDF rendering failed ({ErrorType}).", error.GetType().Name);
-			return Problem(statusCode: StatusCodes.Status422UnprocessableEntity,
-				title: "This report could not be rendered as PDF. The CSV format preserves its data.");
-		}
-	}
-
-	[HttpGet("saving-goals-summary")]
-	public async Task<IActionResult> GetSavingGoalsSummary(int workspaceId)
-	{
-		await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError is not null)
-			return accessError;
-
-		// This older route summarizes all recorded activity and the current saved amounts.
-		var balances = await ReadBalancesAsync(WorkspaceTransactions(workspaceId), DateOnly.MinValue, null);
-		var totalBalance = balances?.WorkspaceBalance ?? 0m;
-		var goals = await ReadGoalsAsync(workspaceId, DateOnly.MaxValue);
-		var allocatedToGoals = goals.Sum(goal => goal.Allocated);
-		await transaction.CommitAsync();
-
-		Response.Headers.CacheControl = "no-store";
-		return Ok(new { totalBalance, allocatedToGoals, availableBalance = totalBalance - allocatedToGoals });
-	}
-
-	[HttpGet("activity-insights")]
-	public async Task<IActionResult> GetInsightActivity(int workspaceId, [FromQuery] DateOnly? startDate,
-		[FromQuery] DateOnly? endDate)
-	{
-		await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-		var accessError = await CheckWorkspaceAccess(workspaceId);
-		if (accessError is not null)
-			return accessError;
-		if (IsInvalidDateRange(startDate, endDate))
-			return BadRequest("Start date cannot be after end date.");
-
-		var workspaceTransactions = WorkspaceTransactions(workspaceId);
-		var selected = workspaceTransactions.Where(row => (!startDate.HasValue || row.Date >= startDate) &&
-			(!endDate.HasValue || row.Date <= endDate));
-		if (await selected.AnyAsync(row => row.Type == TransactionType.Expense && row.Category.WorkspaceId != workspaceId))
-			return Conflict("A transaction references a category outside this workspace.");
-
-		var categories = await ReadCategoryActivityAsync(selected.Where(row => row.Type == TransactionType.Expense));
-		var top = categories.FirstOrDefault();
-		var recordedActivity = await selected.CountAsync();
-		var goals = await ReadGoalsAsync(workspaceId, DateOnly.MaxValue);
-		var totalCategories = await WorkspaceCategories(workspaceId).CountAsync();
-
-		// The older insights route checks whole budget months and current goal status.
-		var today = DateOnly.FromDateTime(DateTime.Today);
-		var firstMonth = startDate ?? endDate ?? today;
-		var monthStart = new DateOnly(firstMonth.Year, firstMonth.Month, 1);
-		var lastMonth = endDate ?? startDate ?? today;
-		var monthEnd = new DateOnly(lastMonth.Year, lastMonth.Month, DateTime.DaysInMonth(lastMonth.Year, lastMonth.Month));
-		var budgets = MonthlyBudgets(workspaceId, monthStart, monthEnd, null);
-		var totalBudgets = await budgets.CountAsync();
-		var budgetsOnTrack = await CountBudgetsOnTrackAsync(budgets,
-			workspaceTransactions.Where(row => row.Date >= monthStart && row.Date <= monthEnd));
-		await transaction.CommitAsync();
-
-		Response.Headers.CacheControl = "no-store";
-		return Ok(new
-		{
-			recordedActivity,
-			topSpendingCategory = top?.Name,
-			topSpendingAmount = top?.Expense ?? 0m,
-			completedGoals = goals.Count(goal => goal.TargetAmount > 0 && goal.Allocated >= goal.TargetAmount),
-			totalGoals = goals.Count,
-			totalCategories,
-			budgetsOnTrack,
-			totalBudgets
-		});
+		return Ok(report);
 	}
 
 	private IQueryable<Transaction> WorkspaceTransactions(int workspaceId) =>
