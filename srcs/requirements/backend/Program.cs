@@ -78,26 +78,27 @@ builder.Services.AddAuthentication(options =>
 		ValidAudience = builder.Configuration["Jwt:Audience"],
 		IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
 	};
+
+	// Browsers cannot set an Authorization header on a WebSocket handshake, so the
+	// SignalR JavaScript client sends the JWT as a query-string parameter instead.
+	// Read it here and use it as the token for hub requests only.
+	options.Events = new JwtBearerEvents
+	{
+		OnMessageReceived = context =>
+		{
+			var accessToken = context.Request.Query["access_token"];
+			var path = context.HttpContext.Request.Path;
+
+			if (!string.IsNullOrEmpty(accessToken) &&
+				path.StartsWithSegments("/hubs/financial-tracker"))
+			{
+				context.Token = accessToken;
+			}
+
+			return Task.CompletedTask;
+		}
+	};
 });
-
-
-// for sondos to check if the user is authenticated when using SignalR, we need to add this code below
-// options.Events = new JwtBearerEvents
-// {
-//     OnMessageReceived = context =>
-//     {
-//         var accessToken = context.Request.Query["access_token"];
-//         var path = context.HttpContext.Request.Path;
-
-//         if (!string.IsNull.Empty(accessToken) &&
-//             path.StartsWithSegments("/hubs/financial-tracker"))
-//         {
-//             context.Token = accessToken;
-//         }
-
-//         return Task.CompletedTask;
-//     }
-// };
 
 builder.Services.AddAuthorization();
 builder.Services.AddSwaggerGen();

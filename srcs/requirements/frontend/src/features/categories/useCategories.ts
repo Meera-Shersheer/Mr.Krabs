@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { CATEGORY_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { categoryService } from "./categoryService";
 import type { Category, CreateCategoryDto, UpdateCategoryDto } from "./types";
 
@@ -32,6 +34,10 @@ export function useCategories(workspaceId: number | null) {
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(CATEGORY_EVENTS, refresh, {
+		enabled: workspaceId != null,
+	});
 
 	const create = async (dto: CreateCategoryDto) => {
 		if (workspaceId == null) return;

@@ -17,6 +17,9 @@ import {
 	writeLastWorkspaceId,
 } from "../../lib/lastWorkspace";
 import { useAuth } from "../auth/AuthContext";
+import { WORKSPACE_LIST_EVENTS } from "../realtime/hubEvents";
+import { useHubGroup } from "../realtime/useHubGroup";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { workspaceService } from "./workspaceService";
 import type { Workspace } from "./types";
 
@@ -149,6 +152,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		? workspaces.find((item) => item.id === routeWorkspaceId) ?? null
 		: workspaces.find((item) => item.id === activeWorkspaceId) ??
 			personalWorkspace;
+
+	// Realtime: keep this connection in the active workspace group and refetch
+	// the workspace list whenever membership or a workspace itself changes.
+	useHubGroup(workspace?.id ?? null, refresh);
+	useRealtimeRefresh(WORKSPACE_LIST_EVENTS, refresh);
 
 	useEffect(() => {
 		if (

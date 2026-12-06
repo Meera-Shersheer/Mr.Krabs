@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { WORKSPACE_MEMBER_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { useWorkspace } from "./WorkspaceContext";
 import { workspaceMemberService } from "./workspaceMemberService";
 import type { WorkspaceMember } from "./types";
@@ -34,6 +36,10 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(WORKSPACE_MEMBER_EVENTS, refresh, {
+		enabled: workspaceId != null,
+	});
 
 	const transferOwnership = async (
 		userId: string,

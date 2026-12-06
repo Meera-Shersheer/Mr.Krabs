@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { TRANSACTION_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { transactionService } from "./transactionService";
 import type { Transaction, CreateTransactionDto, UpdateTransactionDto } from "./types";
 
@@ -32,6 +34,12 @@ export function useTransactions(workspaceId: number | null) {
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	// Other users' changes arrive as payload-less signals; refetch to stay in
+	// sync (and to pick up the fresh RowVersions).
+	useRealtimeRefresh(TRANSACTION_EVENTS, refresh, {
+		enabled: workspaceId != null,
+	});
 
 	const create = async (dto: CreateTransactionDto) => {
 		if (workspaceId == null) return;

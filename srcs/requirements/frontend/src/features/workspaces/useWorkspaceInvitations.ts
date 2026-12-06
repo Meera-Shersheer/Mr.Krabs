@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { INVITATION_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { workspaceInvitationService } from "./workspaceInvitationService";
 import type { WorkspaceInvitation } from "./types";
 
@@ -54,6 +56,8 @@ export function useWorkspaceInvitations(
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(INVITATION_EVENTS, refresh);
 
 	const invite = async (email: string): Promise<boolean> => {
 		if (workspaceId == null) return false;

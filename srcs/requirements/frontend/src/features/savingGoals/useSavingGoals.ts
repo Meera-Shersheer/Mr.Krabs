@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import {
+	SAVING_GOAL_CONTRIBUTION_EVENTS,
+	SAVING_GOAL_EVENTS,
+} from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { savingGoalService } from "./savingGoalService";
 import type {
 	SavingGoal,
@@ -35,6 +40,10 @@ export function useSavingGoals(workspaceId: number | null) {
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(SAVING_GOAL_EVENTS, refresh, {
+		enabled: workspaceId != null,
+	});
 
 	const create = async (dto: CreateSavingGoalDto) => {
 		if (workspaceId == null) return;
@@ -104,6 +113,10 @@ export function useSavingGoalContributions(
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(SAVING_GOAL_CONTRIBUTION_EVENTS, refresh, {
+		enabled: workspaceId != null && goalId != null,
+	});
 
 	const add = async (dto: ContributeToSavingGoalDto) => {
 		if (workspaceId == null || goalId == null) return;

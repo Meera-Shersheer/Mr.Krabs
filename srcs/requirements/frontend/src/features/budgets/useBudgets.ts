@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { BUDGET_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { budgetService } from "./budgetService";
 import type { Budget, CreateBudgetDto, UpdateBudgetDto } from "./types";
 
@@ -29,6 +31,10 @@ export function useBudgets(workspaceId: number | null) {
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(BUDGET_EVENTS, refresh, {
+		enabled: workspaceId != null,
+	});
 
 	const create = async (dto: CreateBudgetDto) => {
 		if (workspaceId == null) return;

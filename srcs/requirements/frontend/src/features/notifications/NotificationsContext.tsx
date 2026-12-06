@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { NOTIFICATION_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { notificationService } from "./notificationService";
 import type { Notification } from "./types";
 
@@ -66,6 +68,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 			setIsLoading(false);
 		}
 	}, []);
+
+	// Live updates replace the need to wait for the next poll; the interval
+	// stays as a fallback for missed events / a dropped connection.
+	useRealtimeRefresh(NOTIFICATION_EVENTS, refresh);
 
 	// Load on login (and poll while logged in); clear everything on logout.
 	useEffect(() => {

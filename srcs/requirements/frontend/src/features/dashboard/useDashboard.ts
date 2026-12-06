@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { DASHBOARD_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { dashboardService } from "./dashboardService";
 import type { DashboardFilters, DashboardReport } from "./types";
 
@@ -40,6 +42,10 @@ export function useDashboard(
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
+
+	useRealtimeRefresh(DASHBOARD_EVENTS, refresh, {
+		enabled: workspaceId != null,
+	});
 
 	return { report, isLoading, error, refresh };
 }
