@@ -27,6 +27,7 @@ public partial class AuthController : ControllerBase
 	private readonly AppDbContext _db;
 	private readonly int _refreshTokenValidityInDays;
 	private readonly IConfiguration _config;
+	private readonly IWebHostEnvironment _environment;
 	private readonly IEmailSender _emailSender;
 	private readonly ILogger<AuthController> _logger;
 
@@ -35,6 +36,7 @@ public partial class AuthController : ControllerBase
 		AppDbContext db,
 		IOptions<RefreshTokenOptions> refreshOptions,
 		IConfiguration config,
+		IWebHostEnvironment environment,
 		IEmailSender emailSender,
 		ILogger<AuthController> logger)
 	{
@@ -42,6 +44,7 @@ public partial class AuthController : ControllerBase
 		_db = db;
 		_refreshTokenValidityInDays = refreshOptions.Value.RefreshTokenValidityInDays;
 		_config = config;
+		_environment = environment;
 		_emailSender = emailSender;
 		_logger = logger;
 	}
@@ -343,17 +346,17 @@ public partial class AuthController : ControllerBase
 
 	private async Task<bool> SendConfirmationEmailAsync(ApplicationUser user)
 	{
-		var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-		var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-		var userId = HtmlEncoder.Default.Encode(user.Id);
-		var safeToken = HtmlEncoder.Default.Encode(encodedToken);
-		var htmlMessage = $$"""
-			<p>To confirm your email, submit this JSON to <code>POST /api/auth/confirm-email</code>:</p>
-			<pre>{"userId":"{{userId}}","token":"{{safeToken}}"}</pre>
-			""";
-
 		try
 		{
+			var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+			var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+			var link = HtmlEncoder.Default.Encode(BuildEmailConfirmationLink(user.Id, encodedToken));
+			var htmlMessage = $$"""
+				<p>Confirm your email address to finish setting up your Financial Tracker account.</p>
+				<p><a href="{{link}}">Confirm email address</a></p>
+				<p>If you did not request an account, you can ignore this email.</p>
+				""";
+
 			await _emailSender.SendEmailAsync(
 				user.Email!,
 				"Confirm your Financial Tracker account",
@@ -361,7 +364,7 @@ public partial class AuthController : ControllerBase
 			return true;
 		}
 		catch (Exception exception) when (
-			exception is SmtpException or InvalidOperationException or FormatException)
+			exception is SmtpException or InvalidOperationException or FormatException or ArgumentException)
 		{
 			_logger.LogError(exception, "Failed to send an email confirmation message.");
 			return false;
