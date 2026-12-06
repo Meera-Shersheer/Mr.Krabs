@@ -223,8 +223,9 @@ public class WorkspacesController : ControllerBase
         } 
         await _hubContext.Clients.Group($"workspace_{id}")
             .SendAsync("WorkspaceUpdated");
-        await _hubContext.Clients.Group($"workspace_{id}")
-            .SendAsync("NotificationsUpdated");        
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         return NoContent();            
     }
 
@@ -290,8 +291,9 @@ public class WorkspacesController : ControllerBase
         }
         await _hubContext.Clients.Group($"workspace_{id}")
             .SendAsync("WorkspaceDeleted");
-        await _hubContext.Clients.Group($"workspace_{id}")
-            .SendAsync("NotificationsUpdated");
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         foreach (var memberUserId in workspaceMemberUserIds)
         {
             foreach (var connectionId in _tracker.GetConnections(memberUserId))

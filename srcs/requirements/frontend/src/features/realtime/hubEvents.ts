@@ -27,7 +27,6 @@ export const WORKSPACE_EVENTS = [
 	"WorkspaceOwnershipUpdated",
 	"WorkspaceMemberDeleted",
 	"WorkspaceMemberLeft",
-	"NotificationsUpdated",
 ] as const;
 
 /** Sent to `Clients.User(id)` — every connection of that user, no group needed. */

@@ -190,8 +190,9 @@ public class TransactionsController : ControllerBase
 		await _context.SaveChangesAsync();
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("TransactionCreated");
-		await _hubContext.Clients.Group($"workspace_{workspaceId}")
-			.SendAsync("NotificationsUpdated");
+		await _hubContext.SendNotificationsUpdatedToUsersAsync(
+			recipientNotifications.Select(notification => notification.RecipientUserId)
+				.Append(currentUser.Id));
 		var transactionDto = new TransactionDto
 		{
 			Id = transaction.Id,
@@ -300,8 +301,9 @@ public class TransactionsController : ControllerBase
 			return Conflict("This transaction was modified by another request.");
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("TransactionUpdated");
-		await _hubContext.Clients.Group($"workspace_{workspaceId}")
-			.SendAsync("NotificationsUpdated");   		
+		await _hubContext.SendNotificationsUpdatedToUsersAsync(
+			recipientNotifications.Select(notification => notification.RecipientUserId)
+				.Append(currentUser.Id));
 		return NoContent();
 	}
 
@@ -365,8 +367,9 @@ public class TransactionsController : ControllerBase
 			return Conflict("This transaction was modified by another request.");
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("TransactionDeleted");
-		await _hubContext.Clients.Group($"workspace_{workspaceId}")
-			.SendAsync("NotificationsUpdated");	
+		await _hubContext.SendNotificationsUpdatedToUsersAsync(
+			recipientNotifications.Select(notification => notification.RecipientUserId)
+				.Append(currentUser.Id));
 		return NoContent();
 	}
     private async Task<bool> TrySaveChangesAsync()

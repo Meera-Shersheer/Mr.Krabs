@@ -204,8 +204,9 @@ public class BudgetsController : ControllerBase
         }
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("BudgetCreated");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         var amountSpent = await _context.Transactions
                 .Where(t => 
                 t.WorkspaceId == newBudget.WorkspaceId &&
@@ -322,8 +323,9 @@ public class BudgetsController : ControllerBase
         }    
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("BudgetUpdated");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");    
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         return NoContent();        
     }
 
@@ -388,8 +390,9 @@ public class BudgetsController : ControllerBase
         }
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("BudgetDeleted");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         return NoContent();        
     }
 }

@@ -58,6 +58,10 @@ def main():
         other_events = WorkspaceEvents(other, other_workspace)
         qa.check("LIVE01 Nonmembers cannot join the workspace or receive its events",
                  "error" in other_events.join(workspace)[1])
+        qa.sql(f"""
+            INSERT INTO WorkspaceMembers(WorkspaceId,UserId,Role,JoinedAt)
+            VALUES({workspace},'{other_id}',1,SYSUTCDATETIME())
+        """)
 
         root = f"/api/workspaces/{workspace}/"
         report_path = root + "dashboard/report?startDate=2025-11-01&endDate=2025-11-30"
@@ -84,8 +88,9 @@ def main():
             unrelated = other_events.drain()
             query = report_path + (f"&categoryId={selected}" if selected is not None else "")
             report_status, chart, _, _ = qa.request(query, token)
-            qa.check("LIVE" + str(number).zfill(2) + f" {event} arrives only in the affected workspace and refetch sees committed data",
+            qa.check("LIVE" + str(number).zfill(2) + f" {event} stays workspace-scoped while notification updates reach recipients outside that group",
                      local.count(event) == 1 and event not in unrelated
+                     and "NotificationsUpdated" in unrelated
                      and report_status == filter_status and refetch(chart))
             return payload
 

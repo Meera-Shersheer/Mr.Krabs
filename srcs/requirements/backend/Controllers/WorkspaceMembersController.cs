@@ -173,8 +173,9 @@ public class WorkspaceMembersController : ControllerBase
             return Conflict("Workspace ownership was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceOwnershipUpdated");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");         
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         return NoContent();   
     }
 
@@ -242,8 +243,9 @@ public class WorkspaceMembersController : ControllerBase
             return Conflict("The workspace member was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceMemberDeleted");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");   
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         var userConnectionIds = _tracker.GetConnections(userId);
         foreach (var connectionId in userConnectionIds)
         {
@@ -304,8 +306,9 @@ public class WorkspaceMembersController : ControllerBase
             return Conflict("Your workspace membership was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceMemberLeft");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");  
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         var userConnectionIds = _tracker.GetConnections(currentUser.Id);
         foreach (var connectionId in userConnectionIds)
         {

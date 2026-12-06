@@ -153,8 +153,9 @@ public class CategoriesController : ControllerBase
         }
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("CategoryCreated");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");    
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         var categoryDto = new CategoryDto
         {
             Id = category.Id,
@@ -236,8 +237,9 @@ public class CategoriesController : ControllerBase
             return Conflict("This category was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("CategoryUpdated");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");                
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         return NoContent();
     }
 
@@ -307,8 +309,9 @@ public class CategoriesController : ControllerBase
             return Conflict("This category was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("CategoryDeleted");
-        await _hubContext.Clients.Group($"workspace_{workspaceId}")
-            .SendAsync("NotificationsUpdated");                
+        await _hubContext.SendNotificationsUpdatedToUsersAsync(
+            recipientNotifications.Select(notification => notification.RecipientUserId)
+                .Append(currentUser.Id));
         return NoContent();      
     }    
     private async Task<bool> TrySaveChangesAsync()
