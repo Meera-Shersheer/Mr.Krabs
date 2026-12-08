@@ -10,3 +10,4 @@ srcs/.env
 **/frontend/.env
 **/.env.example
 **/appsettings.json
+**/settings.json
