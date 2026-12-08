@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/http";
@@ -15,6 +15,7 @@ export function GoogleCallbackPage() {
   const [searchParams] = useSearchParams();
 
   const oauth = searchParams.get("oauth");
+  const autoCompletionStarted = useRef(false);
 
   const [isSaving, setIsSaving] = useState(false);
 
@@ -88,14 +89,19 @@ export function GoogleCallbackPage() {
 
   // Complete Google authentication when the backend redirects here.
   useEffect(() => {
-    if (oauth !== "google") {
+    if (oauth !== "google" || autoCompletionStarted.current) {
       return;
     }
-
+  
     const timeoutId = window.setTimeout(() => {
+      if (autoCompletionStarted.current) {
+        return;
+      }
+    
+      autoCompletionStarted.current = true;
       void completeGoogle({});
     }, 0);
-
+  
     return () => {
       window.clearTimeout(timeoutId);
     };

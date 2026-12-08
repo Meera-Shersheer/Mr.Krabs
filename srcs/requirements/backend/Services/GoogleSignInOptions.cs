@@ -17,6 +17,7 @@ public sealed class GoogleSignInOptions
     private string? ClientSecret { get; init; }
     private string CompletionPath { get; init; } = "/swagger/index.html";
     private Uri? PublicOrigin { get; init; }
+    private Uri? CompletionOrigin { get; init; }
 
     public bool Enabled => ClientId != null;
 
@@ -53,17 +54,33 @@ public sealed class GoogleSignInOptions
             throw new InvalidOperationException("Authentication:Google:PublicOrigin must be an HTTPS origin or an HTTP loopback origin.");
         }
 
+        var configuredCompletionOrigin = section["CompletionOrigin"];
+        if (string.IsNullOrWhiteSpace(configuredCompletionOrigin) ||
+            !Uri.TryCreate(configuredCompletionOrigin, UriKind.Absolute, out var completionOrigin) ||
+            (completionOrigin.Scheme != Uri.UriSchemeHttps &&  !(completionOrigin.Scheme == Uri.UriSchemeHttp && completionOrigin.IsLoopback)) ||
+            completionOrigin.AbsolutePath != "/" || completionOrigin.UserInfo.Length > 0 ||
+            completionOrigin.Query.Length > 0 || completionOrigin.Fragment.Length > 0)
+        {
+            throw new InvalidOperationException( "Authentication:Google:CompletionOrigin must be an HTTPS origin or an HTTP loopback origin.");
+        }
+
         return new GoogleSignInOptions
         {
             ClientId = clientId,
             ClientSecret = clientSecret,
             CompletionPath = completionPath,
-            PublicOrigin = origin
+            PublicOrigin = origin,
+            CompletionOrigin = completionOrigin
         };
     }
 
-    public string CompletionUrl(bool success) =>
-        QueryHelpers.AddQueryString(CompletionPath, "oauth", success ? "google" : "error");
+    public string CompletionUrl(bool success)
+    {
+        var path = QueryHelpers.AddQueryString( CompletionPath, "oauth", success ? "google" : "error");
+        
+        return new Uri(CompletionOrigin!, path).ToString();
+    }
+
 
     public void Configure(AuthenticationBuilder authentication)
     {
