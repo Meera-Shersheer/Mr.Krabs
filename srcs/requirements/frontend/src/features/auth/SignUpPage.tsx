@@ -70,17 +70,26 @@ export function SignUpPage() {
 
       setSuccess(message);
       setAccountCreated(true);
+    
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
-        // The backend has already created the account.
         setAccountCreated(true);
-        setError(
-          "Your account was created, but we couldn't send the confirmation email. Please request another confirmation email."
+        setError( "Your account was created, but we couldn't send the confirmation email. Please request another confirmation email." );
+      } else if (err instanceof ApiError && err.status === 400) {
+        const validationMessages = Object.values( err.fieldErrors ?? {} ).flat();
+        const isDuplicateUsername = validationMessages.some((message) =>
+          /already taken|already exists/i.test(message)
         );
+
+        if (isDuplicateUsername) {
+          setError( "This email is already registered. Please log in or use a different email address." );
+        } else if (validationMessages.length > 0) {
+          setError(validationMessages.join(" "));
+        } else {
+          setError(err.message);
+        }
       } else {
-        setError(
-          err instanceof Error ? err.message : "Something went wrong."
-        );
+        setError( err instanceof Error ? err.message : "Something went wrong." );
       }
     } finally {
       setIsSaving(false);
@@ -96,11 +105,8 @@ export function SignUpPage() {
       const response = await authService.resendConfirmation(email.trim());
       setResendMessage(response.message);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to resend confirmation email. Please try again."
-      );
+      setError(err instanceof Error ? err.message
+          : "Unable to resend confirmation email. Please try again." );
     } finally {
       setIsResending(false);
     }
