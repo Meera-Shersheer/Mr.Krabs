@@ -121,19 +121,21 @@ public partial class AuthController : ControllerBase
 	}
 
 	[HttpPost("reset-password")]
-	public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto request)
+	public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto request) =>
+		await ResetUserPasswordAsync(await _userManager.FindByEmailAsync(request.Email), request.Token, request.NewPassword);
+
+	private async Task<IActionResult> ResetUserPasswordAsync(ApplicationUser? user, string encodedToken, string newPassword)
 	{
 		string token;
 		try
 		{
-			token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
+			token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken));
 		}
 		catch (FormatException)
 		{
 			return BadRequest(new { message = "Invalid or expired password reset token." });
 		}
 
-		var user = await _userManager.FindByEmailAsync(request.Email);
 		if (user == null)
 		{
 			return BadRequest(new { message = "Invalid or expired password reset token." });
@@ -142,7 +144,7 @@ public partial class AuthController : ControllerBase
 		// Identity saves revocation with the new password only after validating the reset.
 		ClearRefreshCredential(user);
 
-		var result = await _userManager.ResetPasswordAsync(user, token, request.NewPassword);
+		var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
 		if (!result.Succeeded)
 		{
 			if (result.Errors.Any(error => error.Code == "InvalidToken"))
@@ -151,7 +153,7 @@ public partial class AuthController : ControllerBase
 			}
 
 			return result.Errors.All(error => error.Code.StartsWith("Password", StringComparison.Ordinal))
-				? IdentityValidationError(nameof(request.NewPassword), result)
+				? IdentityValidationError(nameof(ResetPasswordDto.NewPassword), result)
 				: IdentityFailure("reset password", result);
 		}
 
@@ -350,7 +352,7 @@ public partial class AuthController : ControllerBase
 		{
 			var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 			var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-			var link = HtmlEncoder.Default.Encode(BuildEmailConfirmationLink(user.Id, encodedToken));
+			var link = HtmlEncoder.Default.Encode(BuildEmailLink(ConfirmationPath, user.Id, encodedToken));
 			var htmlMessage = $$"""
 				<p>Confirm your email address to finish setting up your Financial Tracker account.</p>
 				<p><a href="{{link}}">Confirm email address</a></p>
@@ -373,17 +375,17 @@ public partial class AuthController : ControllerBase
 
 	private async Task SendPasswordResetEmailAsync(ApplicationUser user)
 	{
-		var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-		var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-		var safeEmail = HtmlEncoder.Default.Encode(user.Email!);
-		var safeToken = HtmlEncoder.Default.Encode(encodedToken);
-		var htmlMessage = $$"""
-			<p>To reset your password, submit this JSON to <code>POST /api/auth/reset-password</code>:</p>
-			<pre>{"email":"{{safeEmail}}","token":"{{safeToken}}","newPassword":"YOUR_NEW_PASSWORD"}</pre>
-			""";
-
 		try
 		{
+			var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+			var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+			var link = HtmlEncoder.Default.Encode(BuildEmailLink(PasswordResetPath, user.Id, encodedToken));
+			var htmlMessage = $$"""
+				<p>Use this link to choose a new password for your Financial Tracker account.</p>
+				<p><a href="{{link}}">Reset password</a></p>
+				<p>If you did not request a password reset, you can ignore this email.</p>
+				""";
+
 			await _emailSender.SendEmailAsync(
 				user.Email!,
 				"Reset your Financial Tracker password",

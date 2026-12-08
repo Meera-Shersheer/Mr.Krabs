@@ -22,7 +22,7 @@ public partial class AuthController
             </form>
             """;
 
-        return ConfirmationPage("Confirm your email", "Confirm this email address for your Financial Tracker account.", body: form);
+        return EmailActionPage("Confirm your email", "Confirm this email address for your Financial Tracker account.", body: form);
     }
 
     [HttpPost("confirm-email/browser")]
@@ -33,14 +33,14 @@ public partial class AuthController
         var result = await ConfirmEmail(request);
         return result switch
         {
-            OkObjectResult => ConfirmationPage("Email confirmed", "You can now sign in to Financial Tracker."),
-            BadRequestObjectResult => ConfirmationPage("Confirmation link unavailable",
+            OkObjectResult => EmailActionPage("Email confirmed", "You can now sign in to Financial Tracker."),
+            BadRequestObjectResult => EmailActionPage("Confirmation link unavailable",
                 "This link is invalid or expired. Request a new confirmation email.", StatusCodes.Status400BadRequest),
-            _ => ConfirmationPage("Confirmation unavailable", "Try again later.", StatusCodes.Status500InternalServerError)
+            _ => EmailActionPage("Confirmation unavailable", "Try again later.", StatusCodes.Status500InternalServerError)
         };
     }
 
-    private string BuildEmailConfirmationLink(string userId, string token)
+    private string BuildEmailLink(string path, string userId, string token)
     {
         var configuredOrigin = _config["Email:PublicOrigin"] ?? _config["Authentication:Google:PublicOrigin"];
         if (string.IsNullOrWhiteSpace(configuredOrigin) && _environment.IsDevelopment())
@@ -56,7 +56,7 @@ public partial class AuthController
             throw new InvalidOperationException("Email:PublicOrigin must be a public HTTPS origin or a local HTTP origin.");
         }
 
-        var link = new Uri(origin, ConfirmationPath);
+        var link = new Uri(origin, path);
         return QueryHelpers.AddQueryString(link.AbsoluteUri, new Dictionary<string, string?>
         {
             ["userId"] = userId,
@@ -64,7 +64,7 @@ public partial class AuthController
         });
     }
 
-    private ContentResult ConfirmationPage(string title, string message, int status = StatusCodes.Status200OK, string? body = null)
+    private ContentResult EmailActionPage(string title, string message, int status = StatusCodes.Status200OK, string? body = null)
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
         Response.Headers["Content-Security-Policy"] = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
