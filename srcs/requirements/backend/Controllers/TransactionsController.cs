@@ -1,3 +1,4 @@
+using System.Data;
 using backend.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +34,76 @@ public class TransactionsController : ControllerBase
 		_userManager = userManager;
 		_hubContext = hubContext;
 	}
+
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(int workspaceId, [FromQuery] string? q,
+        [FromQuery] DateOnly? startDate, [FromQuery] DateOnly? endDate,
+        [FromQuery] int? categoryId, [FromQuery] TransactionType? type,
+        [FromQuery] decimal? minAmount, [FromQuery] decimal? maxAmount,
+        [FromQuery] string sort = "date", [FromQuery] string direction = "desc",
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25)
+    {
+        var term = q?.Trim();
+        if (term?.Length > 100 || startDate > endDate || categoryId is <= 0 ||
+            (type is { } selectedType && !Enum.IsDefined(selectedType)) ||
+            !SearchValidation.IsValidRange(minAmount, maxAmount) ||
+            !SearchValidation.IsValidPage(page, pageSize) ||
+            sort is not ("date" or "amount" or "name") || direction is not ("asc" or "desc"))
+            return BadRequest("Invalid search filters, sort, direction, page, or page size.");
+
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null)
+            return Unauthorized();
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (!await _context.Workspaces.AnyAsync(workspace => workspace.Id == workspaceId))
+            return NotFound();
+        if (!await _context.WorkspaceMembers.AnyAsync(member => member.WorkspaceId == workspaceId && member.UserId == user.Id))
+            return Forbid();
+
+        var query = _context.Transactions.AsNoTracking().Where(row => row.WorkspaceId == workspaceId);
+        if (await query.AnyAsync(row => row.Category.WorkspaceId != workspaceId))
+            return Conflict("A transaction references a category outside this workspace.");
+
+        if (!string.IsNullOrEmpty(term))
+        {
+            query = query.Where(row => row.Name.Contains(term) || row.Category.Name.Contains(term));
+        }
+
+        if (categoryId is { } selectedCategory && !await _context.Categories.AnyAsync(category =>
+            category.Id == selectedCategory && category.WorkspaceId == workspaceId))
+            return BadRequest("The selected category does not belong to this workspace.");
+
+        if (startDate is { } start) query = query.Where(row => row.Date >= start);
+        if (endDate is { } end) query = query.Where(row => row.Date <= end);
+        if (categoryId is { } category) query = query.Where(row => row.CategoryId == category);
+        if (type is { } transactionType) query = query.Where(row => row.Type == transactionType);
+        if (minAmount is decimal minimum) query = query.Where(row => row.Amount >= minimum);
+        if (maxAmount is decimal maximum) query = query.Where(row => row.Amount <= maximum);
+
+        var ordered = (sort, direction) switch
+        {
+            ("date", "asc") => query.OrderBy(row => row.Date),
+            ("amount", "asc") => query.OrderBy(row => row.Amount),
+            ("amount", "desc") => query.OrderByDescending(row => row.Amount),
+            ("name", "asc") => query.OrderBy(row => row.Name),
+            ("name", "desc") => query.OrderByDescending(row => row.Name),
+            _ => query.OrderByDescending(row => row.Date)
+        };
+
+        // Read the count and results together. Use the ID to break ties in the sort.
+        var total = await query.CountAsync();
+        var items = await ordered.ThenBy(row => row.Id).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(row => new TransactionDto
+            {
+                Id = row.Id, Name = row.Name, Date = row.Date, Amount = row.Amount, Type = row.Type,
+                WorkspaceId = row.WorkspaceId, CategoryId = row.CategoryId, CategoryName = row.Category.Name,
+                CreatedByUserId = row.CreatedByUserId, RowVersion = row.RowVersion
+            }).ToListAsync();
+        await transaction.CommitAsync();
+        var totalPages = SearchValidation.TotalPages(total, pageSize);
+        return Ok(new { page, pageSize, total, totalPages, items });
+    }
 
     // /api/workspaces/{workspaceId}/transactions
 	[HttpGet]
