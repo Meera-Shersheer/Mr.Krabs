@@ -187,31 +187,33 @@ export function DashboardPage() {
 			{report && (
 				<>
 					<section ref={reportElement} className="dashboard-report">
-						<h3>
-							Summary — {formatDateOnly(report.startDate)} to{" "}
-							{formatDateOnly(report.endDate)}
-						</h3>
-						{selectedCategoryName && (
-							<p>
-								Filtered by category: <strong>{selectedCategoryName}</strong>.
-								Workspace balance and savings figures cover the whole workspace.
-							</p>
-						)}
+						<section data-pdf-section>
+							<h3>
+								Summary — {formatDateOnly(report.startDate)} to{" "}
+								{formatDateOnly(report.endDate)}
+							</h3>
+							{selectedCategoryName && (
+								<p>
+									Filtered by category: <strong>{selectedCategoryName}</strong>.
+									Workspace balance and savings figures cover the whole workspace.
+								</p>
+							)}
 
-						<dl>
-							<dt>Income</dt>
-							<dd>{formatMoney(report.summary.totalIncome)}</dd>
-							<dt>Expenses</dt>
-							<dd>{formatMoney(report.summary.totalExpenses)}</dd>
-							<dt>Net change</dt>
-							<dd>{formatMoney(netChange)}</dd>
-							<dt>Workspace balance</dt>
-							<dd>{formatMoney(report.summary.totalBalance)}</dd>
-							<dt>Allocated to saving goals</dt>
-							<dd>{formatMoney(report.summary.totalSavings)}</dd>
-							<dt>Available to spend</dt>
-							<dd>{formatMoney(report.summary.availableToSpend)}</dd>
-						</dl>
+							<dl>
+								<dt>Income</dt>
+								<dd>{formatMoney(report.summary.totalIncome)}</dd>
+								<dt>Expenses</dt>
+								<dd>{formatMoney(report.summary.totalExpenses)}</dd>
+								<dt>Net change</dt>
+								<dd>{formatMoney(netChange)}</dd>
+								<dt>Workspace balance</dt>
+								<dd>{formatMoney(report.summary.totalBalance)}</dd>
+								<dt>Allocated to saving goals</dt>
+								<dd>{formatMoney(report.summary.totalSavings)}</dd>
+								<dt>Available to spend</dt>
+								<dd>{formatMoney(report.summary.availableToSpend)}</dd>
+							</dl>
+						</section>
 
 						<IncomeExpenseChart
 							periods={report.charts.incomeVsExpenses}
@@ -222,28 +224,30 @@ export function DashboardPage() {
 							categories={report.charts.expensesByCategory}
 						/>
 
-						<h3>Activity insights</h3>
-						<ul>
-							<li>
-								Top spending category:{" "}
-								{report.activityInsights.topSpendingCategory
-									? `${report.activityInsights.topSpendingCategory.name} — ${formatMoney(
-											report.activityInsights.topSpendingCategory.expense
-										)} (${report.activityInsights.topSpendingCategory.percentage}%)`
-									: "None"}
-							</li>
-							<li>
-								Completed saving goals:{" "}
-								{report.activityInsights.completedSavingGoals}
-							</li>
-							<li>
-								Active saving goals:{" "}
-								{report.activityInsights.activeSavingGoals}
-							</li>
-							<li>Budgets on track: {report.activityInsights.budgetsOnTrack}</li>
-							<li>Transactions: {report.activityInsights.transactionCount}</li>
-							<li>Categories: {report.activityInsights.categoryCount}</li>
-						</ul>
+						<section data-pdf-section>
+							<h3>Activity insights</h3>
+							<ul>
+								<li>
+									Top spending category:{" "}
+									{report.activityInsights.topSpendingCategory
+										? `${report.activityInsights.topSpendingCategory.name} — ${formatMoney(
+												report.activityInsights.topSpendingCategory.expense
+											)} (${report.activityInsights.topSpendingCategory.percentage}%)`
+										: "None"}
+								</li>
+								<li>
+									Completed saving goals:{" "}
+									{report.activityInsights.completedSavingGoals}
+								</li>
+								<li>
+									Active saving goals:{" "}
+									{report.activityInsights.activeSavingGoals}
+								</li>
+								<li>Budgets on track: {report.activityInsights.budgetsOnTrack}</li>
+								<li>Transactions: {report.activityInsights.transactionCount}</li>
+								<li>Categories: {report.activityInsights.categoryCount}</li>
+							</ul>
+						</section>
 					</section>
 
 					<h3>Export report</h3>
