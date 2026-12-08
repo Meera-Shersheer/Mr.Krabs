@@ -47,9 +47,6 @@ export function DashboardPage() {
 			? categories.find((category) => category.categoryId === report.categoryId)
 					?.name ?? "Selected category"
 			: null;
-	const netChange = report
-		? report.summary.totalIncome - report.summary.totalExpenses
-		: 0;
 
 	const handleApply = (event: React.FormEvent) => {
 		event.preventDefault();
@@ -204,8 +201,6 @@ export function DashboardPage() {
 								<dd>{formatMoney(report.summary.totalIncome)}</dd>
 								<dt>Expenses</dt>
 								<dd>{formatMoney(report.summary.totalExpenses)}</dd>
-								<dt>Net change</dt>
-								<dd>{formatMoney(netChange)}</dd>
 								<dt>Workspace balance</dt>
 								<dd>{formatMoney(report.summary.totalBalance)}</dd>
 								<dt>Allocated to saving goals</dt>
