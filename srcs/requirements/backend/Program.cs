@@ -112,6 +112,8 @@ builder.Services.AddControllers()
         );
     }); // to send enums as strings instead of int in JSON for the frontend to understand
 
+builder.Services.AddScoped<ExportService>();
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSignalR();
 
 // app (an object) is the built application that you configure and eventually run
@@ -138,5 +140,10 @@ app.MapControllers();
 // https://localhost/hubs/financial-tracker
 app.MapHub<FinancialTrackerHub>("/hubs/financial-tracker");
 
+app.MapHub<FinancialTrackerHub>("/api/privacy/events", options =>
+{
+    options.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
+    options.CloseOnAuthenticationExpiration = true;
+});
 app.Run();
 

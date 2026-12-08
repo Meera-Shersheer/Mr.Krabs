@@ -7,6 +7,7 @@
 
 
 using backend.Models;
+using backend.Privacy;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +33,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SavingGoal> SavingGoals { get; set; }
     public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
     public DbSet<Budget> Budgets { get; set; }
+    internal DbSet<ExportRequest> ExportRequests => Set<ExportRequest>();
     public DbSet<Notification> Notifications { get; set; }
 
 
@@ -45,6 +47,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // The child has added behavior while preserving the parent's behavior.
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<ExportRequest>(request =>
+        {
+            request.Property(row => row.Purpose).HasMaxLength(16);
+            request.Property(row => row.Format).HasMaxLength(4);
+            request.Property(row => row.Status).HasMaxLength(8);
+            request.HasIndex(row => new { row.Status, row.SubmittedAt });
+            request.HasIndex(row => new { row.UserId, row.SubmittedAt });
+            request.HasIndex(row => new { row.UserId, row.Purpose, row.Format }).IsUnique()
+                .HasFilter("[Status] = 'pending'");
+            request.HasOne<ApplicationUser>().WithMany().HasForeignKey(row => row.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
         // Configure the Amount column.
         modelBuilder.Entity<Transaction>()
