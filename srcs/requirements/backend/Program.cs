@@ -114,6 +114,8 @@ builder.Services.AddControllers()
 
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<backend.Privacy.PersonalDataExportService>();
+builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.AddSignalR();
 
 // app (an object) is the built application that you configure and eventually run

@@ -236,7 +236,6 @@ namespace backend.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("CreatedByUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateOnly>("Date")
@@ -276,7 +275,6 @@ namespace backend.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("CreatedByUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Name")
@@ -311,7 +309,6 @@ namespace backend.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ActorUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -352,7 +349,6 @@ namespace backend.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("CreatedByUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Name")
@@ -399,7 +395,6 @@ namespace backend.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("CreatedByUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateOnly>("Date")
@@ -433,7 +428,6 @@ namespace backend.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("CreatedByUserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateOnly>("Date")
@@ -698,8 +692,7 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.ApplicationUser", "CreatedByUser")
                         .WithMany("CreatedBudgets")
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("backend.Models.Workspace", "Workspace")
                         .WithMany("Budgets")
@@ -719,8 +712,7 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.ApplicationUser", "CreatedByUser")
                         .WithMany("CreatedCategories")
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("backend.Models.Workspace", "Workspace")
                         .WithMany("Categories")
@@ -738,8 +730,7 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.ApplicationUser", "ActorUser")
                         .WithMany("SentNotifications")
                         .HasForeignKey("ActorUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("backend.Models.ApplicationUser", "RecipientUser")
                         .WithMany("ReceivedNotifications")
@@ -757,8 +748,7 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.ApplicationUser", "CreatedByUser")
                         .WithMany("CreatedSavingGoals")
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("backend.Models.Workspace", "Workspace")
                         .WithMany("SavingGoals")
@@ -776,8 +766,7 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.ApplicationUser", "CreatedByUser")
                         .WithMany("Contributions")
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("backend.Models.SavingGoal", "SavingGoal")
                         .WithMany("Contributions")
@@ -801,8 +790,7 @@ namespace backend.Migrations
                     b.HasOne("backend.Models.ApplicationUser", "CreatedByUser")
                         .WithMany("CreatedTransactions")
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("backend.Models.Workspace", "Workspace")
                         .WithMany("Transactions")

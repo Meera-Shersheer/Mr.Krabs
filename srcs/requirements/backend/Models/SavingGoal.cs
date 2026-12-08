@@ -13,8 +13,8 @@ public class SavingGoal
     public Workspace Workspace { get; set; } = null!;
 
     // Creator
-    public string CreatedByUserId { get; set; } = string.Empty;
-    public ApplicationUser CreatedByUser { get; set; } = null!;
+    public string? CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedByUser { get; set; }
 
     // SQL Server automatically changes it whenever the row is updated. You don't manually increment it
     public byte[] RowVersion { get; set; } = null!;
