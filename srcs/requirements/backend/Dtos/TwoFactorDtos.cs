@@ -22,23 +22,17 @@ public abstract class TwoFactorProofDto : IValidatableObject
 
 public class TwoFactorSetupDto
 {
-    [Required]
-    public required string Password { get; init; }
 }
 
-public sealed class TwoFactorEnableDto : TwoFactorSetupDto
+public sealed class TwoFactorEnableDto
 {
     [Required]
     [RegularExpression("^[0-9]{6}$")]
     public required string TwoFactorCode { get; init; }
 }
 
-public sealed class TwoFactorDisableDto : TwoFactorProofDto
-{
-    [Required]
-    public required string Password { get; init; }
-}
 
 public sealed record TwoFactorSetupResponse(string SharedKey);
-public sealed record TwoFactorEnableResponse(string[] RecoveryCodes);
+public sealed record TwoFactorEnableResponse( string[] RecoveryCodes, AuthResponseDto Session);
 public sealed record TwoFactorRequiredResponse(bool RequiresTwoFactor);
+public sealed record TwoFactorSetupRequiredResponse( bool RequiresTwoFactorSetup, string EnrollmentToken, string Email);

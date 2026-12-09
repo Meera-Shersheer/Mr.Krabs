@@ -218,7 +218,7 @@ public partial class AuthController : ControllerBase
 			return await CompleteTwoFactorLoginAsync(user, request);
 		}
 
-		return await CompleteLoginAsync(user);
+		return RequireTwoFactorSetup(user);
 	}
 
 	private async Task<IActionResult> RecordFailedLoginAsync(ApplicationUser user)
@@ -244,6 +244,11 @@ public partial class AuthController : ControllerBase
 		if (!resetCount.Succeeded)
 		{
 			return IdentityFailure("reset sign-in failure count", resetCount);
+		}
+
+		if (!user.TwoFactorEnabled)
+		{
+			throw new InvalidOperationException("Cannot issue a session before two-factor authentication is enabled.");
 		}
 
 		var (response, result) = await IssueSessionAsync(user);
@@ -273,7 +278,7 @@ public partial class AuthController : ControllerBase
 			// The database decides whether this refresh credential is still current and unexpired.
 			if (!MatchesRefreshCredential(user, tokenHash) ||
 				user.RefreshTokenExpiryTime <= DateTime.UtcNow ||
-				!user.EmailConfirmed ||
+				!user.EmailConfirmed || !user.TwoFactorEnabled ||
 				await _userManager.IsLockedOutAsync(user))
 			{
 				return InvalidSession();
@@ -428,7 +433,8 @@ public partial class AuthController : ControllerBase
 		{
 			new(JwtRegisteredClaimNames.Sub, user.Id),
 			new(JwtRegisteredClaimNames.Email, user.Email!),
-			new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+			new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+			new("two_factor", "true")
 		};
 
 		foreach (var role in roles)
@@ -522,4 +528,37 @@ public partial class AuthController : ControllerBase
 			operation, string.Join(", ", result.Errors.Select(error => error.Code)));
 		return Problem(statusCode: 500, title: "The authentication operation could not be completed.");
 	}
+
+
+	private string GenerateEnrollmentToken(ApplicationUser user)
+	{
+	    var jwtSettings = _config.GetSection("Jwt");
+	    var key = new SymmetricSecurityKey(
+	        Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
+
+	    var claims = new List<Claim>
+	    {
+	        new(JwtRegisteredClaimNames.Sub, user.Id),
+	        new("purpose", "two-factor-enrollment")
+	    };
+
+	    var token = new JwtSecurityToken(
+	        issuer: jwtSettings["Issuer"],
+	        audience: "two-factor-enrollment",
+	        claims: claims,
+	        expires: DateTime.UtcNow.AddMinutes(10),
+	        signingCredentials: new SigningCredentials(
+	            key, SecurityAlgorithms.HmacSha256));
+
+	    return new JwtSecurityTokenHandler().WriteToken(token);
+	}
+
+	private IActionResult RequireTwoFactorSetup(ApplicationUser user)
+	{
+	    return Accepted(new TwoFactorSetupRequiredResponse(
+	        RequiresTwoFactorSetup: true,
+	        EnrollmentToken: GenerateEnrollmentToken(user),
+	        Email: user.Email!));
+	}
+
 }

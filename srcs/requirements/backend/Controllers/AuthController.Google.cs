@@ -28,6 +28,32 @@ public partial class AuthController
 		return Challenge(properties, GoogleDefaults.AuthenticationScheme);
 	}
 
+	private async Task<IActionResult> CompleteGoogleEnrollmentAsync(
+    ApplicationUser user, UserLoginInfo? externalLogin)
+	{
+	    await using var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted);
+
+	    if (externalLogin != null)
+	    {
+	        var link = await _userManager.AddLoginAsync(user, externalLogin);
+	        if (!link.Succeeded)
+	        {
+	            return IdentityFailure("link external login", link);
+	        }
+	    }
+
+	    var resetCount = await _userManager.ResetAccessFailedCountAsync(user);
+	    if (!resetCount.Succeeded)
+	    {
+	        return IdentityFailure("reset sign-in failure count", resetCount);
+	    }
+
+	    await transaction.CommitAsync(HttpContext.RequestAborted);
+	    await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+
+	    return RequireTwoFactorSetup(user);
+	}
+
 	[HttpPost("google/complete")]
 	[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 	[ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
@@ -94,20 +120,10 @@ public partial class AuthController
 		{
 			result = await CompleteTwoFactorLoginAsync(user, request, link);
 		}
-		else if (link != null)
-		{
-			await using var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted);
-			result = await CompleteLoginAsync(user, link);
-			if (result is OkObjectResult)
-			{
-				await transaction.CommitAsync(HttpContext.RequestAborted);
-			}
-		}
 		else
 		{
-			result = await CompleteLoginAsync(user);
+			result = await CompleteGoogleEnrollmentAsync(user, link);
 		}
-
 		if (result is OkObjectResult)
 		{
 			await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
@@ -142,14 +158,15 @@ public partial class AuthController
 		{
 			return IdentityFailure("assign default role", role);
 		}
-
-		var result = await CompleteLoginAsync(user, login);
-		if (result is OkObjectResult)
+		var linked = await _userManager.AddLoginAsync(user, login);
+		if (!linked.Succeeded)
 		{
-			await transaction.CommitAsync(HttpContext.RequestAborted);
-			await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+			return IdentityFailure("link external login", linked);
 		}
 
-		return result;
+		await transaction.CommitAsync(HttpContext.RequestAborted);
+		await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+
+		return RequireTwoFactorSetup(user);
 	}
 }
