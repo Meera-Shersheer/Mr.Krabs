@@ -42,6 +42,9 @@ services: # containers
     #   retries: 10
     #   start_period: 10s
 
+    volumes:
+      - dataprotection_keys:/root/.aspnet/DataProtection-Keys
+
 
   database_server:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -66,14 +69,12 @@ services: # containers
       retries: 10
       start_period: 10s
 
+# /var/lib/docker/volumes/mssql_database/_data
 volumes: 
+  dataprotection_keys:
+    name: dataprotection_keys
   mssql_database:
     name: mssql_database
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /home/aalmadad/data/mssql_database
 
 networks:
   transcendence:

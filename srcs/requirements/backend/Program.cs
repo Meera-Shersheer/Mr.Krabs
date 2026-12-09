@@ -117,6 +117,12 @@ builder.Services.AddSignalR();
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+	var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+	await dbContext.Database.MigrateAsync();
+}
+
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
 
 // Applies your configured CORS policy to requests.
