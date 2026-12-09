@@ -1,6 +1,6 @@
 
-import { useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./useAuth";
 import { authService } from "./authService";
@@ -10,11 +10,8 @@ const ISSUER = "Mr. Krabs";
 
 export function TwoFactorSetupPage() {
   const {
-    enrollmentToken,
-    enrollmentEmail,
-    completeExternalLogin,
-    clearTwoFactorSetup,
-  } = useAuth();
+    enrollmentToken, enrollmentEmail, completeExternalLogin,
+    clearTwoFactorSetup, } = useAuth();
 
   const navigate = useNavigate();
 
@@ -26,18 +23,42 @@ export function TwoFactorSetupPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedCodes, setSavedCodes] = useState(false);
-
+	
   const otpAuthUrl = sharedKey
     ? `otpauth://totp/${encodeURIComponent(
         `${ISSUER}:${enrollmentEmail ?? ""}`
       )}?${new URLSearchParams({
-        secret: sharedKey,
-        issuer: ISSUER,
-        algorithm: "SHA1",
-        digits: "6",
-        period: "30",
-      }).toString()}`
-    : "";
+        secret: sharedKey, issuer: ISSUER,
+        algorithm: "SHA1", digits: "6", period: "30",
+      }).toString()}` : "";
+
+	  const [qrCodeDataUrl, setQrCodeDataUrl] = useState("");
+
+	useEffect(() => {
+	  if (!otpAuthUrl) return;
+
+	  let cancelled = false;
+
+	  QRCode.toDataURL(otpAuthUrl, {
+	    width: 220,
+	    margin: 2,
+	    errorCorrectionLevel: "M",
+	  })
+	    .then((url) => {
+	      if (!cancelled) {
+	        setQrCodeDataUrl(url);
+	      }
+	    })
+	    .catch(() => {
+	      if (!cancelled) {
+	        setQrCodeDataUrl("");
+	      }
+	    });
+
+	  return () => {
+	    cancelled = true;
+	  };
+	}, [otpAuthUrl]);
 
   const handleSetup = async () => {
     if (!enrollmentToken) {
@@ -175,43 +196,56 @@ export function TwoFactorSetupPage() {
     );
   }
 
-  return (
-    <section>
-      <h2>Scan the QR code</h2>
-
-      <p>
-        Open your authenticator app and scan this QR code.
-      </p>
-
-      <QRCodeSVG value={otpAuthUrl} size={220} />
-
-      <p>Can't scan? Enter this key manually:</p>
-      <code>{sharedKey}</code>
-
-      <form onSubmit={handleEnable}>
-        <label htmlFor="authenticatorCode">
-          Six-digit authenticator code
-        </label>
-
-        <input
-          id="authenticatorCode"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          value={code}
-          onChange={(e) =>
-            setCode(e.target.value.replace(/\D/g, ""))
-          }
-          required
-        />
-
-        {error && <p role="alert">{error}</p>}
-
-        <button type="submit" disabled={isSaving}>
-          {isSaving ? "Verifying..." : "Verify and enable"}
-        </button>
-      </form>
-    </section>
-  );
+	return (
+	  <section>
+	    <h2>Set up your authenticator</h2>
+	
+	    <p>
+	      Scan this QR code using Google Authenticator,
+	      Microsoft Authenticator, or another TOTP-compatible app.
+	    </p>
+	
+	    {otpAuthUrl && qrCodeDataUrl &&  (
+	      <img
+	        src={qrCodeDataUrl}
+	        alt="Authenticator setup QR code"
+	        width={220}
+	        height={220}
+	      />
+	    )}
+	
+	    <p>Alternatively, enter the setup key manually:</p>
+	
+	    <p>Account name: {enrollmentEmail}</p>
+	
+	    <p>
+	      Key: <strong>{sharedKey}</strong>
+	    </p>
+	
+	    <p>Key type: Time-based (TOTP)</p>
+	
+	    <form onSubmit={handleEnable}>
+	      <label htmlFor="authenticatorCode">
+	        Six-digit authenticator code
+	      </label>
+	
+	      <input
+	        id="authenticatorCode"
+	        type="text"
+	        inputMode="numeric"
+	        autoComplete="one-time-code"
+	        maxLength={6}
+	        value={code}
+	        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+	        required
+	      />
+	
+	      {error && <p role="alert">{error}</p>}
+	
+	      <button type="submit" disabled={isSaving}>
+	        {isSaving ? "Verifying..." : "Verify and enable"}
+	      </button>
+	    </form>
+	  </section>
+	);
 }
