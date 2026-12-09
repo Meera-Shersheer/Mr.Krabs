@@ -52,6 +52,23 @@ export interface TwoFactorRequiredResponse {
   requiresTwoFactor: true;
 }
 
+export interface TwoFactorSetupDto {
+  password: string;
+}
+
+export interface TwoFactorSetupResponse {
+  sharedKey: string;
+}
+
+export interface TwoFactorEnableDto {
+  password: string;
+  twoFactorCode: string;
+}
+
+export interface TwoFactorEnableResponse {
+  recoveryCodes: string[];
+}
+
 export type LoginResponse = AuthResponse | TwoFactorRequiredResponse;
 
 export interface GoogleLoginDto {

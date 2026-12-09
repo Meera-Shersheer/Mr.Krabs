@@ -9,6 +9,7 @@ import { ConfirmEmailPage } from "./features/auth/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
+import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
 
 function GuestRoute() {
   const { user } = useAuth();
@@ -37,6 +38,7 @@ function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/two-factor-setup" element={<TwoFactorSetupPage />} />
         </Route>
 
         <Route path="/" element={<Navigate to="/transactions" replace />} />

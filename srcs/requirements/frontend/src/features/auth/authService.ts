@@ -11,6 +11,10 @@ import type {
   LoginResponse,
   GoogleLoginDto,
   GoogleCompletionResponse,
+  TwoFactorSetupDto,
+  TwoFactorSetupResponse,
+  TwoFactorEnableDto,
+  TwoFactorEnableResponse,
 } from "./types";
 import type { SessionTokens } from "./tokenStorage";
 
@@ -66,4 +70,19 @@ export const authService = {
         refreshToken: tokens.refreshToken,
       }),
     }),
+
+  setupTwoFactor: (dto: TwoFactorSetupDto) =>
+    http<TwoFactorSetupResponse>("/auth/2fa/setup", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    }),
+  
+  enableTwoFactor: (dto: TwoFactorEnableDto) =>
+    http<TwoFactorEnableResponse>("/auth/2fa/enable", {
+      method: "POST",
+      body: JSON.stringify(dto),
+    }),
+
+
+
 };
