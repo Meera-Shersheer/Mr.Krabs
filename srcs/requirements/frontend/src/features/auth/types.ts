@@ -48,10 +48,6 @@ export interface PasswordResetResponse {
   message: string;
 }
 
-export interface TwoFactorRequiredResponse {
-  requiresTwoFactor: true;
-}
-
 export interface GoogleLoginDto {
   password?: string;
   twoFactorCode?: string;
@@ -72,8 +68,6 @@ export interface TwoFactorSetupRequiredResponse {
   enrollmentToken: string;
   email: string;
 }
-
-export interface TwoFactorSetupDto {}
 
 export interface TwoFactorSetupResponse {
   sharedKey: string;
