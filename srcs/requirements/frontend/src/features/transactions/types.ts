@@ -1,4 +1,7 @@
+import type { SortDirection } from "../../api/pagination";
+
 export type TransactionType = "Income" | "Expense";
+export type TransactionSort = "date" | "amount" | "name";
 
 export interface Transaction {
 	id: number;
@@ -24,4 +27,21 @@ export interface CreateTransactionDto {
 
 export interface UpdateTransactionDto extends CreateTransactionDto {
 	rowVersion: string;
+}
+
+export interface TransactionSearchFilters {
+	q: string;
+	startDate: string;
+	endDate: string;
+	categoryId: number | null;
+	type: TransactionType | "";
+	minAmount: string;
+	maxAmount: string;
+	sort: TransactionSort;
+	direction: SortDirection;
+}
+
+export interface TransactionSearchRequest extends TransactionSearchFilters {
+	page: number;
+	pageSize: number;
 }

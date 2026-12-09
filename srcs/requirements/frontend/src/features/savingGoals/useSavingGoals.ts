@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
+import type { PaginatedResult } from "../../api/pagination";
 import {
 	SAVING_GOAL_CONTRIBUTION_EVENTS,
 	SAVING_GOAL_EVENTS,
@@ -12,35 +14,93 @@ import type {
 	UpdateSavingGoalDto,
 	SavingGoalContribution,
 	ContributeToSavingGoalDto,
+	SavingGoalSearchFilters,
 } from "./types";
 
-/** Saving goals of the active workspace. */
-export function useSavingGoals(workspaceId: number | null) {
-	const [goals, setGoals] = useState<SavingGoal[]>([]);
+/** Saving goals of the active workspace, filtered and paged by the backend. */
+export function useSavingGoals(
+	workspaceId: number | null,
+	filters: SavingGoalSearchFilters,
+	page = 1,
+	pageSize = DEFAULT_PAGE_SIZE
+) {
+	const {
+		q,
+		status,
+		minTargetAmount,
+		maxTargetAmount,
+		minSavedAmount,
+		maxSavedAmount,
+		minRemainingAmount,
+		maxRemainingAmount,
+		minCompletionPercentage,
+		maxCompletionPercentage,
+		sort,
+		direction,
+	} = filters;
+
+	const [result, setResult] = useState<PaginatedResult<SavingGoal> | null>(
+		null
+	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const refresh = useCallback(async () => {
 		if (workspaceId == null) {
-			setGoals([]);
+			setResult(null);
 			setIsLoading(false);
+			setError(null);
 			return;
 		}
 		setIsLoading(true);
 		setError(null);
 		try {
-			setGoals(await savingGoalService.getAll(workspaceId));
+			setResult(
+				await savingGoalService.search(workspaceId, {
+					q,
+					status,
+					minTargetAmount,
+					maxTargetAmount,
+					minSavedAmount,
+					maxSavedAmount,
+					minRemainingAmount,
+					maxRemainingAmount,
+					minCompletionPercentage,
+					maxCompletionPercentage,
+					sort,
+					direction,
+					page,
+					pageSize,
+				})
+			);
 		} catch (e) {
 			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
-	}, [workspaceId]);
+	}, [
+		workspaceId,
+		q,
+		status,
+		minTargetAmount,
+		maxTargetAmount,
+		minSavedAmount,
+		maxSavedAmount,
+		minRemainingAmount,
+		maxRemainingAmount,
+		minCompletionPercentage,
+		maxCompletionPercentage,
+		sort,
+		direction,
+		page,
+		pageSize,
+	]);
 
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
 
+	// Contributions change SavedAmount, which drives the calculated filters.
 	useRealtimeRefresh(
 		[...SAVING_GOAL_EVENTS, ...SAVING_GOAL_CONTRIBUTION_EVENTS],
 		refresh,
@@ -81,7 +141,16 @@ export function useSavingGoals(workspaceId: number | null) {
 		}
 	};
 
-	return { goals, isLoading, error, refresh, create, update, remove };
+	return {
+		goals: result?.items ?? [],
+		result,
+		isLoading,
+		error,
+		refresh,
+		create,
+		update,
+		remove,
+	};
 }
 
 /** Contributions of one saving goal (loaded when the goal is expanded). */

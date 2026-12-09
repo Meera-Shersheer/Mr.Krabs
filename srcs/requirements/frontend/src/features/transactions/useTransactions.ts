@@ -1,43 +1,96 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
-import { TRANSACTION_EVENTS } from "../realtime/hubEvents";
+import type { PaginatedResult } from "../../api/pagination";
+import { CATEGORY_EVENTS, TRANSACTION_EVENTS } from "../realtime/hubEvents";
 import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { transactionService } from "./transactionService";
-import type { Transaction, CreateTransactionDto, UpdateTransactionDto } from "./types";
+import type {
+	Transaction,
+	CreateTransactionDto,
+	UpdateTransactionDto,
+	TransactionSearchFilters,
+} from "./types";
 
 /**
- * Transactions of the active workspace. Create/update throw so the form can
- * display backend validation messages; failed deletes are surfaced by the page.
+ * Transactions of the active workspace, filtered and paged by the backend.
+ * Create/update throw so the form can display backend validation messages;
+ * failed deletes are surfaced by the page.
  */
-export function useTransactions(workspaceId: number | null) {
-	const [transactions, setTransactions] = useState<Transaction[]>([]);
+export function useTransactions(
+	workspaceId: number | null,
+	filters: TransactionSearchFilters,
+	page: number,
+	pageSize: number
+) {
+	const {
+		q,
+		startDate,
+		endDate,
+		categoryId,
+		type,
+		minAmount,
+		maxAmount,
+		sort,
+		direction,
+	} = filters;
+
+	const [result, setResult] = useState<PaginatedResult<Transaction> | null>(
+		null
+	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const refresh = useCallback(async () => {
 		if (workspaceId == null) {
-			setTransactions([]);
+			setResult(null);
 			setIsLoading(false);
+			setError(null);
 			return;
 		}
 		setIsLoading(true);
 		setError(null);
 		try {
-			setTransactions(await transactionService.getAll(workspaceId));
+			setResult(
+				await transactionService.search(workspaceId, {
+					q,
+					startDate,
+					endDate,
+					categoryId,
+					type,
+					minAmount,
+					maxAmount,
+					sort,
+					direction,
+					page,
+					pageSize,
+				})
+			);
 		} catch (e) {
 			setError(getFriendlyErrorMessage(e));
 		} finally {
 			setIsLoading(false);
 		}
-	}, [workspaceId]);
+	}, [
+		workspaceId,
+		q,
+		startDate,
+		endDate,
+		categoryId,
+		type,
+		minAmount,
+		maxAmount,
+		sort,
+		direction,
+		page,
+		pageSize,
+	]);
 
 	useEffect(() => {
 		refresh();
 	}, [refresh]);
 
-	// Other users' changes arrive as payload-less signals; refetch to stay in
-	// sync (and to pick up the fresh RowVersions).
-	useRealtimeRefresh(TRANSACTION_EVENTS, refresh, {
+	// Category changes also affect the category name shown on each transaction.
+	useRealtimeRefresh([...TRANSACTION_EVENTS, ...CATEGORY_EVENTS], refresh, {
 		enabled: workspaceId != null,
 	});
 
@@ -75,5 +128,14 @@ export function useTransactions(workspaceId: number | null) {
 		}
 	};
 
-	return { transactions, isLoading, error, refresh, create, update, remove };
+	return {
+		transactions: result?.items ?? [],
+		result,
+		isLoading,
+		error,
+		refresh,
+		create,
+		update,
+		remove,
+	};
 }
