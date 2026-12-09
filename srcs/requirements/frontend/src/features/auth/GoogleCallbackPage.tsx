@@ -10,7 +10,7 @@ import type { GoogleLoginDto } from "./types";
 type CallbackStage = "loading" | "twoFactor" | "link" | "error";
 
 export function GoogleCallbackPage() {
-  const { completeExternalLogin } = useAuth();
+  const { completeExternalLogin, beginTwoFactorSetup } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -53,8 +53,9 @@ export function GoogleCallbackPage() {
         return;
       }
 
-      if ("requiresTwoFactor" in response) {
-        setStage("twoFactor");
+      if ("requiresTwoFactorSetup" in response) {
+        beginTwoFactorSetup(response);
+        navigate("/two-factor-setup", { replace: true });
         return;
       }
 
@@ -85,7 +86,7 @@ export function GoogleCallbackPage() {
     } finally {
       setIsSaving(false);
     }
-  }, [completeExternalLogin, navigate]);
+  }, [beginTwoFactorSetup, completeExternalLogin, navigate]);
 
   // Complete Google authentication when the backend redirects here.
   useEffect(() => {

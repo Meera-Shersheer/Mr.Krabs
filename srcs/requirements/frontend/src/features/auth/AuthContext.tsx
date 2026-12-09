@@ -9,6 +9,7 @@ import type {
   LoginDto,
   LoginResponse,
   CreateUserDto,
+  TwoFactorSetupRequiredResponse,
 } from "./types";
 
 
@@ -44,7 +45,21 @@ function loadSavedUser(): User | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(loadSavedUser);
-
+  const [enrollment, setEnrollment] = useState<{
+    token: string;
+    email: string;
+  } | null>(null);
+  
+  const beginTwoFactorSetup = ( response: TwoFactorSetupRequiredResponse ) => {
+    setEnrollment({
+      token: response.enrollmentToken,
+      email: response.email,
+    });
+  };
+  
+  const clearTwoFactorSetup = () => {
+    setEnrollment(null);
+  };
   const saveSession = (response: AuthResponse) => {
     const { token, refreshToken, ...userInfo } = response;
 
@@ -58,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if ("token" in response) {
       saveSession(response);
+    }
+    if ("requiresTwoFactorSetup" in response) {
+      beginTwoFactorSetup(response);
     }
 
     return response;
@@ -86,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A failed network request must not prevent the user from logging out.
       }
     }
-  };
+    };
 
   useEffect(() => {
     const handleForcedLogout = () => {
@@ -104,7 +122,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, login, register, logout,
-        completeExternalLogin: saveSession, }} > {children}
+        completeExternalLogin: saveSession,
+        enrollmentToken: enrollment?.token ?? null,
+        enrollmentEmail: enrollment?.email ?? null,
+        beginTwoFactorSetup, clearTwoFactorSetup,}} > {children}
     </AuthContext.Provider>
   );
 }

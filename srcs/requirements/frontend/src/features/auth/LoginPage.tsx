@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./useAuth";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, beginTwoFactorSetup } = useAuth();
+  const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,7 +54,13 @@ export function LoginPage() {
           : {}),
       });
 
-      if ("requiresTwoFactor" in response) {
+      if ("requiresTwoFactorSetup" in response)
+        {
+          beginTwoFactorSetup(response);
+          navigate("/two-factor-setup");
+        }
+      else if ("requiresTwoFactor" in response)
+      {
         setRequiresTwoFactor(true);
       }
     } catch (err) {

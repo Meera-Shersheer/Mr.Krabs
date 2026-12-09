@@ -23,11 +23,18 @@ function ProtectedRoute() {
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
+function EnrollmentRoute() {
+  const { enrollmentToken } = useAuth();
+
+  return enrollmentToken ? <TwoFactorSetupPage /> : <Navigate to="/login" replace />;
+}
+
 function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+        <Route path="/two-factor-setup" element={<EnrollmentRoute />}/>
         
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
@@ -38,7 +45,6 @@ function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/transactions" element={<TransactionsPage />} />
-          <Route path="/two-factor-setup" element={<TwoFactorSetupPage />} />
         </Route>
 
         <Route path="/" element={<Navigate to="/transactions" replace />} />

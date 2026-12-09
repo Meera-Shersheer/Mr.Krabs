@@ -35,6 +35,8 @@ const NO_REFRESH_PATHS = [
   "/auth/forgot-password",
   "/auth/reset-password",
   "/auth/google/complete",
+  "/auth/2fa/setup",
+  "/auth/2fa/enable",
 ];
 
 let refreshPromise: Promise<RefreshResult> | null = null;
@@ -139,11 +141,10 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, errorMessage, fieldErrors);
 }
 
-export async function http<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const originalToken = tokenStorage.get();
+export async function http<T>( path: string, options: RequestInit = {},
+  authorizationToken?: string | null): Promise<T> {
+  const originalToken = authorizationToken === undefined
+      ? tokenStorage.get() : authorizationToken;
 
   let response = await sendRequest(path, options, originalToken);
 

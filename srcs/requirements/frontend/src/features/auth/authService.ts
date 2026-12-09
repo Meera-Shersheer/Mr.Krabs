@@ -11,7 +11,6 @@ import type {
   LoginResponse,
   GoogleLoginDto,
   GoogleCompletionResponse,
-  TwoFactorSetupDto,
   TwoFactorSetupResponse,
   TwoFactorEnableDto,
   TwoFactorEnableResponse,
@@ -71,17 +70,23 @@ export const authService = {
       }),
     }),
 
-  setupTwoFactor: (dto: TwoFactorSetupDto) =>
-    http<TwoFactorSetupResponse>("/auth/2fa/setup", {
-      method: "POST",
-      body: JSON.stringify(dto),
-    }),
-  
-  enableTwoFactor: (dto: TwoFactorEnableDto) =>
-    http<TwoFactorEnableResponse>("/auth/2fa/enable", {
-      method: "POST",
-      body: JSON.stringify(dto),
-    }),
+  setupTwoFactor: (enrollmentToken: string) =>
+    http<TwoFactorSetupResponse>( "/auth/2fa/setup",
+      {
+        method: "POST",
+        body: JSON.stringify({}),
+      },
+      enrollmentToken
+    ),
+
+  enableTwoFactor: ( enrollmentToken: string, dto: TwoFactorEnableDto) =>
+    http<TwoFactorEnableResponse>( "/auth/2fa/enable",
+      {
+        method: "POST",
+        body: JSON.stringify(dto),
+      },
+      enrollmentToken
+    ),
 
 
 

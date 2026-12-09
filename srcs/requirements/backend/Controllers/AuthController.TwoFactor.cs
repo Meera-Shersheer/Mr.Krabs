@@ -21,7 +21,6 @@ public partial class AuthController
 	private const string InvalidAuthenticatorCode = "InvalidAuthenticatorCode";
 	private const string EnrollmentTokenAudience = "two-factor-enrollment";
 
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 	[AllowAnonymous]
 	[HttpPost("2fa/setup")]
 	[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -138,26 +137,26 @@ public partial class AuthController
 	        return await RejectSecondFactorAsync(user!, proof, transaction);
 	    }
 
-	    var codes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user!, 10);
-	    if (codes == null)
-	    {
-	        _logger.LogError("Identity could not save two-factor recovery codes.");
-	        return Problem(statusCode: 500, title: "Recovery codes could not be created.");
-	    }
-
 	    var resetCount = await _userManager.ResetAccessFailedCountAsync(user!);
-	    if (!resetCount.Succeeded)
-	    {
-	        return IdentityFailure("reset sign-in failure count", resetCount);
-	    }
+		if (!resetCount.Succeeded)
+		{
+		    return IdentityFailure("reset sign-in failure count", resetCount);
+		}
 
-	    ClearRefreshCredential(user!);
+		ClearRefreshCredential(user!);
 
-	    var enabled = await _userManager.SetTwoFactorEnabledAsync(user!, true);
-	    if (!enabled.Succeeded)
-	    {
-	        return IdentityFailure("enable two-factor authentication", enabled);
-	    }
+		var enabled = await _userManager.SetTwoFactorEnabledAsync(user!, true);
+		if (!enabled.Succeeded)
+		{
+		    return IdentityFailure("enable two-factor authentication", enabled);
+		}
+
+		var codes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user!, 10);
+		if (codes == null)
+		{
+		    _logger.LogError("Identity could not save two-factor recovery codes.");
+		    return Problem(statusCode: 500, title: "Recovery codes could not be created.");
+		}
 
 	    var (session, sessionResult) = await IssueSessionAsync(user!);
 	    if (!sessionResult.Succeeded)
@@ -168,9 +167,6 @@ public partial class AuthController
 	    await transaction.CommitAsync(HttpContext.RequestAborted);
 	    return Ok(new TwoFactorEnableResponse(codes.ToArray(), session));
 	}
-
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-	[ProducesResponseType(StatusCodes.Status204NoContent)]
 
 	private async Task<IActionResult> CompleteTwoFactorLoginAsync(
 		ApplicationUser user, TwoFactorProofDto request, UserLoginInfo? externalLogin = null)

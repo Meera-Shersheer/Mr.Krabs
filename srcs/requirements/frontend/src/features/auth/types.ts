@@ -52,25 +52,6 @@ export interface TwoFactorRequiredResponse {
   requiresTwoFactor: true;
 }
 
-export interface TwoFactorSetupDto {
-  password: string;
-}
-
-export interface TwoFactorSetupResponse {
-  sharedKey: string;
-}
-
-export interface TwoFactorEnableDto {
-  password: string;
-  twoFactorCode: string;
-}
-
-export interface TwoFactorEnableResponse {
-  recoveryCodes: string[];
-}
-
-export type LoginResponse = AuthResponse | TwoFactorRequiredResponse;
-
 export interface GoogleLoginDto {
   password?: string;
   twoFactorCode?: string;
@@ -81,4 +62,32 @@ export interface GoogleLinkRequiredResponse {
   requiresAccountLink: true;
 }
 
-export type GoogleCompletionResponse =  | AuthResponse  | TwoFactorRequiredResponse  | GoogleLinkRequiredResponse;
+
+export interface TwoFactorRequiredResponse {
+  requiresTwoFactor: true;
+}
+
+export interface TwoFactorSetupRequiredResponse {
+  requiresTwoFactorSetup: true;
+  enrollmentToken: string;
+  email: string;
+}
+
+export interface TwoFactorSetupDto {}
+
+export interface TwoFactorSetupResponse {
+  sharedKey: string;
+}
+
+export interface TwoFactorEnableDto {
+  twoFactorCode: string;
+}
+
+export interface TwoFactorEnableResponse {
+  recoveryCodes: string[];
+  session: AuthResponse;
+}
+
+export type LoginResponse = | AuthResponse | TwoFactorRequiredResponse | TwoFactorSetupRequiredResponse;
+
+export type GoogleCompletionResponse =  | AuthResponse | TwoFactorRequiredResponse | TwoFactorSetupRequiredResponse | GoogleLinkRequiredResponse;
