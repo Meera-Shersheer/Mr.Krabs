@@ -1,5 +1,7 @@
 // features/workspaces/workspaceInvitationService.ts
 import { http } from "../../api/http";
+import type { PaginatedResult } from "../../api/pagination";
+import { toQueryString } from "../../api/query";
 import type {
 	WorkspaceInvitation,
 	WorkspaceMember,
@@ -11,7 +13,10 @@ const sentBase = (workspaceId: number) => `/workspaces/${workspaceId}/invitation
 
 export const workspaceInvitationService = {
 	// Invitee side
-	getReceived: () => http<WorkspaceInvitation[]>(`${BASE}/received`),
+	getReceived: (page = 1, pageSize = 25) =>
+		http<PaginatedResult<WorkspaceInvitation>>(
+			`${BASE}/received?${toQueryString({ page, pageSize })}`
+		),
 	accept: (id: number, rowVersion: string) =>
 		http<WorkspaceMember>(`${BASE}/${id}/accept`, {
 			method: "POST",
@@ -24,8 +29,10 @@ export const workspaceInvitationService = {
 		}),
 
 	// Owner side
-	getSent: (workspaceId: number) =>
-		http<WorkspaceInvitation[]>(sentBase(workspaceId)),
+		getSent: (workspaceId: number, page = 1, pageSize = 25) =>
+			http<PaginatedResult<WorkspaceInvitation>>(
+				`${sentBase(workspaceId)}?${toQueryString({ page, pageSize })}`
+			),
 	getSentById: (workspaceId: number, id: number) =>
 		http<WorkspaceInvitation>(`${sentBase(workspaceId)}/${id}`),
 	create: (workspaceId: number, dto: CreateWorkspaceInvitationDto) =>

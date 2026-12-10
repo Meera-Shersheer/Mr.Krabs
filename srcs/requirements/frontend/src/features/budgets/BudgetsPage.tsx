@@ -1,28 +1,71 @@
 import { useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { Pagination } from "../../components/ui/Pagination";
 import { formatDateOnly, formatMoney } from "../../lib/format";
+import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { BudgetForm } from "./BudgetForm";
+import { BudgetSearchForm } from "./BudgetSearchForm";
 import { useBudgets } from "./useBudgets";
-import type { Budget, CreateBudgetDto } from "./types";
+import type {
+	Budget,
+	BudgetSearchFilters,
+	CreateBudgetDto,
+} from "./types";
+
+const DEFAULT_FILTERS: BudgetSearchFilters = {
+	q: "",
+	categoryId: null,
+	month: "",
+	startMonth: "",
+	endMonth: "",
+	minLimit: "",
+	maxLimit: "",
+	minSpent: "",
+	maxSpent: "",
+	minRemainingAmount: "",
+	maxRemainingAmount: "",
+	status: "",
+	sort: "month",
+	direction: "desc",
+};
 
 export function BudgetsPage() {
 	const { workspace } = useWorkspace();
 	const workspaceId = workspace?.id ?? null;
-	const { budgets, isLoading, error, create, update, remove } = useBudgets(workspaceId);
+	const { page, setPage, pageSize, changePageSize, resetPage } =
+		usePaginationState();
+	const [filters, setFilters] =
+		useState<BudgetSearchFilters>(DEFAULT_FILTERS);
+	const { budgets, result, isLoading, error, create, update, remove } =
+		useBudgets(workspaceId, filters, page, pageSize);
 	const { categories } = useCategories(workspaceId);
 	const [editing, setEditing] = useState<Budget | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
-	// Editing state belongs to the old workspace; drop it when switching.
+	usePageClamp(result, page, setPage);
+
+	// Editing state and filters belong to the old workspace; drop them on switch.
 	useEffect(() => {
 		setEditing(null);
-	}, [workspaceId]);
+		setFilters(DEFAULT_FILTERS);
+		resetPage();
+	}, [workspaceId, resetPage]);
 
 	if (!workspace) {
 		return <p>Select a workspace to manage its budgets.</p>;
 	}
+
+	const handleApply = (next: BudgetSearchFilters) => {
+		setFilters(next);
+		resetPage();
+	};
+
+	const handleReset = () => {
+		setFilters(DEFAULT_FILTERS);
+		resetPage();
+	};
 
 	const handleUpdate = async (dto: CreateBudgetDto) => {
 		if (!editing) return;
@@ -60,10 +103,22 @@ export function BudgetsPage() {
 				<BudgetForm categories={categories} onSubmit={create} />
 			)}
 
-			<h3>Budgets</h3>
+			<BudgetSearchForm
+				key={workspaceId}
+				categories={categories}
+				initialFilters={DEFAULT_FILTERS}
+				onApply={handleApply}
+				onReset={handleReset}
+				busy={isLoading}
+			/>
+
+			<h3>Budgets{result ? ` (${result.total})` : ""}</h3>
 			{isLoading && <p>Loading...</p>}
 			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
 			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
+			{!isLoading && result && result.items.length === 0 && (
+				<p>No budgets match these filters.</p>
+			)}
 
 			<ul>
 				{budgets.map((budget) => (
@@ -71,6 +126,15 @@ export function BudgetsPage() {
 						<strong>{budget.categoryName}</strong> — {formatDateOnly(budget.date)} — limit{" "}
 						{formatMoney(budget.monthlyLimit)} — spent {formatMoney(budget.amountSpent)}{" "}
 						— remaining {formatMoney(budget.remainingAmount)}
+						{budget.usagePercentage != null && (
+							<> — {Math.round(budget.usagePercentage)}% used</>
+						)}
+						{budget.status && (
+							<>
+								{" "}
+								— {budget.status === "overspent" ? "Overspent" : "On track"}
+							</>
+						)}
 						<button type="button" onClick={() => setEditing(budget)}>
 							Edit
 						</button>
@@ -80,6 +144,18 @@ export function BudgetsPage() {
 					</li>
 				))}
 			</ul>
+
+			{result && (
+				<Pagination
+					page={page}
+					pageSize={pageSize}
+					total={result.total}
+					totalPages={result.totalPages}
+					onPageChange={setPage}
+					onPageSizeChange={changePageSize}
+					disabled={isLoading}
+				/>
+			)}
 		</div>
 	);
 }

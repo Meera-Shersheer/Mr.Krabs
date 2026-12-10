@@ -10,7 +10,7 @@ interface NotificationListProps {
 }
 
 export function NotificationList({
-	notifications,
+	notifications = [],
 	compact = false,
 	onToggleRead,
 	onDelete,

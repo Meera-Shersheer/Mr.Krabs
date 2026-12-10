@@ -3,8 +3,6 @@ import { Link } from "react-router-dom";
 import { NotificationList } from "./NotificationList";
 import { useNotifications } from "./NotificationsContext";
 
-const MAX_VISIBLE = 5;
-
 const badgeStyle: React.CSSProperties = {
 	position: "absolute",
 	top: "-0.4rem",
@@ -37,7 +35,7 @@ const dropdownStyle: React.CSSProperties = {
 
 /** Header bell: unread badge plus the newest notifications in a dropdown. */
 export function NotificationBell() {
-	const { notifications, unreadCount, isLoading, error, refresh, markRead, remove } =
+	const { bellNotifications, unreadCount, isLoading, error, refresh, markRead, remove } =
 		useNotifications();
 	const [open, setOpen] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -89,7 +87,7 @@ export function NotificationBell() {
 					{isLoading && <p>Loading...</p>}
 					{error && <p style={{ color: "red" }}>Error: {error}</p>}
 					<NotificationList
-						notifications={notifications.slice(0, MAX_VISIBLE)}
+						notifications={bellNotifications}
 						compact
 						onToggleRead={(notification) => markRead(notification, !notification.isRead)}
 						onDelete={remove}

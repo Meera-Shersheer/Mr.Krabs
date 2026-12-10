@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Pagination } from "../../components/ui/Pagination";
+import { usePageClamp } from "../../lib/usePagination";
 import { NotificationList } from "./NotificationList";
 import { useNotifications } from "./NotificationsContext";
 import type { Notification } from "./types";
@@ -6,6 +8,11 @@ import type { Notification } from "./types";
 export function NotificationsPage() {
 	const {
 		notifications,
+		result,
+		page,
+		setPage,
+		pageSize,
+		changePageSize,
 		unreadCount,
 		isLoading,
 		error,
@@ -15,6 +22,7 @@ export function NotificationsPage() {
 		removeAll,
 	} = useNotifications();
 	const [bulkAction, setBulkAction] = useState<"read" | "delete" | null>(null);
+	usePageClamp(result, page, setPage);
 
 	const handleDelete = (notification: Notification) => {
 		if (window.confirm("Delete this notification?")) {
@@ -37,7 +45,7 @@ export function NotificationsPage() {
 
 	return (
 		<div>
-			<h2>Notifications</h2>
+			<h2>Notifications{result ? ` (${result.total})` : ""}</h2>
 			<p>{unreadCount === 0 ? "You're all caught up." : `${unreadCount} unread`}</p>
 
 			{isLoading && <p>Loading...</p>}
@@ -52,7 +60,7 @@ export function NotificationsPage() {
 				</button>
 				<button
 					type="button"
-					disabled={isLoading || bulkAction !== null || notifications.length === 0}
+					disabled={isLoading || bulkAction !== null || !result || result.total === 0}
 					onClick={() => void handleDeleteAll()}
 				>
 					{bulkAction === "delete" ? "Deleting..." : "Delete all"}
@@ -64,6 +72,17 @@ export function NotificationsPage() {
 				onToggleRead={(notification) => void markRead(notification, !notification.isRead)}
 				onDelete={handleDelete}
 			/>
+			{result && (
+				<Pagination
+					page={page}
+					pageSize={pageSize}
+					total={result.total}
+					totalPages={result.totalPages}
+					onPageChange={setPage}
+					onPageSizeChange={changePageSize}
+					disabled={isLoading}
+				/>
+			)}
 		</div>
 	);
 }

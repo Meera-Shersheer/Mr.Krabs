@@ -1,11 +1,23 @@
 // features/transactions/transactionService.ts
 import { http } from "../../api/http";
-import type { Transaction, CreateTransactionDto, UpdateTransactionDto } from "./types";
+import type { PaginatedResult } from "../../api/pagination";
+import { toQueryString } from "../../api/query";
+import type {
+	Transaction,
+	CreateTransactionDto,
+	UpdateTransactionDto,
+	TransactionSearchRequest,
+} from "./types";
 
 const base = (workspaceId: number) => `/workspaces/${workspaceId}/transactions`;
 
 export const transactionService = {
 	getAll: (workspaceId: number) => http<Transaction[]>(base(workspaceId)),
+
+	search: (workspaceId: number, request: TransactionSearchRequest) =>
+		http<PaginatedResult<Transaction>>(
+			`${base(workspaceId)}/search?${toQueryString(request)}`
+		),
 
 	getById: (workspaceId: number, id: number) =>
 		http<Transaction>(`${base(workspaceId)}/${id}`),
