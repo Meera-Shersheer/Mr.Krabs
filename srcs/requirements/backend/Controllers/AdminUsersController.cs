@@ -109,6 +109,60 @@ public class AdminUsersController : ControllerBase
             new AdminUserDto(user.Id, user.FullName, user.Email, "User", WorkspaceCount: 1, SharedGoalCount: 0));
     }
 
+    [HttpPut("{id}")]
+    [ProducesResponseType<AdminUserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AdminUserDto>> UpdateUser(
+        string id, [FromBody] AdminUpdateUserDto request, CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user is null)
+            return NotFound("User not found.");
+
+        var email = request.Email.Trim();
+        var existingUser = await _userManager.FindByEmailAsync(email);
+        if (existingUser is not null && existingUser.Id != user.Id)
+            return Conflict("A user with this email already exists.");
+
+        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            user.EmailConfirmed = false;
+
+        user.FullName = request.FullName.Trim();
+        user.Email = email;
+        user.UserName = email;
+
+        IdentityResult result;
+        try
+        {
+            result = await _userManager.UpdateAsync(user);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Conflict("A user with this email already exists.");
+        }
+
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(error => error.Code is "DuplicateEmail" or "DuplicateUserName"))
+                return Conflict("A user with this email already exists.");
+
+            if (result.Errors.Any(error => error.Code == "ConcurrencyFailure"))
+                return Conflict("The user was changed by another request. Reload and try again.");
+
+            return BadRequest(result.Errors);
+        }
+
+        var updatedUser = await SelectUsers(_context.Users.AsNoTracking().Where(row => row.Id == user.Id))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (updatedUser is null)
+            return NotFound("User not found.");
+
+        Response.Headers.CacheControl = "no-store";
+        return Ok(updatedUser);
+    }
+
     [HttpGet("export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv")]
     public async Task<IActionResult> Export(CancellationToken cancellationToken)
