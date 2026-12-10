@@ -14,6 +14,34 @@ using System.Security.Claims;
 // WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 var builder = WebApplication.CreateBuilder(args);
 
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException(
+        "Missing required configuration 'Jwt:Key'. Set it using .NET user-secrets or the Jwt__Key environment variable.");
+}
+
+var jwtKeyBytes = Encoding.UTF8.GetBytes(jwtKey);
+if (jwtKeyBytes.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Configuration 'Jwt:Key' must be at least 32 UTF-8 bytes for HS256.");
+}
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+if (string.IsNullOrWhiteSpace(jwtIssuer))
+{
+    throw new InvalidOperationException(
+        "Missing required configuration 'Jwt:Issuer'. Set it using .NET user-secrets or the Jwt__Issuer environment variable.");
+}
+
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+if (string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "Missing required configuration 'Jwt:Audience'. Set it using .NET user-secrets or the Jwt__Audience environment variable.");
+}
+
 // Services is a collection where you register things your application will need.
 // Registering a service tells ASP.NET Core how to provide that component when your application needs it.
 // Add services to the container.
@@ -63,11 +91,15 @@ builder.Services.AddScoped<HashedRecoveryCodeUserStore>();
 builder.Services.AddScoped<IUserStore<ApplicationUser>>(services =>
     services.GetRequiredService<HashedRecoveryCodeUserStore>());
 
-builder.Services.AddOptions<RefreshTokenOptions>()
+builder.Services.AddOptions<TokenLifetimeOptions>()
     .BindConfiguration("Jwt")
     .Validate(options => options.RefreshTokenValidityInDays > 0 &&
         options.RefreshTokenValidityInDays < (DateTime.MaxValue - DateTime.UtcNow).TotalDays,
         "Jwt:RefreshTokenValidityInDays must be a positive number of whole days within the supported date range.")
+    .Validate(options => options.AccessTokenValidityInMinutes > 0,
+        "Jwt:AccessTokenValidityInMinutes must be a positive number of whole minutes.")
+    .Validate(options => options.TwoFactorEnrollmentTokenValidityInMinutes > 0,
+        "Jwt:TwoFactorEnrollmentTokenValidityInMinutes must be a positive number of whole minutes.")
     .ValidateOnStart();
 
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
@@ -130,7 +162,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     // Validate before contacting the database for role seeding.
-    _ = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<RefreshTokenOptions>>().Value;
+    _ = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TokenLifetimeOptions>>().Value;
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     string[] roles = ["Admin", "User"];
 
@@ -150,6 +182,13 @@ using (var scope = app.Services.CreateScope())
     var recoveryStore = scope.ServiceProvider.GetRequiredService<HashedRecoveryCodeUserStore>();
     await recoveryStore.HashExistingRecoveryCodesAsync();
 }
+
+// Use the declared content type when a browser handles API or HTML responses.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    await next(context);
+});
 
 app.UseCors("Frontend");
 

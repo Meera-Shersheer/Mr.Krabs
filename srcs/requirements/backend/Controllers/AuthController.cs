@@ -6,6 +6,7 @@ using backend.Data;
 using backend.Dtos;
 using backend.Models;
 using backend.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -19,13 +20,15 @@ namespace fintracker.API.Controllers;
 
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/[controller]")]
 
 public partial class AuthController : ControllerBase
 {
 	private readonly UserManager<ApplicationUser> _userManager;
 	private readonly AppDbContext _db;
-	private readonly int _refreshTokenValidityInDays;
+	private readonly IDataProtector _refreshCookieProtector;
+	private readonly TokenLifetimeOptions _tokenLifetimes;
 	private readonly IConfiguration _config;
 	private readonly IWebHostEnvironment _environment;
 	private readonly IEmailSender _emailSender;
@@ -34,7 +37,8 @@ public partial class AuthController : ControllerBase
 	public AuthController(
 		UserManager<ApplicationUser> userManager,
 		AppDbContext db,
-		IOptions<RefreshTokenOptions> refreshOptions,
+		IDataProtectionProvider dataProtection,
+		IOptions<TokenLifetimeOptions> tokenLifetimeOptions,
 		IConfiguration config,
 		IWebHostEnvironment environment,
 		IEmailSender emailSender,
@@ -42,7 +46,8 @@ public partial class AuthController : ControllerBase
 	{
 		_userManager = userManager;
 		_db = db;
-		_refreshTokenValidityInDays = refreshOptions.Value.RefreshTokenValidityInDays;
+		_refreshCookieProtector = dataProtection.CreateProtector("FinancialTracker.RefreshCookie.v1");
+		_tokenLifetimes = tokenLifetimeOptions.Value;
 		_config = config;
 		_environment = environment;
 		_emailSender = emailSender;
@@ -251,21 +256,27 @@ public partial class AuthController : ControllerBase
 			throw new InvalidOperationException("Cannot issue a session before two-factor authentication is enabled.");
 		}
 
-		var (response, result) = await IssueSessionAsync(user);
-		return result.Succeeded ? Ok(response) : IdentityFailure("save login session", result);
+		var (session, result) = await IssueSessionAsync(user);
+		return result.Succeeded ? SessionResponse(session) : IdentityFailure("save login session", result);
 	}
 
 	[HttpPost("refresh")]
-	public async Task<IActionResult> Refresh([FromBody] TokenRequestDto request)
+	[ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+	public async Task<IActionResult> Refresh([FromHeader(Name = RefreshRequestHeader)] string? csrfProtection)
 	{
-		var userId = GetSessionUserId(request.AccessToken);
-		if (userId == null)
+		if (csrfProtection != "1")
+		{
+			return MissingRefreshRequestHeader();
+		}
+
+		var credential = ReadRefreshCookie();
+		if (credential == null)
 		{
 			return InvalidSession();
 		}
 
-		var user = await _userManager.FindByIdAsync(userId);
-		var tokenHash = HashRefreshToken(request.RefreshToken);
+		var user = await _userManager.FindByIdAsync(credential.UserId);
+		var tokenHash = HashRefreshToken(credential.Token);
 		if (user == null)
 		{
 			return InvalidSession();
@@ -285,10 +296,10 @@ public partial class AuthController : ControllerBase
 			}
 
 			// Rotation is complete only after Identity saves the replacement credential.
-			var (response, result) = await IssueSessionAsync(user);
+			var (session, result) = await IssueSessionAsync(user);
 			if (result.Succeeded)
 			{
-				return Ok(response);
+				return SessionResponse(session);
 			}
 
 			if (!IsConcurrencyFailure(result))
@@ -309,16 +320,23 @@ public partial class AuthController : ControllerBase
 	}
 
 	[HttpPost("logout")]
-	public async Task<IActionResult> Logout([FromBody] TokenRequestDto request)
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	public async Task<IActionResult> Logout([FromHeader(Name = RefreshRequestHeader)] string? csrfProtection)
 	{
-		var userId = GetSessionUserId(request.AccessToken);
-		if (userId == null)
+		if (csrfProtection != "1")
 		{
-			return InvalidSession();
+			return MissingRefreshRequestHeader();
 		}
 
-		var user = await _userManager.FindByIdAsync(userId);
-		var tokenHash = HashRefreshToken(request.RefreshToken);
+		var credential = ReadRefreshCookie();
+		if (credential == null)
+		{
+			Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
+			return NoContent();
+		}
+
+		var user = await _userManager.FindByIdAsync(credential.UserId);
+		var tokenHash = HashRefreshToken(credential.Token);
 		// Repeated logout is harmless, and an older credential cannot revoke a newer session.
 		if (user == null || !MatchesRefreshCredential(user, tokenHash))
 		{
@@ -331,6 +349,7 @@ public partial class AuthController : ControllerBase
 			var result = await _userManager.UpdateAsync(user);
 			if (result.Succeeded)
 			{
+				Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
 				return NoContent();
 			}
 
@@ -403,7 +422,7 @@ public partial class AuthController : ControllerBase
 		}
 	}
 
-	private async Task<(AuthResponseDto Response, IdentityResult Result)> IssueSessionAsync(ApplicationUser user)
+	private async Task<(IssuedSession Session, IdentityResult Result)> IssueSessionAsync(ApplicationUser user)
 	{
 		// Use the same Identity roles for the JWT claims and the response.
 		var roles = await _userManager.GetRolesAsync(user);
@@ -412,17 +431,18 @@ public partial class AuthController : ControllerBase
 		var response = new AuthResponseDto
 		{
 			Token = GenerateJwtToken(user, roles),
-			RefreshToken = refreshToken,
 			Username = user.UserName!,
 			Email = user.Email!,
 			Id = user.Id,
 			Roles = roles
 		};
 
-		// Keep only the hash in SQL Server. The client receives the original credential.
+		// SQL Server stores the hash. The refresh credential goes in the protected cookie.
+		var expiry = DateTimeOffset.UtcNow.AddDays(_tokenLifetimes.RefreshTokenValidityInDays);
 		user.RefreshToken = Convert.ToHexString(HashRefreshToken(refreshToken));
-		user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(_refreshTokenValidityInDays);
-		return (response, await _userManager.UpdateAsync(user));
+		user.RefreshTokenExpiryTime = expiry.UtcDateTime;
+		var session = new IssuedSession(response, refreshToken, expiry);
+		return (session, await _userManager.UpdateAsync(user));
 	}
 
 	private string GenerateJwtToken(ApplicationUser user, IList<string> roles)
@@ -446,41 +466,10 @@ public partial class AuthController : ControllerBase
 			issuer: jwtSettings["Issuer"],
 			audience: jwtSettings["Audience"],
 			claims: claims,
-			expires: DateTime.UtcNow.AddMinutes(30),
+			expires: DateTime.UtcNow.AddMinutes(_tokenLifetimes.AccessTokenValidityInMinutes),
 			signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
 		return new JwtSecurityTokenHandler().WriteToken(token);
-	}
-
-	private string? GetSessionUserId(string token)
-	{
-		var jwtSettings = _config.GetSection("Jwt");
-		var validation = new TokenValidationParameters
-		{
-			ValidAudience = jwtSettings["Audience"],
-			ValidIssuer = jwtSettings["Issuer"],
-			ValidateAudience = true,
-			ValidateIssuer = true,
-			ValidateIssuerSigningKey = true,
-			IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!)),
-			ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-			// An expired signed JWT can identify the account when refreshing or logging out.
-			// The stored refresh credential is checked separately.
-			ValidateLifetime = false
-		};
-		// Keep the original sub claim, which contains the stable Identity user ID.
-		var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
-
-		try
-		{
-			var principal = handler.ValidateToken(token, validation, out _);
-			var userId = principal.FindFirstValue(JwtRegisteredClaimNames.Sub);
-			return string.IsNullOrWhiteSpace(userId) ? null : userId;
-		}
-		catch (Exception exception) when (exception is SecurityTokenException or ArgumentException)
-		{
-			return null;
-		}
 	}
 
 	private static byte[] HashRefreshToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
@@ -546,7 +535,7 @@ public partial class AuthController : ControllerBase
 	        issuer: jwtSettings["Issuer"],
 	        audience: "two-factor-enrollment",
 	        claims: claims,
-	        expires: DateTime.UtcNow.AddMinutes(10),
+	        expires: DateTime.UtcNow.AddMinutes(_tokenLifetimes.TwoFactorEnrollmentTokenValidityInMinutes),
 	        signingCredentials: new SigningCredentials(
 	            key, SecurityAlgorithms.HmacSha256));
 

@@ -165,7 +165,7 @@ public partial class AuthController
 	    }
 
 	    await transaction.CommitAsync(HttpContext.RequestAborted);
-	    return Ok(new TwoFactorEnableResponse(codes.ToArray(), session));
+	    return SessionResponse(session, new TwoFactorEnableResponse(codes.ToArray(), session.Response));
 	}
 
 	private async Task<IActionResult> CompleteTwoFactorLoginAsync(
