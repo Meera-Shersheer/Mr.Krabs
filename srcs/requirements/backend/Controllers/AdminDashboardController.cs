@@ -1,8 +1,10 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Dtos;
 using backend.Models;
+using backend.Services;
 
 namespace backend.Controllers;
 
@@ -26,12 +28,7 @@ public class AdminDashboardController : ControllerBase
     public async Task<ActionResult<AdminDashboardSummaryDto>> GetSummary(CancellationToken cancellationToken)
     {
 
-        var summary = new AdminDashboardSummaryDto
-        {
-            TotalUsers = await _context.Users.CountAsync(cancellationToken),
-            TotalWorkspaces = await _context.Workspaces.CountAsync(cancellationToken)
-        };
-
+        var summary = await ReadSummaryAsync(cancellationToken);
         Response.Headers.CacheControl = "no-store";
         return Ok(summary);
     }
@@ -44,9 +41,50 @@ public class AdminDashboardController : ControllerBase
         CancellationToken cancellationToken, [FromQuery] decimal othersThresholdPercent = 3m)
     {
 
-        if (othersThresholdPercent is < 0m or > 100m)
+        if (!IsValidSpendingThreshold(othersThresholdPercent))
             return BadRequest("The Others threshold must be between 0 and 100 percent.");
 
+        var spending = await ReadSpendingAsync(othersThresholdPercent, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        return Ok(spending);
+    }
+
+    [HttpGet("export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Export(
+        CancellationToken cancellationToken, [FromQuery] string format = "csv", [FromQuery] decimal othersThresholdPercent = 3m)
+    {
+        if (format is not ("csv" or "pdf"))
+            return BadRequest("Use format=csv or format=pdf.");
+
+        if (!IsValidSpendingThreshold(othersThresholdPercent))
+            return BadRequest("The Others threshold must be between 0 and 100 percent.");
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var summary = await ReadSummaryAsync(cancellationToken);
+        var spending = await ReadSpendingAsync(othersThresholdPercent, cancellationToken);
+        var workspaces = await AdminWorkspaceQueries.ReadDetailsAsync(_context, _context.Workspaces.AsNoTracking(), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        Response.Headers.CacheControl = "no-store";
+        if (format == "pdf")
+            return File(AdminDashboardExportFiles.WritePdf(summary, spending, workspaces), "application/pdf", "admin-dashboard.pdf");
+
+        return File(AdminDashboardExportFiles.WriteCsv(summary, spending, workspaces), "text/csv; charset=utf-8", "admin-dashboard.csv");
+    }
+
+    private static bool IsValidSpendingThreshold(decimal threshold) => threshold is >= 0m and <= 100m;
+
+    private async Task<AdminDashboardSummaryDto> ReadSummaryAsync(CancellationToken cancellationToken) =>
+        new()
+        {
+            TotalUsers = await _context.Users.CountAsync(cancellationToken),
+            TotalWorkspaces = await _context.Workspaces.CountAsync(cancellationToken)
+        };
+
+    private async Task<AdminDashboardSpendingDto> ReadSpendingAsync(decimal othersThresholdPercent, CancellationToken cancellationToken)
+    {
         var workspaceCategoryTotals = await _context.Transactions
             .Where(transaction => transaction.Type == TransactionType.Expense)
             .GroupBy(transaction => new { transaction.CategoryId, transaction.Category.Name })
@@ -86,7 +124,6 @@ public class AdminDashboardController : ControllerBase
             others = new AdminSpendingOthersDto(amount, Math.Round(share, 2, MidpointRounding.AwayFromZero), breakdown);
         }
 
-        Response.Headers.CacheControl = "no-store";
-        return Ok(new AdminDashboardSpendingDto(totalExpenses, othersThresholdPercent, categories, others));
+        return new AdminDashboardSpendingDto(totalExpenses, othersThresholdPercent, categories, others);
     }
 }
