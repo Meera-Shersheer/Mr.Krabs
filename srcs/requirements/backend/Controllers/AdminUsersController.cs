@@ -1,3 +1,5 @@
+using System.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -14,6 +16,8 @@ namespace backend.Controllers;
 [ApiController]
 public class AdminUsersController : ControllerBase
 {
+    private const string AdminRole = "Admin";
+
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
 
@@ -163,6 +167,67 @@ public class AdminUsersController : ControllerBase
         return Ok(updatedUser);
     }
 
+    [Authorize]
+    [HttpPut("{id}/role")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateUserRole(
+        string id, [FromBody] AdminUpdateUserRoleDto request, CancellationToken cancellationToken)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        var requestedRole = request.Role.Trim().ToUpperInvariant();
+
+        try
+        {
+            // Keep the permission check, last-admin count, and role write in the same transaction.
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var adminUserIds = SelectAdminUserIds();
+            if (!await adminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
+                return Forbid();
+
+            if (requestedRole is not ("ADMIN" or "USER"))
+                return BadRequest("Use role=Admin or role=User.");
+
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null)
+                return NotFound("User not found.");
+
+            var makeAdmin = requestedRole == "ADMIN";
+            var isAdmin = await adminUserIds.AnyAsync(userId => userId == user.Id, cancellationToken);
+            if (isAdmin == makeAdmin)
+                return NoContent();
+
+            if (!makeAdmin && await adminUserIds.CountAsync(cancellationToken) <= 1)
+                return Conflict("The last platform admin cannot be demoted.");
+
+            var result = makeAdmin
+                ? await _userManager.AddToRoleAsync(user, AdminRole)
+                : await _userManager.RemoveFromRoleAsync(user, AdminRole);
+
+            if (!result.Succeeded)
+            {
+                if (result.Errors.Any(error => error.Code is "ConcurrencyFailure" or "UserAlreadyInRole" or "UserNotInRole"))
+                    return Conflict("The user's role changed during this request. Reload and try again.");
+
+                return BadRequest(result.Errors);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return NoContent();
+        }
+        catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
+        {
+            return Conflict("Another request changed roles at the same time. Reload and try again.");
+        }
+    }
+
     [HttpGet("export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv")]
     public async Task<IActionResult> Export(CancellationToken cancellationToken)
@@ -174,9 +239,7 @@ public class AdminUsersController : ControllerBase
 
     private IQueryable<AdminUserDto> SelectUsers(IQueryable<ApplicationUser> users, string? role = null)
     {
-        var adminUserIds = _context.UserRoles
-            .Where(userRole => _context.Roles.Any(role => role.Id == userRole.RoleId && role.NormalizedName == "ADMIN"))
-            .Select(userRole => userRole.UserId);
+        var adminUserIds = SelectAdminUserIds();
 
         if (role is "ADMIN" or "USER")
         {
@@ -190,9 +253,14 @@ public class AdminUsersController : ControllerBase
                 user.Id,
                 user.FullName,
                 user.Email,
-                adminUserIds.Contains(user.Id) ? "Admin" : "User",
+                adminUserIds.Contains(user.Id) ? AdminRole : "User",
                 user.WorkspaceMemberships.Count,
                 _context.SavingGoals.Count(goal => goal.Workspace.Type == WorkspaceType.Organization &&
                     (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id)))));
     }
+
+    private IQueryable<string> SelectAdminUserIds() =>
+        _context.UserRoles
+            .Where(userRole => _context.Roles.Any(role => role.Id == userRole.RoleId && role.NormalizedName == "ADMIN"))
+            .Select(userRole => userRole.UserId);
 }
