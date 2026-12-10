@@ -18,6 +18,9 @@ public class AdminUsersController : ControllerBase
 {
     private const string AdminRole = "Admin";
 
+    // Distinguish an admin suspension from Identity's temporary failed-login lockouts.
+    private static readonly DateTimeOffset SuspensionLockoutEnd = DateTimeOffset.MaxValue;
+
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
 
@@ -189,7 +192,8 @@ public class AdminUsersController : ControllerBase
             // Keep the permission check, last-admin count, and role write in the same transaction.
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             var adminUserIds = SelectAdminUserIds();
-            if (!await adminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
+            var activeAdminUserIds = SelectActiveAdminUserIds();
+            if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
                 return Forbid();
 
             if (requestedRole is not ("ADMIN" or "USER"))
@@ -204,8 +208,9 @@ public class AdminUsersController : ControllerBase
             if (isAdmin == makeAdmin)
                 return NoContent();
 
-            if (!makeAdmin && await adminUserIds.CountAsync(cancellationToken) <= 1)
-                return Conflict("The last platform admin cannot be demoted.");
+            if (!makeAdmin && user.LockoutEnd != SuspensionLockoutEnd &&
+                !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
+                return Conflict("The last platform admin with an active account cannot be demoted.");
 
             var result = makeAdmin
                 ? await _userManager.AddToRoleAsync(user, AdminRole)
@@ -225,6 +230,68 @@ public class AdminUsersController : ControllerBase
         catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
         {
             return Conflict("Another request changed roles at the same time. Reload and try again.");
+        }
+    }
+
+    [Authorize]
+    [HttpPut("{id}/status")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateUserStatus(
+        string id, [FromBody] AdminUpdateUserStatusDto request, CancellationToken cancellationToken)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        var status = request.Status.Trim().ToUpperInvariant();
+
+        try
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var activeAdminUserIds = SelectActiveAdminUserIds();
+            if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
+                return Forbid();
+
+            if (status is not ("ACTIVE" or "SUSPENDED"))
+                return BadRequest("Use status=Active or status=Suspended.");
+
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null)
+                return NotFound("User not found.");
+
+            var suspend = status == "SUSPENDED";
+            var isSuspended = user.LockoutEnd == SuspensionLockoutEnd;
+            if (suspend == isSuspended)
+                return NoContent();
+
+            if (suspend && await activeAdminUserIds.AnyAsync(userId => userId == user.Id, cancellationToken) &&
+                !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
+                return Conflict("The last platform admin with an active account cannot be suspended.");
+
+            if (suspend)
+                user.LockoutEnabled = true;
+
+            user.LockoutEnd = suspend ? SuspensionLockoutEnd : null;
+            var result = await _userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                if (result.Errors.Any(error => error.Code == "ConcurrencyFailure"))
+                    return Conflict("The user was changed by another request. Reload and try again.");
+
+                return BadRequest(result.Errors);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return NoContent();
+        }
+        catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 })
+        {
+            return Conflict("Another request changed this account at the same time. Reload and try again.");
         }
     }
 
@@ -263,4 +330,12 @@ public class AdminUsersController : ControllerBase
         _context.UserRoles
             .Where(userRole => _context.Roles.Any(role => role.Id == userRole.RoleId && role.NormalizedName == "ADMIN"))
             .Select(userRole => userRole.UserId);
+
+    private IQueryable<string> SelectActiveAdminUserIds()
+    {
+        var adminUserIds = SelectAdminUserIds();
+        return _context.Users
+            .Where(user => user.LockoutEnd != SuspensionLockoutEnd && adminUserIds.Contains(user.Id))
+            .Select(user => user.Id);
+    }
 }
