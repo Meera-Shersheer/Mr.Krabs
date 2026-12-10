@@ -6,7 +6,7 @@ namespace backend.Services;
 
 internal static class AdminUserExportFiles
 {
-    internal static byte[] WriteCsv(IReadOnlyList<AdminUserExportRowDto> users)
+    internal static byte[] WriteCsv(IReadOnlyList<AdminUserDto> users)
     {
         var csv = new StringBuilder();
         void Row(params string[] cells) => csv.AppendJoin(',', cells).Append("\r\n");

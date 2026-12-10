@@ -1,6 +1,6 @@
 namespace backend.Dtos;
 
-internal sealed record AdminUserExportRowDto(
+public sealed record AdminUserDto(
     string UserId,
     string Name,
     string? Email,
