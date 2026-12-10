@@ -1,12 +1,25 @@
 import { useState } from "react";
+import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
+import { Pagination } from "../../components/ui/Pagination";
 import { formatDateTime } from "../../lib/format";
+import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useWorkspaceInvitations } from "./useWorkspaceInvitations";
 import type { Workspace } from "./types";
 
 export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 	const canManage = workspace.type === "Organization" && workspace.isOwner;
-	const { sent, isLoading, error, invite, cancel } =
-		useWorkspaceInvitations(workspace.id, canManage);
+	const { page, setPage, pageSize, changePageSize } = usePaginationState();
+	const { sent, sentResult, isLoading, error, invite, cancel } =
+		useWorkspaceInvitations(
+			workspace.id,
+			canManage,
+			false,
+			1,
+			DEFAULT_PAGE_SIZE,
+			page,
+			pageSize
+		);
+	usePageClamp(sentResult, page, setPage);
 
 	const [email, setEmail] = useState("");
 	const [isInviting, setIsInviting] = useState(false);
@@ -54,8 +67,10 @@ export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 						</button>
 					</form>
 
-					<h4>Sent invitations</h4>
-					{sent.length === 0 && <p>No invitations sent.</p>}
+					<h4>Sent invitations{sentResult ? ` (${sentResult.total})` : ""}</h4>
+					{!isLoading && sentResult && sent.length === 0 && (
+						<p>No invitations sent.</p>
+					)}
 					<ul>
 						{sent.map((invitation) => (
 							<li key={invitation.id}>
@@ -75,6 +90,17 @@ export function WorkspaceInvitations({ workspace }: { workspace: Workspace }) {
 							</li>
 						))}
 					</ul>
+					{sentResult && (
+						<Pagination
+							page={page}
+							pageSize={pageSize}
+							total={sentResult.total}
+							totalPages={sentResult.totalPages}
+							onPageChange={setPage}
+							onPageSizeChange={changePageSize}
+							disabled={isLoading}
+						/>
+					)}
 				</>
 			)}
 		</section>

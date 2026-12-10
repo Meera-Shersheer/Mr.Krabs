@@ -20,12 +20,16 @@ export function useWorkspaceInvitations(
 	canManageSent: boolean,
 	includeReceived = false,
 	receivedPage = 1,
-	receivedPageSize = DEFAULT_PAGE_SIZE
+	receivedPageSize = DEFAULT_PAGE_SIZE,
+	sentPage = 1,
+	sentPageSize = DEFAULT_PAGE_SIZE
 ) {
 	const [received, setReceived] = useState<WorkspaceInvitation[]>([]);
 	const [receivedResult, setReceivedResult] =
 		useState<PaginatedResult<WorkspaceInvitation> | null>(null);
 	const [sent, setSent] = useState<WorkspaceInvitation[]>([]);
+	const [sentResult, setSentResult] =
+		useState<PaginatedResult<WorkspaceInvitation> | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -48,14 +52,21 @@ export function useWorkspaceInvitations(
 	const refreshSent = useCallback(async () => {
 		if (workspaceId == null || !canManageSent) {
 			setSent([]);
+			setSentResult(null);
 			return;
 		}
 		try {
-			setSent(await workspaceInvitationService.getSent(workspaceId));
+			const result = await workspaceInvitationService.getSent(
+				workspaceId,
+				sentPage,
+				sentPageSize
+			);
+			setSent(result.items);
+			setSentResult(result);
 		} catch (e) {
 			setError(getFriendlyErrorMessage(e));
 		}
-	}, [workspaceId, canManageSent]);
+	}, [workspaceId, canManageSent, sentPage, sentPageSize]);
 
 	const refresh = useCallback(async () => {
 		setIsLoading(true);
@@ -132,6 +143,7 @@ export function useWorkspaceInvitations(
 		received,
 		receivedResult,
 		sent,
+		sentResult,
 		isLoading,
 		error,
 		refresh,

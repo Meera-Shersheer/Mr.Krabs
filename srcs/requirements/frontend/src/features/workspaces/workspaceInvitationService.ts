@@ -29,8 +29,10 @@ export const workspaceInvitationService = {
 		}),
 
 	// Owner side
-	getSent: (workspaceId: number) =>
-		http<WorkspaceInvitation[]>(sentBase(workspaceId)),
+		getSent: (workspaceId: number, page = 1, pageSize = 25) =>
+			http<PaginatedResult<WorkspaceInvitation>>(
+				`${sentBase(workspaceId)}?${toQueryString({ page, pageSize })}`
+			),
 	getSentById: (workspaceId: number, id: number) =>
 		http<WorkspaceInvitation>(`${sentBase(workspaceId)}/${id}`),
 	create: (workspaceId: number, dto: CreateWorkspaceInvitationDto) =>
