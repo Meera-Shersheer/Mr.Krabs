@@ -81,30 +81,6 @@ export function IncomeExpenseChart({
 				</BarChart>
 			</ResponsiveContainer>
 
-			<details>
-				<summary>View income and expense data</summary>
-				<table>
-					<thead>
-						<tr>
-							<th>Period</th>
-							<th>Income</th>
-							<th>Expenses</th>
-						</tr>
-					</thead>
-					<tbody>
-						{periods.map((period) => (
-							<tr key={`${period.startDate}-${period.endDate}`}>
-								<td>
-									{formatDateOnly(period.startDate)} –{" "}
-									{formatDateOnly(period.endDate)}
-								</td>
-								<td>{formatMoney(period.income)}</td>
-								<td>{formatMoney(period.expense)}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</details>
 		</figure>
 	);
 }
@@ -153,27 +129,6 @@ export function ExpensesByCategoryChart({
 				</PieChart>
 			</ResponsiveContainer>
 
-			<details>
-				<summary>View category spending data</summary>
-				<table>
-					<thead>
-						<tr>
-							<th>Category</th>
-							<th>Expenses</th>
-							<th>Percentage</th>
-						</tr>
-					</thead>
-					<tbody>
-						{categories.map((category) => (
-							<tr key={category.categoryId}>
-								<td>{category.name}</td>
-								<td>{formatMoney(category.expense)}</td>
-								<td>{category.percentage}%</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</details>
 		</figure>
 	);
 }
@@ -218,25 +173,6 @@ export function RunningBalanceChart({ points }: RunningBalanceChartProps) {
 				</AreaChart>
 			</ResponsiveContainer>
 
-			<details>
-				<summary>View running balance data</summary>
-				<table>
-					<thead>
-						<tr>
-							<th>Date</th>
-							<th>Balance</th>
-						</tr>
-					</thead>
-					<tbody>
-						{points.map((point) => (
-							<tr key={point.date}>
-								<td>{formatDateOnly(point.date)}</td>
-								<td>{formatMoney(point.balance)}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</details>
 		</figure>
 	);
 }
