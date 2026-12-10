@@ -434,11 +434,14 @@ public class WorkspaceInvitationsController : ControllerBase
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("InvitationCancelled");
         await _hubContext.Clients.User(currentUser.Id)
-            .SendAsync("NotificationsUpdated");   
-        await _hubContext.Clients.User(invitee.Id)
-            .SendAsync("InvitationCancelled");
-        await _hubContext.Clients.User(invitee.Id)
-            .SendAsync("NotificationsUpdated");                      
+            .SendAsync("NotificationsUpdated");
+        if (invitee is not null)
+        {
+            await _hubContext.Clients.User(invitee.Id)
+                .SendAsync("InvitationCancelled");
+            await _hubContext.Clients.User(invitee.Id)
+                .SendAsync("NotificationsUpdated");
+        }
         return NoContent();               
     }
     private async Task<bool> TrySaveChangesAsync()
