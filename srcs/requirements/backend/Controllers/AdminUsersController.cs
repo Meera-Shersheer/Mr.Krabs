@@ -17,8 +17,10 @@ namespace backend.Controllers;
 public class AdminUsersController : ControllerBase
 {
     private const string AdminRole = "Admin";
+    private const string ModerationProvider = "AdminModeration";
+    private const string BanReasonToken = "BanReason";
 
-    // Distinguish an admin suspension from Identity's temporary failed-login lockouts.
+    // Administrative lockouts last until reactivation, which is available only for suspensions.
     private static readonly DateTimeOffset SuspensionLockoutEnd = DateTimeOffset.MaxValue;
 
     private readonly AppDbContext _context;
@@ -129,6 +131,9 @@ public class AdminUsersController : ControllerBase
             return NotFound("User not found.");
 
         var email = request.Email.Trim();
+        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase) && await IsBannedAsync(user))
+            return Conflict("The email of a banned user cannot be changed.");
+
         var existingUser = await _userManager.FindByEmailAsync(email);
         if (existingUser is not null && existingUser.Id != user.Id)
             return Conflict("A user with this email already exists.");
@@ -264,6 +269,9 @@ public class AdminUsersController : ControllerBase
             if (user is null)
                 return NotFound("User not found.");
 
+            if (await IsBannedAsync(user))
+                return Conflict("A banned account cannot be reactivated or suspended.");
+
             var suspend = status == "SUSPENDED";
             var isSuspended = user.LockoutEnd == SuspensionLockoutEnd;
             if (suspend == isSuspended)
@@ -290,6 +298,67 @@ public class AdminUsersController : ControllerBase
             return NoContent();
         }
         catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 })
+        {
+            return Conflict("Another request changed this account at the same time. Reload and try again.");
+        }
+    }
+
+    [Authorize]
+    [HttpPut("{id}/ban")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> BanUser(
+        string id, [FromBody] AdminBanUserDto request, CancellationToken cancellationToken)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        try
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var activeAdminUserIds = SelectActiveAdminUserIds();
+            if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
+                return Forbid();
+
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null)
+                return NotFound("User not found.");
+
+            if (await IsBannedAsync(user))
+                return NoContent();
+
+            if (await activeAdminUserIds.AnyAsync(userId => userId == user.Id, cancellationToken) &&
+                !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
+                return Conflict("The last platform admin with an active account cannot be banned.");
+
+            var ownsOrganization = await _context.WorkspaceMembers.AnyAsync(member =>
+                member.UserId == user.Id && member.Role == WorkspaceRole.Owner &&
+                member.Workspace.Type == WorkspaceType.Organization, cancellationToken);
+            if (ownsOrganization)
+                return Conflict("Transfer ownership of the user's organization workspaces before banning the account.");
+
+            user.LockoutEnabled = true;
+            user.LockoutEnd = SuspensionLockoutEnd;
+
+            // Store the ban reason in a named Identity record without exposing it as a claim.
+            var result = await _userManager.SetAuthenticationTokenAsync(user, ModerationProvider, BanReasonToken, request.Reason.Trim());
+            if (!result.Succeeded)
+            {
+                if (result.Errors.Any(error => error.Code == "ConcurrencyFailure"))
+                    return Conflict("The user was changed by another request. Reload and try again.");
+
+                return BadRequest(result.Errors);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return NoContent();
+        }
+        catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
         {
             return Conflict("Another request changed this account at the same time. Reload and try again.");
         }
@@ -325,6 +394,9 @@ public class AdminUsersController : ControllerBase
                 _context.SavingGoals.Count(goal => goal.Workspace.Type == WorkspaceType.Organization &&
                     (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id)))));
     }
+
+    private async Task<bool> IsBannedAsync(ApplicationUser user) =>
+        await _userManager.GetAuthenticationTokenAsync(user, ModerationProvider, BanReasonToken) is not null;
 
     private IQueryable<string> SelectAdminUserIds() =>
         _context.UserRoles
