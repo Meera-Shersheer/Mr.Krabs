@@ -58,14 +58,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
 	const refresh = useCallback(async () => {
 		const requestedFor = userRef.current;
-		if (!requestedFor) {
-			setNotifications([]);
-			setBellNotifications([]);
-			setResult(null);
-			setUnreadCount(0);
-			setIsLoading(false);
+		if (!requestedFor) 
 			return;
-		}
+		await Promise.resolve();
+
+    	if (userRef.current !== requestedFor) return;
 
 		setIsLoading(true);
 		setError(null);
@@ -97,7 +94,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 				setError(toErrorMessage(e));
 			}
 		} finally {
-			setIsLoading(false);
+			if (userRef.current === requestedFor) {
+    			setIsLoading(false);
+			}
 		}
 	}, [page, pageSize]);
 
@@ -106,21 +105,22 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 	useRealtimeRefresh(NOTIFICATION_EVENTS, refresh);
 
 	// Load on login (and poll while logged in); clear everything on logout.
-	useEffect(() => {
-		if (!user) {
-			setNotifications([]);
-			setBellNotifications([]);
-			setResult(null);
-			setUnreadCount(0);
-			setError(null);
-			setIsLoading(false);
-			return;
-		}
-
-		refresh();
-		const timer = setInterval(refresh, POLL_INTERVAL_MS);
-		return () => clearInterval(timer);
-	}, [user, refresh]);
+		useEffect(() => {
+		    if (!user) return;
+		
+		    const initialRefresh = window.setTimeout(() => {
+		        void refresh();
+		    }, 0);
+		
+		    const interval = window.setInterval(() => {
+		        void refresh();
+		    }, POLL_INTERVAL_MS);
+		
+		    return () => {
+		        window.clearTimeout(initialRefresh);
+		        window.clearInterval(interval);
+		    };
+		}, [user, refresh]);
 
 	// A successful update rotates RowVersion, so always re-fetch instead of
 	// mutating local state. A 409 (stale RowVersion) is resolved by the refresh.
@@ -177,25 +177,33 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 		}
 	}, [refresh]);
 
+	const visibleNotifications = user ? notifications : [];
+	const visibleBellNotifications = user ? bellNotifications : [];
+	const visibleResult = user ? result : null;
+	const visibleUnreadCount = user ? unreadCount : 0;
+	const visibleIsLoading = user ? isLoading : false;
+	const visibleError = user ? error : null;
+
+
 	return (
 		<NotificationsContext.Provider
-			value={{
-				notifications,
-				bellNotifications,
-				result,
-				page,
-				setPage,
-				pageSize,
-				changePageSize,
-				unreadCount,
-				isLoading,
-				error,
-				refresh,
-				markRead,
-				remove,
-				markAllRead,
-				removeAll,
-			}}
+		value={{
+		    notifications: visibleNotifications,
+		    bellNotifications: visibleBellNotifications,
+		    result: visibleResult,
+		    page,
+		    setPage,
+		    pageSize,
+		    changePageSize,
+		    unreadCount: visibleUnreadCount,
+		    isLoading: visibleIsLoading,
+		    error: visibleError,
+		    refresh,
+		    markRead,
+		    remove,
+		    markAllRead,
+		    removeAll,
+		}}
 		>
 			{children}
 		</NotificationsContext.Provider>
