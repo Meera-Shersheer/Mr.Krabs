@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pagination } from "../../components/ui/Pagination";
 import { formatDateTime } from "../../lib/format";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
-import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { useWorkspace } from "../workspaces/useWorkspace";
 import { useWorkspaceInvitations } from "../workspaces/useWorkspaceInvitations";
 
 export function InvitationsPage() {

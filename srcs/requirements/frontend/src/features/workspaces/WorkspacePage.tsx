@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { formatDateTime } from "../../lib/format";
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace } from "./useWorkspace";
 import { useWorkspaces } from "./useWorkspaces";
 import { WorkspaceForm } from "./WorkspaceForm";
 import { WorkspaceInvitations } from "./WorkspaceInvitations";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDateTime } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace } from "./useWorkspace";
 import { useWorkspaceMembers } from "./useWorkspaceMembers";
 import type { Workspace } from "./types";
 

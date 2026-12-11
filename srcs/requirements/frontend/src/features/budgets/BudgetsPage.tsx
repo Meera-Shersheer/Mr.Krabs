@@ -5,7 +5,7 @@ import { Pagination } from "../../components/ui/Pagination";
 import { formatDateOnly, formatMoney } from "../../lib/format";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useCategories } from "../categories/useCategories";
-import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { useWorkspace } from "../workspaces/useWorkspace";
 import { BudgetForm } from "./BudgetForm";
 import { BudgetSearchForm } from "./BudgetSearchForm";
 import { useBudgets } from "./useBudgets";

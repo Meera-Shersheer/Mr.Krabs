@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { NotificationList } from "./NotificationList";
-import { useNotifications } from "./NotificationsContext";
+import { useNotifications } from "./useNotifications";
 
 const badgeStyle: React.CSSProperties = {
 	position: "absolute",

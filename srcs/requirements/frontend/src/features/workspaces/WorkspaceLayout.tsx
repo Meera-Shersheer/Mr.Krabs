@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useParams } from "react-router-dom";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace } from "./useWorkspace";
 
 interface Props {
 	header: ReactNode;

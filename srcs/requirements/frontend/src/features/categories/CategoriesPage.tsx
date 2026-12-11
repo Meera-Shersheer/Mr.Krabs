@@ -4,7 +4,7 @@ import { getFriendlyErrorMessage } from "../../api/http";
 import { Pagination } from "../../components/ui/Pagination";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useAuth } from "../auth/useAuth";
-import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { useWorkspace } from "../workspaces/useWorkspace";
 import { canModify } from "../workspaces/permissions";
 import { CategoryForm } from "./CategoryForm";
 import { CategorySearchForm } from "./CategorySearchForm";

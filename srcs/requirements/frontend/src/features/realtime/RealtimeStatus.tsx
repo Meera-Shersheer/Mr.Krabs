@@ -1,5 +1,5 @@
 import { useAuth } from "../auth/useAuth";
-import { useHub } from "./HubContext";
+import { useHub } from "./useHub";
 import type { HubStatus } from "./HubContext";
 
 const LABELS: Record<HubStatus, string> = {

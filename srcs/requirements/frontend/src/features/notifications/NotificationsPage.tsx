@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pagination } from "../../components/ui/Pagination";
 import { usePageClamp } from "../../lib/usePagination";
 import { NotificationList } from "./NotificationList";
-import { useNotifications } from "./NotificationsContext";
+import { useNotifications } from "./useNotifications";
 import type { Notification } from "./types";
 
 export function NotificationsPage() {
