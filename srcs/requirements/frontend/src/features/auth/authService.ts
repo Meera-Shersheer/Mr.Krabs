@@ -17,6 +17,7 @@ import type {
   AuthResponse,
 } from "./types";
 
+
 export const authService = {
   register: (dto: CreateUserDto) =>
     http<RegisterResponse>("/auth/register", {

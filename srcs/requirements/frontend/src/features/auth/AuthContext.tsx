@@ -13,6 +13,21 @@ import type {
   TwoFactorSetupRequiredResponse,
 } from "./types";
 
+const SESSION_HINT_KEY = "ft-session-hint";
+
+let sessionRestorePromise: Promise<AuthResponse> | null = null;
+
+function requestSessionRestore(): Promise<AuthResponse> {
+  if (!sessionRestorePromise) {
+    sessionRestorePromise = authService.refresh().finally(() => {
+      sessionRestorePromise = null;
+    });
+  }
+
+  return sessionRestorePromise;
+}
+
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -39,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     tokenStorage.set(token);
     setUser(userInfo);
+    sessionStorage.setItem(SESSION_HINT_KEY, "1");
   };
 
   const login = async (dto: LoginDto): Promise<LoginResponse> => {
@@ -64,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenStorage.clear();
     setUser(null);
     setEnrollment(null);
+    sessionStorage.removeItem(SESSION_HINT_KEY);
 
     try {
       await authService.logout();
@@ -75,15 +92,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isMounted = true;
 
-    const restoreSession = async () => {
+    const initializeSession = async () => {
+      if (!sessionStorage.getItem(SESSION_HINT_KEY)) {
+        setIsInitializing(false);
+        return;
+      }
+
       try {
-        const response = await authService.refresh();
+        const response = await requestSessionRestore();
 
         if (isMounted) {
           saveSession(response);
         }
       } catch {
         tokenStorage.clear();
+        sessionStorage.removeItem(SESSION_HINT_KEY);
 
         if (isMounted) {
           setUser(null);
@@ -95,12 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    void restoreSession();
+    void initializeSession();
 
     return () => {
       isMounted = false;
     };
   }, []);
+
 
   useEffect(() => {
     const handleForcedLogout = () => {
