@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import type { PaginatedResult } from "../../api/pagination";
 import { CATEGORY_EVENTS, TRANSACTION_EVENTS } from "../realtime/hubEvents";
@@ -86,14 +86,14 @@ export function useTransactions(
 		pageSize,
 	]);
 
-    try {
-      const data = await transactionService.getAll();
-      setTransactions(data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
-      setIsLoading(false);
-    }
+    // try {
+    //   const data = await transactionService.getAll();
+    //   setTransactions(data);
+    // } catch (e) {
+    //   setError(e instanceof Error ? e.message : "Something went wrong");
+    // } finally {
+    //   setIsLoading(false);
+    // }
 
 
 	// Category changes also affect the category name shown on each transaction.

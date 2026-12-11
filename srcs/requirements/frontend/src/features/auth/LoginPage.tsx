@@ -65,16 +65,17 @@ export function LoginPage() {
       {
         setRequiresTwoFactor(true);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setIsSaving(false);
-    }
+      } catch (err) {
+        setError(getFriendlyErrorMessage(err));
+      } finally {
+        setIsSaving(false);
+      }
   };
 
 
 return (
   <>
+    {error && <p style={{ color: "red" }}>{error}</p>}
     <form onSubmit={handleSubmit}>
       <h2>Log in</h2>
 
@@ -149,17 +150,6 @@ return (
           </button>
         </>
       )}
-
-			<div>
-				<label htmlFor="password">Password</label>
-				<input
-					id="password"
-					type="password"
-					autoComplete="current-password"
-					value={password}
-					onChange={(e) => setPassword(e.target.value)}
-				/>
-			</div>
 
       <button type="submit" disabled={isSaving}>
         {isSaving
