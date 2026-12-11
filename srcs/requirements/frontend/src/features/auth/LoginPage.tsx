@@ -187,10 +187,6 @@ return (
     )}
 
     <p>
-      Don't have an account? <Link to="/signup">Sign up</Link>
-    </p>
-
-    <p>
       <Link to="/forgot-password">Forgot your password?</Link>
     </p>
   </>

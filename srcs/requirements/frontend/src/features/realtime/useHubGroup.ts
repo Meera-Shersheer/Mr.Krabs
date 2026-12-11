@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useHub } from "./useHub";
+import { HubConnectionState } from "@microsoft/signalr";
 
 /**
  * Joins the SignalR group of the active workspace (and leaves the previous
@@ -18,7 +19,7 @@ export function useHubGroup(workspaceId: number | null, onJoined?: () => void) {
 	});
 
 	useEffect(() => {
-		if (status !== "connected" || workspaceId == null) return;
+		if (status !== "connected" || connection.state !== HubConnectionState.Connected || workspaceId == null) return;
 
 		let active = true;
 		void connection
@@ -27,6 +28,11 @@ export function useHubGroup(workspaceId: number | null, onJoined?: () => void) {
 				if (active) onJoinedRef.current?.();
 			})
 			.catch((error: unknown) => {
+
+
+				if (connection.state !== HubConnectionState.Connected) {
+                return;
+            }
 				// Most likely "You are not a member of this workspace."; the REST
 				// layer (and polling) keeps the app correct either way.
 				console.warn(
@@ -37,11 +43,14 @@ export function useHubGroup(workspaceId: number | null, onJoined?: () => void) {
 
 		return () => {
 			active = false;
+
+
+			if (connection.state === HubConnectionState.Connected) {
 			void connection
 				.invoke("LeaveWorkspaceGroup", workspaceId)
 				.catch(() => {
 					// The connection may already be closing; nothing to do.
-				});
+				}); }
 		};
 	}, [connection, generation, status, workspaceId]);
 }

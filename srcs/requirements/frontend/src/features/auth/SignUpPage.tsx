@@ -145,9 +145,6 @@ export function SignUpPage() {
 
         {error && <p style={{ color: "red" }}>{error}</p>}
 
-        <p>
-          Already confirmed your email? <Link to="/login">Log in</Link>
-        </p>
       </div>
     );
   }

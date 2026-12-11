@@ -54,36 +54,41 @@ function App() {
 	const { activeWorkspaceId, personalWorkspace, isLoading, error } = useWorkspace();
 
 	if (!user) {
-		return (
-			<div>
-				<Header />
+	    return (
+	        <div>
+	            <Header />
+					<Routes>
+					    <Route
+					        path="/auth/google/callback"
+					        element={<GoogleCallbackPage />}
+					    />
 
-				<Routes>
-					<Route
-						path="/signup"
-						element={
-							<>
-								<SignUpPage />
-								<p>
-									Already have an account? <Link to="/login">Log in</Link>
-								</p>
-							</>
-						}
-					/>
-					<Route
-						path="*"
-						element={
-							<>
-								<LoginPage />
-								<p>
-									Don't have an account? <Link to="/signup">Sign up</Link>
-								</p>
-							</>
-						}
-					/>
-				</Routes>
-			</div>
-		);
+					    <Route
+					        path="/signup"
+					        element={
+					            <>
+					                <SignUpPage />
+					                <p>
+					                    Already have an account? <Link to="/login">Log in</Link>
+					                </p>
+					            </>
+					        }
+					    />
+
+					    <Route
+					        path="*"
+					        element={
+					            <>
+					                <LoginPage />
+					                <p>
+					                    Don't have an account? <Link to="/signup">Sign up</Link>
+					                </p>
+					            </>
+					        }
+					    />
+					</Routes>
+	        </div>
+	    );
 	}
 
 	const header = (
@@ -123,7 +128,6 @@ function App() {
 				</Route>
 
 				<Route element={<ProtectedRoute />}>
-				<Route path="/transactions" element={<TransactionsPage />} />
 				</Route>
 
 				<Route path="/" element={<Navigate to="/transactions" replace />} />
