@@ -8,6 +8,7 @@ using backend.Data;
 using backend.Dtos;
 using backend.Models;
 using backend.Services;
+using static backend.Data.AdminAccountQueries;
 
 namespace backend.Controllers;
 
@@ -19,9 +20,6 @@ public class AdminUsersController : ControllerBase
     private const string AdminRole = "Admin";
     private const string ModerationProvider = "AdminModeration";
     private const string BanReasonToken = "BanReason";
-
-    // Administrative lockouts last until reactivation, which is available only for suspensions.
-    private static readonly DateTimeOffset SuspensionLockoutEnd = DateTimeOffset.MaxValue;
 
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
@@ -196,8 +194,8 @@ public class AdminUsersController : ControllerBase
         {
             // Keep the permission check, last-admin count, and role write in the same transaction.
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            var adminUserIds = SelectAdminUserIds();
-            var activeAdminUserIds = SelectActiveAdminUserIds();
+            var adminUserIds = SelectAdminUserIds(_context);
+            var activeAdminUserIds = SelectActiveAdminUserIds(_context);
             if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
                 return Forbid();
 
@@ -213,7 +211,7 @@ public class AdminUsersController : ControllerBase
             if (isAdmin == makeAdmin)
                 return NoContent();
 
-            if (!makeAdmin && user.LockoutEnd != SuspensionLockoutEnd &&
+            if (!makeAdmin && user.LockoutEnd != AdministrativeLockoutEnd &&
                 !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
                 return Conflict("The last platform admin with an active account cannot be demoted.");
 
@@ -258,7 +256,7 @@ public class AdminUsersController : ControllerBase
         try
         {
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            var activeAdminUserIds = SelectActiveAdminUserIds();
+            var activeAdminUserIds = SelectActiveAdminUserIds(_context);
             if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
                 return Forbid();
 
@@ -273,7 +271,7 @@ public class AdminUsersController : ControllerBase
                 return Conflict("A banned account cannot be reactivated or suspended.");
 
             var suspend = status == "SUSPENDED";
-            var isSuspended = user.LockoutEnd == SuspensionLockoutEnd;
+            var isSuspended = user.LockoutEnd == AdministrativeLockoutEnd;
             if (suspend == isSuspended)
                 return NoContent();
 
@@ -284,7 +282,7 @@ public class AdminUsersController : ControllerBase
             if (suspend)
                 user.LockoutEnabled = true;
 
-            user.LockoutEnd = suspend ? SuspensionLockoutEnd : null;
+            user.LockoutEnd = suspend ? AdministrativeLockoutEnd : null;
             var result = await _userManager.UpdateAsync(user);
             if (!result.Succeeded)
             {
@@ -321,7 +319,7 @@ public class AdminUsersController : ControllerBase
         try
         {
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            var activeAdminUserIds = SelectActiveAdminUserIds();
+            var activeAdminUserIds = SelectActiveAdminUserIds(_context);
             if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
                 return Forbid();
 
@@ -343,7 +341,7 @@ public class AdminUsersController : ControllerBase
                 return Conflict("Transfer ownership of the user's organization workspaces before banning the account.");
 
             user.LockoutEnabled = true;
-            user.LockoutEnd = SuspensionLockoutEnd;
+            user.LockoutEnd = AdministrativeLockoutEnd;
 
             // Store the ban reason in a named Identity record without exposing it as a claim.
             var result = await _userManager.SetAuthenticationTokenAsync(user, ModerationProvider, BanReasonToken, request.Reason.Trim());
@@ -375,7 +373,7 @@ public class AdminUsersController : ControllerBase
 
     private IQueryable<AdminUserDto> SelectUsers(IQueryable<ApplicationUser> users, string? role = null)
     {
-        var adminUserIds = SelectAdminUserIds();
+        var adminUserIds = SelectAdminUserIds(_context);
 
         if (role is "ADMIN" or "USER")
         {
@@ -397,17 +395,4 @@ public class AdminUsersController : ControllerBase
 
     private async Task<bool> IsBannedAsync(ApplicationUser user) =>
         await _userManager.GetAuthenticationTokenAsync(user, ModerationProvider, BanReasonToken) is not null;
-
-    private IQueryable<string> SelectAdminUserIds() =>
-        _context.UserRoles
-            .Where(userRole => _context.Roles.Any(role => role.Id == userRole.RoleId && role.NormalizedName == "ADMIN"))
-            .Select(userRole => userRole.UserId);
-
-    private IQueryable<string> SelectActiveAdminUserIds()
-    {
-        var adminUserIds = SelectAdminUserIds();
-        return _context.Users
-            .Where(user => user.LockoutEnd != SuspensionLockoutEnd && adminUserIds.Contains(user.Id))
-            .Select(user => user.Id);
-    }
 }
