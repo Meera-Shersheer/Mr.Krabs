@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
@@ -16,24 +17,21 @@ import type {
 	CategorySearchFilters,
 } from "./types";
 
-/**
- * Categories of the active workspace.
- *
- * Without filters this returns the full list, which forms use for their
- * dropdowns. With filters it returns the backend's paginated search result.
- * Mutations throw so the form can show the backend message (for example
- * "Category already exists.").
- */
+type CategoryLoadState = {
+	key: string;
+	categories: Category[];
+	result: PaginatedResult<Category> | null;
+	isLoading: boolean;
+	error: string | null;
+};
+
 export function useCategories(
 	workspaceId: number | null,
 	filters?: CategorySearchFilters,
 	page = 1,
 	pageSize = DEFAULT_PAGE_SIZE
 ) {
-	const [categories, setCategories] = useState<Category[]>([]);
-	const [result, setResult] = useState<PaginatedResult<Category> | null>(null);
-	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [loadState, setLoadState] = useState<CategoryLoadState | null>(null);
 
 	const isSearch = filters != null;
 	const q = filters?.q ?? "";
@@ -41,37 +39,42 @@ export function useCategories(
 	const sort = filters?.sort ?? "name";
 	const direction = filters?.direction ?? "asc";
 
-	const refresh = useCallback(async () => {
+	const requestKey = JSON.stringify([
+		workspaceId,
+		isSearch,
+		q,
+		used,
+		sort,
+		direction,
+		page,
+		pageSize,
+	]);
+
+	const fetchCategories = useCallback(async () => {
 		if (workspaceId == null) {
-			setCategories([]);
-			setResult(null);
-			setIsLoading(false);
-			setError(null);
-			return;
+			return { categories: [], result: null };
 		}
-		setIsLoading(true);
-		setError(null);
-		try {
-			if (isSearch) {
-				const pageResult = await categoryService.search(workspaceId, {
-					q,
-					used,
-					sort,
-					direction,
-					page,
-					pageSize,
-				});
-				setResult(pageResult);
-				setCategories(pageResult.items);
-			} else {
-				setResult(null);
-				setCategories(await categoryService.getAll(workspaceId));
-			}
-		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		} finally {
-			setIsLoading(false);
+
+		if (isSearch) {
+			const result = await categoryService.search(workspaceId, {
+				q,
+				used,
+				sort,
+				direction,
+				page,
+				pageSize,
+			});
+
+			return {
+				categories: result.items,
+				result,
+			};
 		}
+
+		return {
+			categories: await categoryService.getAll(workspaceId),
+			result: null,
+		};
 	}, [
 		workspaceId,
 		isSearch,
@@ -83,9 +86,93 @@ export function useCategories(
 		pageSize,
 	]);
 
+	const refresh = useCallback(async () => {
+		if (workspaceId == null) {
+			setLoadState({
+				key: requestKey,
+				categories: [],
+				result: null,
+				isLoading: false,
+				error: null,
+			});
+			return;
+		}
+
+		setLoadState((previous) => ({
+			key: requestKey,
+			categories:
+				previous?.key === requestKey ? previous.categories : [],
+			result: previous?.key === requestKey ? previous.result : null,
+			isLoading: true,
+			error: null,
+		}));
+
+		try {
+			const data = await fetchCategories();
+
+			setLoadState({
+				key: requestKey,
+				...data,
+				isLoading: false,
+				error: null,
+			});
+		} catch (e) {
+			setLoadState((previous) => ({
+				key: requestKey,
+				categories:
+					previous?.key === requestKey ? previous.categories : [],
+				result: previous?.key === requestKey ? previous.result : null,
+				isLoading: false,
+				error: getFriendlyErrorMessage(e),
+			}));
+		}
+	}, [workspaceId, requestKey, fetchCategories]);
+
 	useEffect(() => {
-		refresh();
-	}, [refresh]);
+		if (workspaceId == null) return;
+
+		let cancelled = false;
+
+		fetchCategories()
+			.then((data) => {
+				if (cancelled) return;
+
+				setLoadState({
+					key: requestKey,
+					...data,
+					isLoading: false,
+					error: null,
+				});
+			})
+			.catch((e: unknown) => {
+				if (cancelled) return;
+
+				setLoadState((previous) => ({
+					key: requestKey,
+					categories:
+						previous?.key === requestKey
+							? previous.categories
+							: [],
+					result:
+						previous?.key === requestKey ? previous.result : null,
+					isLoading: false,
+					error: getFriendlyErrorMessage(e),
+				}));
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [workspaceId, requestKey, fetchCategories]);
+
+	const currentState =
+		loadState?.key === requestKey ? loadState : null;
+
+	const categories = currentState?.categories ?? [];
+	const result = currentState?.result ?? null;
+	const isLoading =
+		workspaceId != null && (currentState?.isLoading ?? true);
+	const error = currentState?.error ?? null;
 
 	// Search results also depend on transaction and budget references, because
 	// they drive the transaction count and the "used" filter.
@@ -99,6 +186,7 @@ export function useCategories(
 
 	const create = async (dto: CreateCategoryDto) => {
 		if (workspaceId == null) return;
+
 		try {
 			await categoryService.create(workspaceId, dto);
 			await refresh();
@@ -110,6 +198,7 @@ export function useCategories(
 
 	const update = async (id: number, dto: UpdateCategoryDto) => {
 		if (workspaceId == null) return;
+
 		try {
 			await categoryService.update(workspaceId, id, dto);
 			await refresh();
@@ -121,7 +210,18 @@ export function useCategories(
 
 	const remove = async (id: number, rowVersion: string) => {
 		if (workspaceId == null) return;
-		setError(null);
+
+		setLoadState((previous) => ({
+			key: requestKey,
+			categories:
+				previous?.key === requestKey ? previous.categories : [],
+			result: previous?.key === requestKey ? previous.result : null,
+			isLoading: previous?.key === requestKey
+				? previous.isLoading
+				: false,
+			error: null,
+		}));
+
 		try {
 			await categoryService.remove(workspaceId, id, rowVersion);
 			await refresh();
@@ -131,5 +231,5 @@ export function useCategories(
 		}
 	};
 
-	return { categories, result, isLoading, error, refresh, create, update, remove };
+	return { categories, result, isLoading, error, refresh, create, update, remove,};
 }

@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { WORKSPACE_MEMBER_EVENTS } from "../realtime/hubEvents";
@@ -6,6 +7,13 @@ import { useWorkspace } from "./WorkspaceContext";
 import { workspaceMemberService } from "./workspaceMemberService";
 import type { WorkspaceMember } from "./types";
 
+type MembersLoadState = {
+	workspaceId: number;
+	members: WorkspaceMember[];
+	isLoading: boolean;
+	error: string | null;
+};
+
 /**
  * Members of one workspace. Mutations return `true` on success so the page can
  * react (for example, refresh the workspace list after leaving). Errors are
@@ -13,29 +21,93 @@ import type { WorkspaceMember } from "./types";
  */
 export function useWorkspaceMembers(workspaceId: number | null) {
 	const { clearLastWorkspace, lastWorkspaceId } = useWorkspace();
-	const [members, setMembers] = useState<WorkspaceMember[]>([]);
-	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [loadState, setLoadState] = useState<MembersLoadState | null>(null);
+
+	const fetchMembers = useCallback(async () => {
+		if (workspaceId == null) return [];
+		return workspaceMemberService.getAll(workspaceId);
+	}, [workspaceId]);
 
 	const refresh = useCallback(async () => {
 		if (workspaceId == null) {
-			setMembers([]);
+			setLoadState(null);
 			return;
 		}
-		setIsLoading(true);
-		setError(null);
+
+		setLoadState((previous) => ({
+			workspaceId,
+			members:
+				previous?.workspaceId === workspaceId
+					? previous.members
+					: [],
+			isLoading: true,
+			error: null,
+		}));
+
 		try {
-			setMembers(await workspaceMemberService.getAll(workspaceId));
+			const members = await fetchMembers();
+
+			setLoadState({
+				workspaceId,
+				members,
+				isLoading: false,
+				error: null,
+			});
 		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		} finally {
-			setIsLoading(false);
+			setLoadState((previous) => ({
+				workspaceId,
+				members:
+					previous?.workspaceId === workspaceId
+						? previous.members
+						: [],
+				isLoading: false,
+				error: getFriendlyErrorMessage(e),
+			}));
 		}
-	}, [workspaceId]);
+	}, [workspaceId, fetchMembers]);
 
 	useEffect(() => {
-		refresh();
-	}, [refresh]);
+		if (workspaceId == null) return;
+
+		let cancelled = false;
+
+		fetchMembers()
+			.then((members) => {
+				if (cancelled) return;
+
+				setLoadState({
+					workspaceId,
+					members,
+					isLoading: false,
+					error: null,
+				});
+			})
+			.catch((e: unknown) => {
+				if (cancelled) return;
+
+				setLoadState((previous) => ({
+					workspaceId,
+					members:
+						previous?.workspaceId === workspaceId
+							? previous.members
+							: [],
+					isLoading: false,
+					error: getFriendlyErrorMessage(e),
+				}));
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [workspaceId, fetchMembers]);
+
+	const currentState =
+		loadState?.workspaceId === workspaceId ? loadState : null;
+
+	const members = currentState?.members ?? [];
+	const isLoading =
+		workspaceId != null && (currentState?.isLoading ?? true);
+	const error = currentState?.error ?? null;
 
 	useRealtimeRefresh(WORKSPACE_MEMBER_EVENTS, refresh, {
 		enabled: workspaceId != null,
@@ -47,7 +119,19 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 		newOwnerRowVersion: string
 	): Promise<boolean> => {
 		if (workspaceId == null) return false;
-		setError(null);
+
+		setLoadState((previous) => ({
+			workspaceId,
+			members:
+				previous?.workspaceId === workspaceId
+					? previous.members
+					: [],
+			isLoading: previous?.workspaceId === workspaceId
+				? previous.isLoading
+				: false,
+			error: null,
+		}));
+
 		try {
 			await workspaceMemberService.transferOwnership(
 				workspaceId,
@@ -59,38 +143,108 @@ export function useWorkspaceMembers(workspaceId: number | null) {
 			return true;
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) await refresh();
-			setError(getFriendlyErrorMessage(e));
+
+			setLoadState((previous) => ({
+				workspaceId,
+				members:
+					previous?.workspaceId === workspaceId
+						? previous.members
+						: [],
+				isLoading: previous?.workspaceId === workspaceId
+					? previous.isLoading
+					: false,
+				error: getFriendlyErrorMessage(e),
+			}));
 			return false;
 		}
 	};
 
-	const remove = async (userId: string, rowVersion: string): Promise<boolean> => {
+	const remove = async (
+		userId: string,
+		rowVersion: string
+	): Promise<boolean> => {
 		if (workspaceId == null) return false;
-		setError(null);
+
+		setLoadState((previous) => ({
+			workspaceId,
+			members:
+				previous?.workspaceId === workspaceId
+					? previous.members
+					: [],
+			isLoading: previous?.workspaceId === workspaceId
+				? previous.isLoading
+				: false,
+			error: null,
+		}));
+
 		try {
 			await workspaceMemberService.remove(workspaceId, userId, rowVersion);
 			await refresh();
 			return true;
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) await refresh();
-			setError(getFriendlyErrorMessage(e));
+
+			setLoadState((previous) => ({
+				workspaceId,
+				members:
+					previous?.workspaceId === workspaceId
+						? previous.members
+						: [],
+				isLoading: previous?.workspaceId === workspaceId
+					? previous.isLoading
+					: false,
+				error: getFriendlyErrorMessage(e),
+			}));
 			return false;
 		}
 	};
 
 	const leave = async (rowVersion: string): Promise<boolean> => {
 		if (workspaceId == null) return false;
-		setError(null);
+
+		setLoadState((previous) => ({
+			workspaceId,
+			members:
+				previous?.workspaceId === workspaceId
+					? previous.members
+					: [],
+			isLoading: previous?.workspaceId === workspaceId
+				? previous.isLoading
+				: false,
+			error: null,
+		}));
+
 		try {
 			await workspaceMemberService.leave(workspaceId, rowVersion);
-			if (lastWorkspaceId === workspaceId) clearLastWorkspace(workspaceId);
+			if (lastWorkspaceId === workspaceId) {
+				clearLastWorkspace(workspaceId);
+			}
 			return true;
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) await refresh();
-			setError(getFriendlyErrorMessage(e));
+
+			setLoadState((previous) => ({
+				workspaceId,
+				members:
+					previous?.workspaceId === workspaceId
+						? previous.members
+						: [],
+				isLoading: previous?.workspaceId === workspaceId
+					? previous.isLoading
+					: false,
+				error: getFriendlyErrorMessage(e),
+			}));
 			return false;
 		}
 	};
 
-	return { members, isLoading, error, refresh, transferOwnership, remove, leave };
+	return {
+		members,
+		isLoading,
+		error,
+		refresh,
+		transferOwnership,
+		remove,
+		leave,
+	};
 }

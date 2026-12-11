@@ -30,54 +30,122 @@ export function useWorkspaceInvitations(
 	const [sent, setSent] = useState<WorkspaceInvitation[]>([]);
 	const [sentResult, setSentResult] =
 		useState<PaginatedResult<WorkspaceInvitation> | null>(null);
-	const [isLoading, setIsLoading] = useState(false);
+	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	const refreshReceived = useCallback(async () => {
-		if (!includeReceived) {
-			return;
-		}
-		try {
-			const result = await workspaceInvitationService.getReceived(
-				receivedPage,
-				receivedPageSize
-			);
-			setReceived(result.items);
-			setReceivedResult(result);
-		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		}
+	const fetchReceived = useCallback(async () => {
+		if (!includeReceived) return null;
+
+		return workspaceInvitationService.getReceived(
+			receivedPage,
+			receivedPageSize
+		);
 	}, [includeReceived, receivedPage, receivedPageSize]);
 
-	const refreshSent = useCallback(async () => {
-		if (workspaceId == null || !canManageSent) {
-			setSent([]);
-			setSentResult(null);
-			return;
-		}
+	const fetchSent = useCallback(async () => {
+		if (workspaceId == null || !canManageSent) return null;
+
+		return workspaceInvitationService.getSent(
+			workspaceId,
+			sentPage,
+			sentPageSize
+		);
+	}, [workspaceId, canManageSent, sentPage, sentPageSize]);
+
+	const refreshReceived = useCallback(async () => {
 		try {
-			const result = await workspaceInvitationService.getSent(
-				workspaceId,
-				sentPage,
-				sentPageSize
-			);
-			setSent(result.items);
-			setSentResult(result);
+			const result = await fetchReceived();
+
+			if (result) {
+				setReceived(result.items);
+				setReceivedResult(result);
+			}
 		} catch (e) {
 			setError(getFriendlyErrorMessage(e));
 		}
-	}, [workspaceId, canManageSent, sentPage, sentPageSize]);
+	}, [fetchReceived]);
+
+	const refreshSent = useCallback(async () => {
+		try {
+			const result = await fetchSent();
+
+			if (result) {
+				setSent(result.items);
+				setSentResult(result);
+			} else {
+				setSent([]);
+				setSentResult(null);
+			}
+		} catch (e) {
+			setError(getFriendlyErrorMessage(e));
+		}
+	}, [fetchSent]);
 
 	const refresh = useCallback(async () => {
 		setIsLoading(true);
 		setError(null);
-		await Promise.all([refreshReceived(), refreshSent()]);
-		setIsLoading(false);
-	}, [refreshReceived, refreshSent]);
+
+		try {
+			const [receivedData, sentData] = await Promise.all([
+				fetchReceived(),
+				fetchSent(),
+			]);
+
+			if (receivedData) {
+				setReceived(receivedData.items);
+				setReceivedResult(receivedData);
+			}
+
+			if (sentData) {
+				setSent(sentData.items);
+				setSentResult(sentData);
+			} else {
+				setSent([]);
+				setSentResult(null);
+			}
+		} catch (e) {
+			setError(getFriendlyErrorMessage(e));
+		} finally {
+			setIsLoading(false);
+		}
+	}, [fetchReceived, fetchSent]);
+
 
 	useEffect(() => {
-		refresh();
-	}, [refresh]);
+	    let active = true;
+
+	    Promise.all([fetchReceived(), fetchSent()])
+	        .then(([receivedData, sentData]) => {
+	            if (!active) return;
+
+	            if (receivedData) {
+	                setReceived(receivedData.items);
+	                setReceivedResult(receivedData);
+	            }
+
+	            if (sentData) {
+	                setSent(sentData.items);
+	                setSentResult(sentData);
+	            } else {
+	                setSent([]);
+	                setSentResult(null);
+	            }
+	        })
+	        .catch((e: unknown) => {
+	            if (active) {
+	                setError(getFriendlyErrorMessage(e));
+	            }
+	        })
+	        .finally(() => {
+	            if (active) {
+	                setIsLoading(false);
+	            }
+	        });
+
+	    return () => {
+	        active = false;
+	    };
+	}, [fetchReceived, fetchSent]);
 
 	useRealtimeRefresh(INVITATION_EVENTS, refresh);
 

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+
+import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { Pagination } from "../../components/ui/Pagination";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
@@ -22,30 +23,41 @@ const DEFAULT_FILTERS: CategorySearchFilters = {
 };
 
 export function CategoriesPage() {
-	const { user } = useAuth();
 	const { workspace } = useWorkspace();
-	const workspaceId = workspace?.id ?? null;
-	const { page, setPage, pageSize, changePageSize, resetPage } =
-		usePaginationState();
-	const [filters, setFilters] =
-		useState<CategorySearchFilters>(DEFAULT_FILTERS);
-	const { categories, result, isLoading, error, create, update, remove } =
-		useCategories(workspaceId, filters, page, pageSize);
-	const [editing, setEditing] = useState<Category | null>(null);
-	const [actionError, setActionError] = useState<string | null>(null);
-
-	usePageClamp(result, page, setPage);
-
-	// Editing state and filters belong to the old workspace; drop them on switch.
-	useEffect(() => {
-		setEditing(null);
-		setFilters(DEFAULT_FILTERS);
-		resetPage();
-	}, [workspaceId, resetPage]);
 
 	if (!workspace) {
 		return <p>Select a workspace to manage its categories.</p>;
 	}
+
+	return (
+		<CategoriesPageContent
+			key={workspace.id}
+			workspace={workspace}
+		/>
+	);
+}
+
+type CategoriesPageContentProps = {
+	workspace: NonNullable<ReturnType<typeof useWorkspace>["workspace"]>;
+};
+
+function CategoriesPageContent({ workspace }: CategoriesPageContentProps) {
+	const { user } = useAuth();
+	const workspaceId = workspace.id;
+
+	const { page, setPage, pageSize, changePageSize, resetPage } =
+		usePaginationState();
+
+	const [filters, setFilters] =
+		useState<CategorySearchFilters>(DEFAULT_FILTERS);
+
+	const { categories, result, isLoading, error, create, update, remove } =
+		useCategories(workspaceId, filters, page, pageSize);
+
+	const [editing, setEditing] = useState<Category | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
+
+	usePageClamp(result, page, setPage);
 
 	const handleApply = (next: CategorySearchFilters) => {
 		setFilters(next);
@@ -59,13 +71,20 @@ export function CategoriesPage() {
 
 	const handleUpdate = async (dto: CreateCategoryDto) => {
 		if (!editing) return;
-		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
+
+		await update(editing.id, {
+			...dto,
+			rowVersion: editing.rowVersion,
+		});
+
 		setEditing(null);
 	};
 
 	const handleDelete = async (category: Category) => {
 		if (!window.confirm(`Delete category "${category.name}"?`)) return;
+
 		setActionError(null);
+
 		try {
 			await remove(category.id, category.rowVersion);
 		} catch (e) {
@@ -78,6 +97,7 @@ export function CategoriesPage() {
 			<h2>Categories — {workspace.name}</h2>
 
 			<h3>{editing ? "Edit category" : "Add category"}</h3>
+
 			{editing ? (
 				<CategoryForm
 					key={editing.id}
@@ -91,7 +111,6 @@ export function CategoriesPage() {
 			)}
 
 			<CategorySearchForm
-				key={workspaceId}
 				initialFilters={DEFAULT_FILTERS}
 				onApply={handleApply}
 				onReset={handleReset}
@@ -99,9 +118,21 @@ export function CategoriesPage() {
 			/>
 
 			<h3>Categories{result ? ` (${result.total})` : ""}</h3>
+
 			{isLoading && <p>Loading...</p>}
-			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
-			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
+
+			{error && (
+				<p role="alert" style={{ color: "red" }}>
+					{error}
+				</p>
+			)}
+
+			{actionError && (
+				<p role="alert" style={{ color: "red" }}>
+					{actionError}
+				</p>
+			)}
+
 			{!isLoading && result && result.items.length === 0 && (
 				<p>No categories match these filters.</p>
 			)}
@@ -110,6 +141,7 @@ export function CategoriesPage() {
 				{categories.map((category) => (
 					<li key={category.id}>
 						{category.name}
+
 						{category.transactionCount != null && (
 							<>
 								{" "}
@@ -117,12 +149,20 @@ export function CategoriesPage() {
 								{category.transactionCount === 1 ? "" : "s"}
 							</>
 						)}
+
 						{canModify(category, user, workspace) && (
 							<>
-								<button type="button" onClick={() => setEditing(category)}>
+								<button
+									type="button"
+									onClick={() => setEditing(category)}
+								>
 									Edit
 								</button>
-								<button type="button" onClick={() => handleDelete(category)}>
+
+								<button
+									type="button"
+									onClick={() => handleDelete(category)}
+								>
 									Delete
 								</button>
 							</>

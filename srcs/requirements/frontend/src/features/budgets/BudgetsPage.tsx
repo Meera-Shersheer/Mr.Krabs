@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+
+import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { Pagination } from "../../components/ui/Pagination";
 import { formatDateOnly, formatMoney } from "../../lib/format";
@@ -33,29 +34,41 @@ const DEFAULT_FILTERS: BudgetSearchFilters = {
 
 export function BudgetsPage() {
 	const { workspace } = useWorkspace();
-	const workspaceId = workspace?.id ?? null;
-	const { page, setPage, pageSize, changePageSize, resetPage } =
-		usePaginationState();
-	const [filters, setFilters] =
-		useState<BudgetSearchFilters>(DEFAULT_FILTERS);
-	const { budgets, result, isLoading, error, create, update, remove } =
-		useBudgets(workspaceId, filters, page, pageSize);
-	const { categories } = useCategories(workspaceId);
-	const [editing, setEditing] = useState<Budget | null>(null);
-	const [actionError, setActionError] = useState<string | null>(null);
-
-	usePageClamp(result, page, setPage);
-
-	// Editing state and filters belong to the old workspace; drop them on switch.
-	useEffect(() => {
-		setEditing(null);
-		setFilters(DEFAULT_FILTERS);
-		resetPage();
-	}, [workspaceId, resetPage]);
 
 	if (!workspace) {
 		return <p>Select a workspace to manage its budgets.</p>;
 	}
+
+	return (
+		<BudgetsPageContent
+			key={workspace.id}
+			workspace={workspace}
+		/>
+	);
+}
+
+type BudgetsPageContentProps = {
+	workspace: NonNullable<ReturnType<typeof useWorkspace>["workspace"]>;
+};
+
+function BudgetsPageContent({ workspace }: BudgetsPageContentProps) {
+	const workspaceId = workspace.id;
+
+	const { page, setPage, pageSize, changePageSize, resetPage } =
+		usePaginationState();
+
+	const [filters, setFilters] =
+		useState<BudgetSearchFilters>(DEFAULT_FILTERS);
+
+	const { budgets, result, isLoading, error, create, update, remove } =
+		useBudgets(workspaceId, filters, page, pageSize);
+
+	const { categories } = useCategories(workspaceId);
+
+	const [editing, setEditing] = useState<Budget | null>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
+
+	usePageClamp(result, page, setPage);
 
 	const handleApply = (next: BudgetSearchFilters) => {
 		setFilters(next);
@@ -69,13 +82,22 @@ export function BudgetsPage() {
 
 	const handleUpdate = async (dto: CreateBudgetDto) => {
 		if (!editing) return;
-		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
+
+		await update(editing.id, {
+			...dto,
+			rowVersion: editing.rowVersion,
+		});
+
 		setEditing(null);
 	};
 
 	const handleDelete = async (budget: Budget) => {
-		if (!window.confirm(`Delete the ${budget.categoryName} budget?`)) return;
+		if (!window.confirm(`Delete the ${budget.categoryName} budget?`)) {
+			return;
+		}
+
 		setActionError(null);
+
 		try {
 			await remove(budget.id, budget.rowVersion);
 		} catch (e) {
@@ -90,6 +112,7 @@ export function BudgetsPage() {
 			<p>Budgets are per category and per month.</p>
 
 			<h3>{editing ? "Edit budget" : "Add budget"}</h3>
+
 			{editing ? (
 				<BudgetForm
 					key={editing.id}
@@ -104,7 +127,6 @@ export function BudgetsPage() {
 			)}
 
 			<BudgetSearchForm
-				key={workspaceId}
 				categories={categories}
 				initialFilters={DEFAULT_FILTERS}
 				onApply={handleApply}
@@ -113,9 +135,21 @@ export function BudgetsPage() {
 			/>
 
 			<h3>Budgets{result ? ` (${result.total})` : ""}</h3>
+
 			{isLoading && <p>Loading...</p>}
-			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
-			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
+
+			{error && (
+				<p role="alert" style={{ color: "red" }}>
+					{error}
+				</p>
+			)}
+
+			{actionError && (
+				<p role="alert" style={{ color: "red" }}>
+					{actionError}
+				</p>
+			)}
+
 			{!isLoading && result && result.items.length === 0 && (
 				<p>No budgets match these filters.</p>
 			)}
@@ -123,9 +157,11 @@ export function BudgetsPage() {
 			<ul>
 				{budgets.map((budget) => (
 					<li key={budget.id}>
-						<strong>{budget.categoryName}</strong> — {formatDateOnly(budget.date)} — limit{" "}
-						{formatMoney(budget.monthlyLimit)} — spent {formatMoney(budget.amountSpent)}{" "}
-						— remaining {formatMoney(budget.remainingAmount)}
+						<strong>{budget.categoryName}</strong> —{" "}
+						{formatDateOnly(budget.date)} — limit{" "}
+						{formatMoney(budget.monthlyLimit)} — spent{" "}
+						{formatMoney(budget.amountSpent)} — remaining{" "}
+						{formatMoney(budget.remainingAmount)}
 						{budget.usagePercentage != null && (
 							<> — {Math.round(budget.usagePercentage)}% used</>
 						)}
