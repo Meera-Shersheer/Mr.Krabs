@@ -48,7 +48,6 @@ public class SmtpEmailSender : IEmailSender
         {
             smtpClient.Credentials = new NetworkCredential(username, password);
         }
-
         await smtpClient.SendMailAsync(message);
     }
 }

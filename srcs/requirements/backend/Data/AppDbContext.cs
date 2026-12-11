@@ -36,7 +36,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     internal DbSet<ExportRequest> ExportRequests => Set<ExportRequest>();
     public DbSet<Notification> Notifications { get; set; }
 
-
     // Model: EF Core's representation of your application's database structure.
     // You generally don't call this method yourself.
     // You override it so EF Core can call your version at the appropriate time.
@@ -79,7 +78,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(w => w.RowVersion)
             .IsRowVersion();
 
-        // OnDelete() tells EF Core what should happen to related database records 
+        // OnDelete() tells EF Core what should happen to related database records
         // when the record on the principal (parent) side is deleted.
         // Workspace -> WorkspaceMember: deleting a workspace deletes its memberships
         modelBuilder.Entity<WorkspaceMember>()
@@ -88,7 +87,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(wm => wm.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // User -> WorkspaceMember: if you delete a user, EF Core should not automatically 
+        // User -> WorkspaceMember: if you delete a user, EF Core should not automatically
         // delete the WorkspaceMember records associated with that user.
         modelBuilder.Entity<WorkspaceMember>()
             .HasOne(wm => wm.User)
@@ -104,7 +103,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 wm.UserId
             })
             .IsUnique();
-            
+
         modelBuilder.Entity<WorkspaceMember>()
             .Property(i => i.RowVersion)
             .IsRowVersion();
@@ -158,7 +157,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         modelBuilder.Entity<Category>()
             .Property(i => i.RowVersion)
-            .IsRowVersion();            
+            .IsRowVersion();
 
         // Workspace -> Transaction: deleting a workspace deletes its transactions
         modelBuilder.Entity<Transaction>()
@@ -181,7 +180,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(c => c.Transactions) // One category can be associated with many transactions
             .HasForeignKey(t => t.CategoryId) // CategoryId identifies the referenced category.
             .OnDelete(DeleteBehavior.NoAction);
-        
+
         modelBuilder.Entity<Transaction>()
             .Property(i => i.RowVersion)
             .IsRowVersion();
@@ -221,7 +220,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<SavingGoalContribution>()
             .Property(c => c.Amount)
             .HasPrecision(18, 2);
-            
+
         modelBuilder.Entity<SavingGoal>()
             .HasIndex(sg => new { sg.WorkspaceId, sg.Name })
             .IsUnique();
@@ -259,18 +258,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // Configure the MonthlyLimit column.
         modelBuilder.Entity<Budget>()
             .Property(b => b.MonthlyLimit)
-            .HasPrecision(18, 2);  
+            .HasPrecision(18, 2);
 
-        // A database constraint protects against the race condition, 
-        // although the endpoint have checks but the requests can 
+        // A database constraint protects against the race condition,
+        // although the endpoint have checks but the requests can
         // arrive at the same time and therefore bypass them
         modelBuilder.Entity<Budget>()
             .HasIndex(b => new { b.WorkspaceId, b.CategoryId, b.Date })
-            .IsUnique();  
+            .IsUnique();
 
         modelBuilder.Entity<Budget>()
             .Property(b => b.RowVersion)
-            .IsRowVersion(); 
+            .IsRowVersion();
 
         modelBuilder.Entity<Notification>()
             .HasOne(n => n.RecipientUser)
@@ -287,12 +286,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         modelBuilder.Entity<Notification>()
             .Property(n => n.RowVersion)
-            .IsRowVersion(); 
-                               
+            .IsRowVersion();
+
     }
 }
 
-// Delete behavior: deleting a workspace deletes its financial records and memberships. 
+// Delete behavior: deleting a workspace deletes its financial records and memberships.
 // Deleting a user does not automatically delete financial records they created.
 
 
@@ -308,7 +307,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 // Skip() / Take()	        Support pagination
 // Add() / AddAsync()	    Add a new entity to the set
 // Remove()	                Mark an entity for deletion
-// .Select()                transforms each item in a collection into something else. It doesn't primarily filter items; 
+// .Select()                transforms each item in a collection into something else. It doesn't primarily filter items;
 //                          it decides what each item should become.
 
 

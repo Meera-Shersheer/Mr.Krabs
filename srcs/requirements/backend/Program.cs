@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Text.Json.Serialization;
 using backend.Data;
@@ -9,11 +10,41 @@ using backend.Models;
 using backend.Hubs;
 using backend.Services;
 
+using backend.Services;
+using System.Security.Claims;
 
 // builder is the object used to configure and prepare the application.
 // var tells C# to infer the variable's type from the expression on the right
 // WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 var builder = WebApplication.CreateBuilder(args);
+
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException(
+        "Missing required configuration 'Jwt:Key'. Set it using .NET user-secrets or the Jwt__Key environment variable.");
+}
+
+var jwtKeyBytes = Encoding.UTF8.GetBytes(jwtKey);
+if (jwtKeyBytes.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Configuration 'Jwt:Key' must be at least 32 UTF-8 bytes for HS256.");
+}
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+if (string.IsNullOrWhiteSpace(jwtIssuer))
+{
+    throw new InvalidOperationException(
+        "Missing required configuration 'Jwt:Issuer'. Set it using .NET user-secrets or the Jwt__Issuer environment variable.");
+}
+
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+if (string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "Missing required configuration 'Jwt:Audience'. Set it using .NET user-secrets or the Jwt__Audience environment variable.");
+}
 
 // Services is a collection where you register things your application will need.
 // Registering a service tells ASP.NET Core how to provide that component when your application needs it.
@@ -42,10 +73,11 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        policy.WithOrigins("http://localhost:5173",
+                "http://localhost:8000")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -53,38 +85,94 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddSingleton<ConnectionTracker>();		
+builder.Services.AddSingleton<ConnectionTracker>();
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
+	options.Password.RequiredLength = 8;
 	options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // Lock out for 15 mins
 	options.Lockout.MaxFailedAccessAttempts = 5; // Lock out after 5 failed logins
 	options.Lockout.AllowedForNewUsers = true; // Ensure this applies to everyone
-}).AddEntityFrameworkStores<AppDbContext>();
+})
+.AddEntityFrameworkStores<AppDbContext>()
+.AddDefaultTokenProviders();
 
-builder.Services.AddAuthentication(options =>
+builder.Services.AddScoped<HashedRecoveryCodeUserStore>();
+builder.Services.AddScoped<IUserStore<ApplicationUser>>(services =>
+    services.GetRequiredService<HashedRecoveryCodeUserStore>());
+
+builder.Services.AddOptions<TokenLifetimeOptions>()
+    .BindConfiguration("Jwt")
+    .Validate(options => options.RefreshTokenValidityInDays > 0 &&
+        options.RefreshTokenValidityInDays < (DateTime.MaxValue - DateTime.UtcNow).TotalDays,
+        "Jwt:RefreshTokenValidityInDays must be a positive number of whole days within the supported date range.")
+    .Validate(options => options.AccessTokenValidityInMinutes > 0,
+        "Jwt:AccessTokenValidityInMinutes must be a positive number of whole minutes.")
+    .Validate(options => options.TwoFactorEnrollmentTokenValidityInMinutes > 0,
+        "Jwt:TwoFactorEnrollmentTokenValidityInMinutes must be a positive number of whole minutes.")
+    .ValidateOnStart();
+
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+
+builder.Services.AddAuthorization();
+
+builder.Services.AddScoped<ExportService>();
+builder.Services.AddScoped<backend.Privacy.PersonalDataExportService>();
+builder.Services.AddScoped<AccountDeletionService>();
+builder.Services.AddSignalR();
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter()
+        );
+    }); // to send enums as strings instead of int in JSON for the frontend to understand
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
 {
-	options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-	options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
+    });
+    options.OperationFilter<BearerSwaggerOperationFilter>();
+});
+
+var authentication = builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
 })
 .AddJwtBearer(options =>
 {
-	options.TokenValidationParameters = new TokenValidationParameters
-	{
-		ValidateIssuer = true,
-		ValidateAudience = true,
-		ValidateLifetime = true,
-		ValidateIssuerSigningKey = true,
-		ValidIssuer = builder.Configuration["Jwt:Issuer"],
-		ValidAudience = builder.Configuration["Jwt:Audience"],
-		IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-	};
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidAudience = builder.Configuration["Jwt:Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey( Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+    };
 
-	// Browsers cannot set an Authorization header on a WebSocket handshake, so the
-	// SignalR JavaScript client sends the JWT as a query-string parameter instead.
-	// Read it here and use it as the token for hub requests only.
-	options.Events = new JwtBearerEvents
-	{
+
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = context =>
+        {
+            var twoFactorClaim = context.Principal?
+                .FindFirst("two_factor")?.Value;
+
+            if (twoFactorClaim != "true")
+                context.Fail("Two-factor authentication is required.");
+
+            return Task.CompletedTask;
+        },
+
 		OnMessageReceived = context =>
 		{
 			var accessToken = context.Request.Query["access_token"];
@@ -98,25 +186,12 @@ builder.Services.AddAuthentication(options =>
 
 			return Task.CompletedTask;
 		}
-	};
+    };
 });
 
-builder.Services.AddAuthorization();
-builder.Services.AddSwaggerGen();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.Converters.Add(
-            new JsonStringEnumConverter()
-        );
-    }); // to send enums as strings instead of int in JSON for the frontend to understand
-
-builder.Services.AddScoped<ExportService>();
-builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
-builder.Services.AddScoped<backend.Privacy.PersonalDataExportService>();
-builder.Services.AddScoped<AccountDeletionService>();
-builder.Services.AddSignalR();
+var google = GoogleSignInOptions.Read(builder.Configuration);
+builder.Services.AddSingleton(google);
+google.Configure(authentication);
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
@@ -130,6 +205,37 @@ await using (var scope = app.Services.CreateAsyncScope())
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
 
 // Applies your configured CORS policy to requests.
+using (var scope = app.Services.CreateScope())
+{
+    // Validate before contacting the database for role seeding.
+    _ = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TokenLifetimeOptions>>().Value;
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    string[] roles = ["Admin", "User"];
+
+    foreach (var role in roles)
+    {
+        if (!await roleManager.RoleExistsAsync(role))
+        {
+            var result = await roleManager.CreateAsync(new IdentityRole(role));
+            if (!result.Succeeded && !await roleManager.RoleExistsAsync(role))
+            {
+                var codes = string.Join(", ", result.Errors.Select(error => error.Code));
+                throw new InvalidOperationException($"Could not seed the {role} role. Identity errors: {codes}");
+            }
+        }
+    }
+
+    var recoveryStore = scope.ServiceProvider.GetRequiredService<HashedRecoveryCodeUserStore>();
+    await recoveryStore.HashExistingRecoveryCodesAsync();
+}
+
+// Use the declared content type when a browser handles API or HTML responses.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    await next(context);
+});
+
 app.UseCors("Frontend");
 
 // Identifies the user based on authentication information, such as a JWT or cookie and builds the user's identity
@@ -140,8 +246,9 @@ app.UseAuthorization();
 
 app.UseSwagger();
 app.UseSwaggerUI();
-
-// Maps your controller actions to HTTP endpoints
+google.UsePublicOrigin(app);
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 // exposes your Hub at a URL that clients can connect to
@@ -154,4 +261,3 @@ app.MapHub<FinancialTrackerHub>("/api/privacy/events", options =>
     options.CloseOnAuthenticationExpiration = true;
 });
 app.Run();
-

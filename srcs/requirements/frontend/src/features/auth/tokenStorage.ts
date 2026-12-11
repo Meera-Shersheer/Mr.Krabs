@@ -1,7 +1,12 @@
-const TOKEN_KEY = "token";
+
+let accessToken: string | null = null;
 
 export const tokenStorage = {
-	get: () => localStorage.getItem(TOKEN_KEY),
-	set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-	clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => accessToken,
+  set: (token: string) => {
+    accessToken = token;
+  },
+  clear: () => {
+    accessToken = null;
+  },
 };

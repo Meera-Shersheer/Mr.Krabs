@@ -201,6 +201,12 @@ namespace backend.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<string>("RefreshToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("RefreshTokenExpiryTime")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -410,6 +416,20 @@ namespace backend.Migrations
                     b.HasIndex("SavingGoalId");
 
                     b.ToTable("SavingGoalContributions");
+                    b.Property<int>("ApplicationUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Categories");
                 });
 
             modelBuilder.Entity("backend.Models.Transaction", b =>
@@ -429,6 +449,8 @@ namespace backend.Migrations
 
                     b.Property<string>("CreatedByUserId")
                         .HasColumnType("nvarchar(450)");
+					b.Property<int>("ApplicationUserId")
+                        .HasColumnType("int");
 
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
@@ -448,6 +470,11 @@ namespace backend.Migrations
 
                     b.Property<int>("WorkspaceId")
                         .HasColumnType("int");
+					b.Property<string>("Type")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
 

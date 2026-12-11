@@ -1,10 +1,11 @@
+
 import { tokenStorage } from "../features/auth/tokenStorage";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 export class ApiError extends Error {
-	public status: number;
-	public fieldErrors?: Record<string, string[]>;
+  public status: number;
+  public fieldErrors?: Record<string, string[]>;
 
 	constructor(
 		status: number,
@@ -16,7 +17,10 @@ export class ApiError extends Error {
 		this.status = status;
 		this.fieldErrors = fieldErrors;
 	}
+
 }
+
+type RefreshResult = "refreshed" | "invalid" | "unavailable";
 
 export function getFriendlyErrorMessage(error: unknown): string {
 	if (!(error instanceof ApiError)) {
@@ -44,21 +48,47 @@ export function getFriendlyErrorMessage(error: unknown): string {
 export async function http<T>(path: string, options: RequestInit = {}): Promise<T> {
 	const token = tokenStorage.get();
 
-	const res = await fetch(`${BASE_URL}${path}`, {
-		...options,
-		headers: {
-			"Content-Type": "application/json",
-			...(token ? { Authorization: `Bearer ${token}` } : {}),
-			...options.headers,
-		},
-	});
+interface RefreshResponse {
+  token: string;
+}
 
-	await ensureOk(res, token);
+await ensureOk(res, token);
+// Public authentication endpoints should not trigger a refresh attempt.
+const NO_REFRESH_PATHS = [
+  "/auth/register",
+  "/auth/login",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/confirm-email",
+  "/auth/resend-confirmation",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/google/complete",
+  "/auth/2fa/setup",
+  "/auth/2fa/enable",
+];
 
-	// 204 No Content (typical for DELETE / PUT)
-	if (res.status === 204) {
-		return undefined as T;
-	}
+let refreshPromise: Promise<RefreshResult> | null = null;
+
+function shouldSkipRefresh(path: string): boolean {
+  return NO_REFRESH_PATHS.includes(path);
+}
+
+async function refreshSession(): Promise<RefreshResult> {
+  try {
+    const response = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Protection": "1",
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 400 || response.status === 401) {
+        return "invalid";
+      }
 
 	return res.json() as Promise<T>;
 }
@@ -167,4 +197,121 @@ function getFilename(disposition: string | null): string | null {
 	} catch {
 		return match[1].trim();
 	}
+}
+
+    const data = (await response.json()) as RefreshResponse;
+
+    if (!data.token) {
+      return "unavailable";
+    }
+
+    // The refresh token remains in the HttpOnly cookie.
+    tokenStorage.set(data.token);
+
+    return "refreshed";
+  } catch {
+    return "unavailable";
+  }
+}
+
+function getRefreshResult(): Promise<RefreshResult> {
+  if (!refreshPromise) {
+    refreshPromise = refreshSession().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
+async function sendRequest(
+  path: string,
+  options: RequestInit,
+  token: string | null
+): Promise<Response> {
+  const headers = new Headers(options.headers);
+
+  headers.set("Content-Type", "application/json");
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    headers.delete("Authorization");
+  }
+
+  return fetch(`${BASE_URL}${path}`, {
+    ...options,
+    credentials: "include",
+    headers,
+  });
+}
+
+async function parseError(response: Response): Promise<ApiError> {
+  const errorData = await response.json().catch(() => null);
+
+  const errorMessage =
+    errorData?.message ??
+    errorData?.Message ??
+    errorData?.detail ??
+    errorData?.Detail ??
+    errorData?.title ??
+    errorData?.Title ??
+    response.statusText ??
+    "Something went wrong.";
+
+  const fieldErrors =
+    errorData?.errors ??
+    errorData?.Errors ??
+    undefined;
+
+  return new ApiError(response.status, errorMessage, fieldErrors);
+}
+
+export async function http<T>(
+  path: string,
+  options: RequestInit = {},
+  authorizationToken?: string | null
+): Promise<T> {
+  const originalToken =
+    authorizationToken === undefined
+      ? tokenStorage.get()
+      : authorizationToken;
+
+  let response = await sendRequest(path, options, originalToken);
+
+  if (
+    response.status === 401 &&
+    originalToken &&
+    !shouldSkipRefresh(path)
+  ) {
+    const currentToken = tokenStorage.get();
+
+    // Another request may already have refreshed the session.
+    if (currentToken && currentToken !== originalToken) {
+      response = await sendRequest(path, options, currentToken);
+    } else {
+      const refreshResult = await getRefreshResult();
+
+      if (refreshResult === "refreshed") {
+        response = await sendRequest(
+          path,
+          options,
+          tokenStorage.get()
+        );
+      } else if (refreshResult === "invalid") {
+        tokenStorage.clear();
+        window.dispatchEvent(new Event("auth:logout"));
+      }
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseError(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json() as Promise<T>;
 }

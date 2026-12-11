@@ -1,85 +1,162 @@
-import { createContext, useContext, useEffect, useState } from "react";
+
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { authService } from "./authService";
 import { tokenStorage } from "./tokenStorage";
-import type { AuthResponse, LoginDto, CreateUserDto } from "./types";
+import { AuthContext } from "./authContext";
+import type { User } from "./authContext";
+import type {
+  AuthResponse,
+  LoginDto,
+  LoginResponse,
+  CreateUserDto,
+  TwoFactorSetupRequiredResponse,
+} from "./types";
 
-type User = Omit<AuthResponse, "token">;
+const SESSION_HINT_KEY = "ft-session-hint";
 
-interface AuthContextValue {
-	user: User | null;
-	login: (dto: LoginDto) => Promise<void>;
-	register: (dto: CreateUserDto) => Promise<void>;
-	logout: () => void;
+let sessionRestorePromise: Promise<AuthResponse> | null = null;
+
+function requestSessionRestore(): Promise<AuthResponse> {
+  if (!sessionRestorePromise) {
+    sessionRestorePromise = authService.refresh().finally(() => {
+      sessionRestorePromise = null;
+    });
+  }
+
+  return sessionRestorePromise;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
-
-const USER_KEY = "user";
-
-function loadSavedUser(): User | null {
-	const saved = localStorage.getItem(USER_KEY);
-	if (!saved || !tokenStorage.get()) return null;
-	try {
-		return JSON.parse(saved) as User;
-	} catch {
-		return null;
-	}
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-	const navigate = useNavigate();
-	const [user, setUser] = useState<User | null>(loadSavedUser);
+  const [user, setUser] = useState<User | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [enrollment, setEnrollment] = useState<{
+    token: string;
+    email: string;
+  } | null>(null);
 
-	const saveSession = (response: AuthResponse) => {
-		const { token, ...userInfo } = response;
-		tokenStorage.set(token);
-		localStorage.setItem(USER_KEY, JSON.stringify(userInfo));
-		setUser(userInfo);
-	};
+  const beginTwoFactorSetup = (
+    response: TwoFactorSetupRequiredResponse
+  ) => {
+    setEnrollment({
+      token: response.enrollmentToken,
+      email: response.email,
+    });
+  };
 
-	const login = async (dto: LoginDto) => {
-		const response = await authService.login(dto);
-		saveSession(response);
-	};
+  const clearTwoFactorSetup = () => {
+    setEnrollment(null);
+  };
 
-	const register = async (dto: CreateUserDto) => {
-		// The register endpoint only returns a message, so log in afterwards to
-		// obtain the JWT that every protected endpoint needs.
-		await authService.register(dto);
-		await login({ email: dto.email, password: dto.password });
-	};
+  const saveSession = (response: AuthResponse) => {
+    const { token, ...userInfo } = response;
 
-	const logout = () => {
-		tokenStorage.clear();
-		localStorage.removeItem(USER_KEY);
-		setUser(null);
-		navigate("/login", { replace: true });
-	};
+    tokenStorage.set(token);
+    setUser(userInfo);
+    sessionStorage.setItem(SESSION_HINT_KEY, "1");
+  };
 
-	// If http.ts reports an expired token, log the user out
-	useEffect(() => {
-		const handleForcedLogout = () => {
-			localStorage.removeItem(USER_KEY);
-			setUser(null);
-			navigate("/login", { replace: true });
-		};
-		window.addEventListener("auth:logout", handleForcedLogout);
-		return () => window.removeEventListener("auth:logout", handleForcedLogout);
-	}, [navigate]);
+  const login = async (dto: LoginDto): Promise<LoginResponse> => {
+    const response = await authService.login(dto);
 
-	return (
-		<AuthContext.Provider value={{ user, login, register, logout }}>
-			{children}
-		</AuthContext.Provider>
-	);
-}
+    if ("token" in response) {
+      saveSession(response);
+    }
 
-export function useAuth() {
-	const context = useContext(AuthContext);
-	if (!context) {
-		throw new Error("useAuth must be used inside <AuthProvider>");
-	}
-	return context;
+    if ("requiresTwoFactorSetup" in response) {
+      beginTwoFactorSetup(response);
+    }
+
+    return response;
+  };
+
+  const register = async (dto: CreateUserDto) => {
+    const response = await authService.register(dto);
+    return response.message;
+  };
+
+  const logout = async () => {
+    tokenStorage.clear();
+    setUser(null);
+    setEnrollment(null);
+    sessionStorage.removeItem(SESSION_HINT_KEY);
+
+    try {
+      await authService.logout();
+    } catch {
+      // The frontend session is already cleared.
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const initializeSession = async () => {
+      if (!sessionStorage.getItem(SESSION_HINT_KEY)) {
+        setIsInitializing(false);
+        return;
+      }
+
+      try {
+        const response = await requestSessionRestore();
+
+        if (isMounted) {
+          saveSession(response);
+        }
+      } catch {
+        tokenStorage.clear();
+        sessionStorage.removeItem(SESSION_HINT_KEY);
+
+        if (isMounted) {
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsInitializing(false);
+        }
+      }
+    };
+
+    void initializeSession();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+
+  useEffect(() => {
+    const handleForcedLogout = () => {
+      tokenStorage.clear();
+      setUser(null);
+      setEnrollment(null);
+    };
+
+    window.addEventListener("auth:logout", handleForcedLogout);
+
+    return () => {
+      window.removeEventListener("auth:logout", handleForcedLogout);
+    };
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        isInitializing,
+        login,
+        register,
+        logout,
+        completeExternalLogin: saveSession,
+        enrollmentToken: enrollment?.token ?? null,
+        enrollmentEmail: enrollment?.email ?? null,
+        beginTwoFactorSetup,
+        clearTwoFactorSetup,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
