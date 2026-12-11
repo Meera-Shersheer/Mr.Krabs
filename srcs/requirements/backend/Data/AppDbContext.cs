@@ -7,6 +7,7 @@
 
 
 using backend.Models;
+using backend.Privacy;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,8 +33,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SavingGoal> SavingGoals { get; set; }
     public DbSet<SavingGoalContribution> SavingGoalContributions { get; set; }
     public DbSet<Budget> Budgets { get; set; }
+    internal DbSet<ExportRequest> ExportRequests => Set<ExportRequest>();
     public DbSet<Notification> Notifications { get; set; }
-
 
     // Model: EF Core's representation of your application's database structure.
     // You generally don't call this method yourself.
@@ -45,6 +46,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // The child has added behavior while preserving the parent's behavior.
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<ExportRequest>(request =>
+        {
+            request.Property(row => row.Purpose).HasMaxLength(16);
+            request.Property(row => row.Format).HasMaxLength(4);
+            request.Property(row => row.Status).HasMaxLength(8);
+            request.HasIndex(row => new { row.Status, row.SubmittedAt });
+            request.HasIndex(row => new { row.UserId, row.SubmittedAt });
+            request.HasIndex(row => new { row.UserId, row.Purpose, row.Format }).IsUnique()
+                .HasFilter("[Status] = 'pending'");
+            request.HasOne<ApplicationUser>().WithMany().HasForeignKey(row => row.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
         // Configure the Amount column.
         modelBuilder.Entity<Transaction>()
@@ -65,7 +78,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(w => w.RowVersion)
             .IsRowVersion();
 
-        // OnDelete() tells EF Core what should happen to related database records 
+        // OnDelete() tells EF Core what should happen to related database records
         // when the record on the principal (parent) side is deleted.
         // Workspace -> WorkspaceMember: deleting a workspace deletes its memberships
         modelBuilder.Entity<WorkspaceMember>()
@@ -74,7 +87,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(wm => wm.WorkspaceId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // User -> WorkspaceMember: if you delete a user, EF Core should not automatically 
+        // User -> WorkspaceMember: if you delete a user, EF Core should not automatically
         // delete the WorkspaceMember records associated with that user.
         modelBuilder.Entity<WorkspaceMember>()
             .HasOne(wm => wm.User)
@@ -90,7 +103,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 wm.UserId
             })
             .IsUnique();
-            
+
         modelBuilder.Entity<WorkspaceMember>()
             .Property(i => i.RowVersion)
             .IsRowVersion();
@@ -134,6 +147,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(c => c.CreatedByUser)
             .WithMany(u => u.CreatedCategories)
             .HasForeignKey(c => c.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // ensures unique category name per WorkspaceId
@@ -143,7 +157,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
         modelBuilder.Entity<Category>()
             .Property(i => i.RowVersion)
-            .IsRowVersion();            
+            .IsRowVersion();
 
         // Workspace -> Transaction: deleting a workspace deletes its transactions
         modelBuilder.Entity<Transaction>()
@@ -157,6 +171,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(t => t.CreatedByUser)
             .WithMany(u => u.CreatedTransactions)
             .HasForeignKey(t => t.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // Category -> Transaction: prevent cascade through this relationship
@@ -165,7 +180,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(c => c.Transactions) // One category can be associated with many transactions
             .HasForeignKey(t => t.CategoryId) // CategoryId identifies the referenced category.
             .OnDelete(DeleteBehavior.NoAction);
-        
+
         modelBuilder.Entity<Transaction>()
             .Property(i => i.RowVersion)
             .IsRowVersion();
@@ -182,6 +197,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(s => s.CreatedByUser)
             .WithMany(u => u.CreatedSavingGoals)
             .HasForeignKey(s => s.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
 
@@ -190,6 +206,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(c => c.CreatedByUser)
             .WithMany(u => u.Contributions)
             .HasForeignKey(c => c.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // SavingGoal -> SavingGoalContribution: deleting a goal deletes its contributions
@@ -203,7 +220,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<SavingGoalContribution>()
             .Property(c => c.Amount)
             .HasPrecision(18, 2);
-            
+
         modelBuilder.Entity<SavingGoal>()
             .HasIndex(sg => new { sg.WorkspaceId, sg.Name })
             .IsUnique();
@@ -235,23 +252,24 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(b => b.CreatedByUser)
             .WithMany(u => u.CreatedBudgets)
             .HasForeignKey(b => b.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // Configure the MonthlyLimit column.
         modelBuilder.Entity<Budget>()
             .Property(b => b.MonthlyLimit)
-            .HasPrecision(18, 2);  
+            .HasPrecision(18, 2);
 
-        // A database constraint protects against the race condition, 
-        // although the endpoint have checks but the requests can 
+        // A database constraint protects against the race condition,
+        // although the endpoint have checks but the requests can
         // arrive at the same time and therefore bypass them
         modelBuilder.Entity<Budget>()
             .HasIndex(b => new { b.WorkspaceId, b.CategoryId, b.Date })
-            .IsUnique();  
+            .IsUnique();
 
         modelBuilder.Entity<Budget>()
             .Property(b => b.RowVersion)
-            .IsRowVersion(); 
+            .IsRowVersion();
 
         modelBuilder.Entity<Notification>()
             .HasOne(n => n.RecipientUser)
@@ -263,16 +281,17 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(n => n.ActorUser)
             .WithMany(u => u.SentNotifications)
             .HasForeignKey(n => n.ActorUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         modelBuilder.Entity<Notification>()
             .Property(n => n.RowVersion)
-            .IsRowVersion(); 
-                               
+            .IsRowVersion();
+
     }
 }
 
-// Delete behavior: deleting a workspace deletes its financial records and memberships. 
+// Delete behavior: deleting a workspace deletes its financial records and memberships.
 // Deleting a user does not automatically delete financial records they created.
 
 
@@ -288,7 +307,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 // Skip() / Take()	        Support pagination
 // Add() / AddAsync()	    Add a new entity to the set
 // Remove()	                Mark an entity for deletion
-// .Select()                transforms each item in a collection into something else. It doesn't primarily filter items; 
+// .Select()                transforms each item in a collection into something else. It doesn't primarily filter items;
 //                          it decides what each item should become.
 
 

@@ -47,7 +47,7 @@ export function IncomeExpenseChart({
 	granularity,
 }: IncomeExpenseChartProps) {
 	if (periods.length === 0) {
-		return <p>No income or expenses in this period.</p>;
+		return <p data-pdf-section>No income or expenses in this period.</p>;
 	}
 
 	const data = periods.map((period) => ({
@@ -57,7 +57,7 @@ export function IncomeExpenseChart({
 	}));
 
 	return (
-		<figure>
+		<figure data-pdf-section>
 			<figcaption>Income vs expenses by {granularity}</figcaption>
 			<ResponsiveContainer width="100%" height={320}>
 				<BarChart data={data} accessibilityLayer>
@@ -66,35 +66,21 @@ export function IncomeExpenseChart({
 					<YAxis width={90} />
 					<Tooltip formatter={(value) => formatMoney(Number(value))} />
 					<Legend />
-					<Bar dataKey="income" name="Income" fill={INCOME_COLOR} />
-					<Bar dataKey="expense" name="Expenses" fill={EXPENSE_COLOR} />
+					<Bar
+						dataKey="income"
+						name="Income"
+						fill={INCOME_COLOR}
+						isAnimationActive={false}
+					/>
+					<Bar
+						dataKey="expense"
+						name="Expenses"
+						fill={EXPENSE_COLOR}
+						isAnimationActive={false}
+					/>
 				</BarChart>
 			</ResponsiveContainer>
 
-			<details>
-				<summary>View income and expense data</summary>
-				<table>
-					<thead>
-						<tr>
-							<th>Period</th>
-							<th>Income</th>
-							<th>Expenses</th>
-						</tr>
-					</thead>
-					<tbody>
-						{periods.map((period) => (
-							<tr key={`${period.startDate}-${period.endDate}`}>
-								<td>
-									{formatDateOnly(period.startDate)} –{" "}
-									{formatDateOnly(period.endDate)}
-								</td>
-								<td>{formatMoney(period.income)}</td>
-								<td>{formatMoney(period.expense)}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</details>
 		</figure>
 	);
 }
@@ -107,11 +93,11 @@ export function ExpensesByCategoryChart({
 	categories,
 }: ExpensesByCategoryChartProps) {
 	if (categories.length === 0) {
-		return <p>No expenses by category in this period.</p>;
+		return <p data-pdf-section>No expenses by category in this period.</p>;
 	}
 
 	return (
-		<figure>
+		<figure data-pdf-section>
 			<figcaption>Expenses by category</figcaption>
 			<ResponsiveContainer width="100%" height={340}>
 				<PieChart accessibilityLayer>
@@ -124,6 +110,7 @@ export function ExpensesByCategoryChart({
 						innerRadius={60}
 						outerRadius={110}
 						paddingAngle={2}
+						isAnimationActive={false}
 					>
 						{categories.map((category, index) => (
 							<Cell
@@ -142,27 +129,6 @@ export function ExpensesByCategoryChart({
 				</PieChart>
 			</ResponsiveContainer>
 
-			<details>
-				<summary>View category spending data</summary>
-				<table>
-					<thead>
-						<tr>
-							<th>Category</th>
-							<th>Expenses</th>
-							<th>Percentage</th>
-						</tr>
-					</thead>
-					<tbody>
-						{categories.map((category) => (
-							<tr key={category.categoryId}>
-								<td>{category.name}</td>
-								<td>{formatMoney(category.expense)}</td>
-								<td>{category.percentage}%</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</details>
 		</figure>
 	);
 }
@@ -173,7 +139,7 @@ interface RunningBalanceChartProps {
 
 export function RunningBalanceChart({ points }: RunningBalanceChartProps) {
 	if (points.length === 0) {
-		return <p>No running balance data in this period.</p>;
+		return <p data-pdf-section>No running balance data in this period.</p>;
 	}
 
 	const data = points.map((point) => ({
@@ -182,7 +148,7 @@ export function RunningBalanceChart({ points }: RunningBalanceChartProps) {
 	}));
 
 	return (
-		<figure>
+		<figure data-pdf-section>
 			<figcaption>Running balance</figcaption>
 			<ResponsiveContainer width="100%" height={320}>
 				<AreaChart data={data} accessibilityLayer>
@@ -202,29 +168,11 @@ export function RunningBalanceChart({ points }: RunningBalanceChartProps) {
 						name="Balance"
 						stroke={BALANCE_COLOR}
 						fill="url(#dashboard-running-balance)"
+						isAnimationActive={false}
 					/>
 				</AreaChart>
 			</ResponsiveContainer>
 
-			<details>
-				<summary>View running balance data</summary>
-				<table>
-					<thead>
-						<tr>
-							<th>Date</th>
-							<th>Balance</th>
-						</tr>
-					</thead>
-					<tbody>
-						{points.map((point) => (
-							<tr key={point.date}>
-								<td>{formatDateOnly(point.date)}</td>
-								<td>{formatMoney(point.balance)}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</details>
 		</figure>
 	);
 }

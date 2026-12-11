@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { Header } from "../../features/auth/Header";
 
 const WORKSPACE_NAV_ITEMS = [
 	{ path: "dashboard", label: "Dashboard" },
@@ -62,7 +63,7 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 					</NavLink>
 				))}
 			</nav>
-
+			<Header />
 			<main>{children ?? <Outlet />}</main>
 		</div>
 	);

@@ -1,17 +1,25 @@
 // features/savingGoals/savingGoalService.ts
 import { http } from "../../api/http";
+import type { PaginatedResult } from "../../api/pagination";
+import { toQueryString } from "../../api/query";
 import type {
 	SavingGoal,
 	CreateSavingGoalDto,
 	UpdateSavingGoalDto,
 	SavingGoalContribution,
 	ContributeToSavingGoalDto,
+	SavingGoalSearchRequest,
 } from "./types";
 
 const base = (workspaceId: number) => `/workspaces/${workspaceId}/saving-goals`;
 
 export const savingGoalService = {
 	getAll: (workspaceId: number) => http<SavingGoal[]>(base(workspaceId)),
+
+	search: (workspaceId: number, request: SavingGoalSearchRequest) =>
+		http<PaginatedResult<SavingGoal>>(
+			`${base(workspaceId)}/search?${toQueryString(request)}`
+		),
 
 	getById: (workspaceId: number, id: number) =>
 		http<SavingGoal>(`${base(workspaceId)}/${id}`),

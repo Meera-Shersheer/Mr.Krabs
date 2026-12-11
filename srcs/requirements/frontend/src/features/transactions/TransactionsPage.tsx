@@ -1,32 +1,69 @@
 import { useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
-import { useAuth } from "../auth/AuthContext";
+import { Pagination } from "../../components/ui/Pagination";
 import { formatDateOnly, formatMoney } from "../../lib/format";
+import { usePageClamp, usePaginationState } from "../../lib/usePagination";
+import { useAuth } from "../auth/useAuth";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { canModify } from "../workspaces/permissions";
 import { TransactionForm } from "./TransactionForm";
+import { TransactionSearchForm } from "./TransactionSearchForm";
 import { useTransactions } from "./useTransactions";
-import type { CreateTransactionDto, Transaction } from "./types";
+import type {
+	CreateTransactionDto,
+	Transaction,
+	TransactionSearchFilters,
+} from "./types";
+
+const DEFAULT_FILTERS: TransactionSearchFilters = {
+	q: "",
+	startDate: "",
+	endDate: "",
+	categoryId: null,
+	type: "",
+	minAmount: "",
+	maxAmount: "",
+	sort: "date",
+	direction: "desc",
+};
 
 export function TransactionsPage() {
 	const { user } = useAuth();
 	const { workspace } = useWorkspace();
 	const workspaceId = workspace?.id ?? null;
-	const { transactions, isLoading, error, create, update, remove } =
-		useTransactions(workspaceId);
+	const { page, setPage, pageSize, changePageSize, resetPage } =
+		usePaginationState();
+	const [filters, setFilters] =
+		useState<TransactionSearchFilters>(DEFAULT_FILTERS);
+	const { transactions, result, isLoading, error, create, update, remove } =
+		useTransactions(workspaceId, filters, page, pageSize);
 	const { categories } = useCategories(workspaceId);
 	const [editing, setEditing] = useState<Transaction | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
-	// Editing state belongs to the old workspace; drop it when switching.
+	usePageClamp(result, page, setPage);
+
+	// Editing state and filters belong to the old workspace; drop them on switch.
 	useEffect(() => {
 		setEditing(null);
-	}, [workspaceId]);
+		setFilters(DEFAULT_FILTERS);
+		resetPage();
+	}, [workspaceId, resetPage]);
 
 	if (!workspace) {
 		return <p>Select a workspace to manage its transactions.</p>;
 	}
+
+	const handleApply = (next: TransactionSearchFilters) => {
+		setFilters(next);
+		resetPage();
+	};
+
+	const handleReset = () => {
+		setFilters(DEFAULT_FILTERS);
+		resetPage();
+	};
 
 	const handleUpdate = async (dto: CreateTransactionDto) => {
 		if (!editing) return;
@@ -62,10 +99,22 @@ export function TransactionsPage() {
 				<TransactionForm categories={categories} onSubmit={create} />
 			)}
 
-			<h3>Transactions</h3>
+			<TransactionSearchForm
+				key={workspaceId}
+				categories={categories}
+				initialFilters={DEFAULT_FILTERS}
+				onApply={handleApply}
+				onReset={handleReset}
+				busy={isLoading}
+			/>
+
+			<h3>Transactions{result ? ` (${result.total})` : ""}</h3>
 			{isLoading && <p>Loading...</p>}
 			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
 			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
+			{!isLoading && result && result.items.length === 0 && (
+				<p>No transactions match these filters.</p>
+			)}
 
 			<ul>
 				{transactions.map((transaction) => (
@@ -86,6 +135,18 @@ export function TransactionsPage() {
 					</li>
 				))}
 			</ul>
+
+			{result && (
+				<Pagination
+					page={page}
+					pageSize={pageSize}
+					total={result.total}
+					totalPages={result.totalPages}
+					onPageChange={setPage}
+					onPageSizeChange={changePageSize}
+					disabled={isLoading}
+				/>
+			)}
 		</div>
 	);
 }

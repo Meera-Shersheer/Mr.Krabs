@@ -9,8 +9,8 @@ public class Category
     public int WorkspaceId { get; set; }
     public Workspace Workspace { get; set; } = null!;
 
-    public string CreatedByUserId { get; set; } = string.Empty;
-    public ApplicationUser CreatedByUser { get; set; } = null!;
+    public string? CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedByUser { get; set; }
     public byte[] RowVersion { get; set; } = null!;
 
     public ICollection<Transaction> Transactions { get; set; }

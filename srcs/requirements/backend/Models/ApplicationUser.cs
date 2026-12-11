@@ -31,12 +31,23 @@ public class ApplicationUser : IdentityUser
 
     public ICollection<Budget> CreatedBudgets { get; set; }
         = new List<Budget>();
-    
+
     public ICollection<Notification> ReceivedNotifications { get; set; }
         = new List<Notification>();
 
     public ICollection<Notification> SentNotifications { get; set; }
-        = new List<Notification>(); 
+        = new List<Notification>();
+    // A cryptographically secure random string
+	// used to issue new JWTs without requiring the user to log in again.
+    // Unlike the JWT (which is stateless),
+	// this must be stored in SQL Server (Stateful)
+	// to be validated against the client's request.
+
+	 // SHA-256 hash of the current refresh credential, stored as hex.
+    public string? RefreshToken { get; set; }
+    // The absolute UTC time when the refresh token expires.
+	// Always uses DateTime.UtcNow to prevent timezone offset bugs in SQL Server.
+    public DateTime RefreshTokenExpiryTime { get; set; }
 }
 
 // Identity provides standard properties such as:

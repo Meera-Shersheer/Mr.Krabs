@@ -1,15 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
+import { usePaginationState } from "../../lib/usePagination";
 import { NOTIFICATION_EVENTS } from "../realtime/hubEvents";
 import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { notificationService } from "./notificationService";
-import type { Notification } from "./types";
+import type { Notification, NotificationPage } from "./types";
 
 const POLL_INTERVAL_MS = 45_000;
 
 interface NotificationsContextValue {
 	notifications: Notification[];
+	bellNotifications: Notification[];
+	result: NotificationPage | null;
+	page: number;
+	setPage: (page: number) => void;
+	pageSize: number;
+	changePageSize: (pageSize: number) => void;
 	unreadCount: number;
 	isLoading: boolean;
 	error: string | null;
@@ -36,8 +43,12 @@ function toErrorMessage(error: unknown): string {
 export function NotificationsProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
 	const [notifications, setNotifications] = useState<Notification[]>([]);
+	const [bellNotifications, setBellNotifications] = useState<Notification[]>([]);
+	const [result, setResult] = useState<NotificationPage | null>(null);
+	const [unreadCount, setUnreadCount] = useState(0);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const { page, setPage, pageSize, changePageSize } = usePaginationState();
 
 	// Used to drop responses that belong to a previous login session.
 	const userRef = useRef(user);
@@ -49,6 +60,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 		const requestedFor = userRef.current;
 		if (!requestedFor) {
 			setNotifications([]);
+			setBellNotifications([]);
+			setResult(null);
+			setUnreadCount(0);
 			setIsLoading(false);
 			return;
 		}
@@ -56,9 +70,27 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 		setIsLoading(true);
 		setError(null);
 		try {
-			const data = await notificationService.getAll();
+			const [data, bellData] = await Promise.all([
+				notificationService.getAll(page, pageSize),
+				notificationService.getAll(1, 5),
+			]);
 			if (userRef.current === requestedFor) {
-				setNotifications(data);
+				const pageData = Array.isArray(data)
+					? {
+							page,
+							pageSize,
+							total: data.length,
+							totalPages: Math.ceil(data.length / pageSize),
+							unreadCount: data.filter((notification) => !notification.isRead).length,
+							items: data,
+						}
+					: data;
+				const bellItems = Array.isArray(bellData) ? bellData.slice(0, 5) : bellData.items;
+
+				setNotifications(Array.isArray(pageData.items) ? pageData.items : []);
+				setBellNotifications(Array.isArray(bellItems) ? bellItems : []);
+				setResult(pageData);
+				setUnreadCount(pageData.unreadCount);
 			}
 		} catch (e) {
 			if (userRef.current === requestedFor) {
@@ -67,7 +99,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 		} finally {
 			setIsLoading(false);
 		}
-	}, []);
+	}, [page, pageSize]);
 
 	// Live updates replace the need to wait for the next poll; the interval
 	// stays as a fallback for missed events / a dropped connection.
@@ -77,6 +109,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		if (!user) {
 			setNotifications([]);
+			setBellNotifications([]);
+			setResult(null);
+			setUnreadCount(0);
 			setError(null);
 			setIsLoading(false);
 			return;
@@ -122,54 +157,36 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
 	const markAllRead = useCallback(async () => {
 		setError(null);
-		const unread = notifications.filter((notification) => !notification.isRead);
-		const results = await Promise.allSettled(
-			unread.map((notification) =>
-				notificationService.setRead(notification.id, {
-					isRead: true,
-					rowVersion: notification.rowVersion,
-				})
-			)
-		);
-		const failures = results
-			.filter((result): result is PromiseRejectedResult => result.status === "rejected")
-			.map((result) => toErrorMessage(result.reason));
-		await refresh();
-		if (failures.length > 0) {
-			setError((current) =>
-				[current, `Could not mark ${failures.length} notification(s) as read: ${failures[0]}`]
-					.filter(Boolean)
-					.join(" ")
-			);
+		try {
+			await notificationService.markAllRead();
+		} catch (e) {
+			setError(toErrorMessage(e));
+		} finally {
+			await refresh();
 		}
-	}, [notifications, refresh]);
+	}, [refresh]);
 
 	const removeAll = useCallback(async () => {
 		setError(null);
-		const results = await Promise.allSettled(
-			notifications.map((notification) =>
-				notificationService.remove(notification.id, notification.rowVersion)
-			)
-		);
-		const failures = results
-			.filter((result): result is PromiseRejectedResult => result.status === "rejected")
-			.map((result) => toErrorMessage(result.reason));
-		await refresh();
-		if (failures.length > 0) {
-			setError((current) =>
-				[current, `Could not delete ${failures.length} notification(s): ${failures[0]}`]
-					.filter(Boolean)
-					.join(" ")
-			);
+		try {
+			await notificationService.removeAll();
+		} catch (e) {
+			setError(toErrorMessage(e));
+		} finally {
+			await refresh();
 		}
-	}, [notifications, refresh]);
-
-	const unreadCount = notifications.filter((notification) => !notification.isRead).length;
+	}, [refresh]);
 
 	return (
 		<NotificationsContext.Provider
 			value={{
 				notifications,
+				bellNotifications,
+				result,
+				page,
+				setPage,
+				pageSize,
+				changePageSize,
 				unreadCount,
 				isLoading,
 				error,

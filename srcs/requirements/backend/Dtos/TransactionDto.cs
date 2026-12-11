@@ -13,7 +13,7 @@ public class TransactionDto
     public int WorkspaceId { get; set; }
     public int CategoryId { get; set; }
     public required string CategoryName { get; set; }
-    public required string CreatedByUserId { get; set; }
+    public required string? CreatedByUserId { get; set; }
     public required byte[] RowVersion { get; set; }
 
 }

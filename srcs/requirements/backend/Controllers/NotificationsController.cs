@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using backend.Models;
 using backend.Data;
 using backend.Dtos;
+using backend.Services;
 
 namespace backend.Controllers;
 
@@ -24,28 +25,78 @@ public class NotificationsController : ControllerBase
 
     // GET /api/notifications
 	[HttpGet]
-	public async Task <ActionResult<List <NotificationDto>>> GetAllNotifications()
+	public async Task<IActionResult> GetAllNotifications([FromQuery] int page = 1, [FromQuery] int pageSize = 25)
     {
+		if (!SearchValidation.IsValidPage(page, pageSize))
+			return BadRequest("Invalid page or page size.");
+
 		var currentUser = await _userManager.GetUserAsync(User);
 		if (currentUser is null)
 			return Unauthorized();
-        var notifications = await _context.Notifications
+
+		var notifications = _context.Notifications
+			.AsNoTracking()
             .Where(n => n.RecipientUserId == currentUser.Id)
-            .OrderByDescending(n => n.CreatedAt)
-            .Select(n => new NotificationDto
+            .OrderByDescending(n => n.CreatedAt);
+
+		var total = await notifications.CountAsync();
+		var unreadCount = await notifications.CountAsync(n => !n.IsRead);
+		var items = await notifications
+			.Skip((page - 1) * pageSize)
+			.Take(pageSize)
+			.Select(n => new NotificationDto
             {
                 Id = n.Id,
                 RecipientUserId = n.RecipientUserId,
                 ActorUserId = n.ActorUserId,
-                ActorUserFullName = n.ActorUser.FullName,
+                ActorUserFullName = n.ActorUserId == null
+                    ? AccountDeletionService.GetUnattributedNotificationActorName(n.Msg)
+                    : n.ActorUser == null ? string.Empty : n.ActorUser.FullName,
                 Msg = n.Msg,
                 CreatedAt = n.CreatedAt,
                 IsRead = n.IsRead,
                 RowVersion = n.RowVersion
             })
             .ToListAsync();
-        return Ok(notifications);            
+
+		return Ok(new
+		{
+			page,
+			pageSize,
+			total,
+			totalPages = SearchValidation.TotalPages(total, pageSize),
+			unreadCount,
+			items
+		});
     }
+
+	[HttpPatch("read-all")]
+	public async Task<IActionResult> MarkAllNotificationsRead()
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+
+		await _context.Notifications
+			.Where(n => n.RecipientUserId == currentUser.Id && !n.IsRead)
+			.ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true));
+
+		return NoContent();
+	}
+
+	[HttpDelete("all")]
+	public async Task<IActionResult> DeleteAllNotifications()
+	{
+		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null)
+			return Unauthorized();
+
+		await _context.Notifications
+			.Where(n => n.RecipientUserId == currentUser.Id)
+			.ExecuteDeleteAsync();
+
+		return NoContent();
+	}
 
     // GET /api/notifications/{id}
 	[HttpGet("{id}")]
@@ -61,7 +112,9 @@ public class NotificationsController : ControllerBase
                 Id = n.Id,
                 RecipientUserId = n.RecipientUserId,
                 ActorUserId = n.ActorUserId,
-                ActorUserFullName = n.ActorUser.FullName,
+                ActorUserFullName = n.ActorUserId == null
+                    ? AccountDeletionService.GetUnattributedNotificationActorName(n.Msg)
+                    : n.ActorUser == null ? string.Empty : n.ActorUser.FullName,
                 Msg = n.Msg,
                 CreatedAt = n.CreatedAt,
                 IsRead = n.IsRead,

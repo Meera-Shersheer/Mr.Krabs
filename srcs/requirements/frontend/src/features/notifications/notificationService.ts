@@ -1,11 +1,16 @@
 // features/notifications/notificationService.ts
 import { http } from "../../api/http";
-import type { Notification, UpdateNotificationIsReadDto } from "./types";
+import type { Notification, NotificationPage, UpdateNotificationIsReadDto } from "./types";
 
 const BASE = "/notifications";
 
 export const notificationService = {
-	getAll: () => http<Notification[]>(BASE),
+	getAll: (page = 1, pageSize = 25) =>
+		http<NotificationPage | Notification[]>(`${BASE}?page=${page}&pageSize=${pageSize}`),
+
+	markAllRead: () => http<void>(`${BASE}/read-all`, { method: "PATCH" }),
+
+	removeAll: () => http<void>(`${BASE}/all`, { method: "DELETE" }),
 
 	getById: (id: number) => http<Notification>(`${BASE}/${id}`),
 

@@ -1,5 +1,5 @@
 import { RealtimeStatus } from "../realtime/RealtimeStatus";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "./useAuth";
 
 export function Header() {
 	const { user, logout } = useAuth();

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -31,14 +32,27 @@ public class WorkspaceInvitationsController : ControllerBase
     // the Invitee Views received invitations
     // GET /api/workspace-invitations/received
     [HttpGet("workspace-invitations/received")]
-    public async Task<ActionResult<List<WorkspaceInvitationDto>>> GetAllReceivedWorkspaceInvitations()
+    public async Task<IActionResult> GetAllReceivedWorkspaceInvitations(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25)
     {
+        if (!SearchValidation.IsValidPage(page, pageSize))
+            return BadRequest("Invalid page or page size.");
+
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
-            return Unauthorized(); 
-        var workspaceInvitations = await _context.WorkspaceInvitations
+            return Unauthorized();
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var invitations = _context.WorkspaceInvitations
+            .AsNoTracking()
             .Where(i => i.InviteeEmail == currentUser.Email)
             .OrderByDescending(i => i.CreatedAt)
+            .ThenByDescending(i => i.Id);
+
+        var total = await invitations.CountAsync();
+        var items = await invitations
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(i => new WorkspaceInvitationDto
             {
                Id = i.Id,
@@ -52,45 +66,73 @@ public class WorkspaceInvitationsController : ControllerBase
                RowVersion = i.RowVersion
             })
             .ToListAsync();
-        return Ok(workspaceInvitations);
+
+        await transaction.CommitAsync();
+        return Ok(new
+        {
+            page,
+            pageSize,
+            total,
+            totalPages = SearchValidation.TotalPages(total, pageSize),
+            items
+        });
     }
 
     // the Inviter Views sent invitations
     // GET /api/workspaces/{workspaceId}/invitations
     [HttpGet("workspaces/{workspaceId}/invitations")]
-    public async Task<ActionResult<List<WorkspaceInvitationDto>>> GetAllSentWorkspaceInvitations(int workspaceId)
+    public async Task<IActionResult> GetAllSentWorkspaceInvitations(
+        int workspaceId, [FromQuery] int page = 1, [FromQuery] int pageSize = 25)
     {
+        if (!SearchValidation.IsValidPage(page, pageSize))
+            return BadRequest("Invalid page or page size.");
+
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
-            return Unauthorized(); 
-        var workspaceExists = await _context.Workspaces
-        .AnyAsync(w => w.Id == workspaceId);
-        if (workspaceExists is false)
+            return Unauthorized();
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (!await _context.Workspaces.AnyAsync(w => w.Id == workspaceId))
             return NotFound("Workspace not found.");
-        var isOwner = await _context.WorkspaceMembers
-            .AnyAsync(m =>
-                m.WorkspaceId == workspaceId &&
-                m.UserId == currentUser.Id &&
-                m.Role == WorkspaceRole.Owner);
+        var isOwner = await _context.WorkspaceMembers.AnyAsync(m =>
+            m.WorkspaceId == workspaceId &&
+            m.UserId == currentUser.Id &&
+            m.Role == WorkspaceRole.Owner);
         if (!isOwner)
-            return Forbid();                           
-        var workspaceInvitations = await _context.WorkspaceInvitations
+            return Forbid();
+
+        var invitations = _context.WorkspaceInvitations
+            .AsNoTracking()
             .Where(i => i.WorkspaceId == workspaceId)
             .OrderByDescending(i => i.CreatedAt)
+            .ThenByDescending(i => i.Id);
+        var total = await invitations.CountAsync();
+        var items = await invitations
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(i => new WorkspaceInvitationDto
             {
-               Id = i.Id,
-               WorkspaceId = i.WorkspaceId,
-               WorkspaceName = i.Workspace.Name,
-               InviterUserId = i.InviterUserId,
-               InviterName = i.Inviter.FullName,
-               InviteeEmail = i.InviteeEmail,
-               Status = i.Status,
-               CreatedAt = i.CreatedAt,
-               RowVersion = i.RowVersion
+                Id = i.Id,
+                WorkspaceId = i.WorkspaceId,
+                WorkspaceName = i.Workspace.Name,
+                InviterUserId = i.InviterUserId,
+                InviterName = i.Inviter.FullName,
+                InviteeEmail = i.InviteeEmail,
+                Status = i.Status,
+                CreatedAt = i.CreatedAt,
+                RowVersion = i.RowVersion
             })
             .ToListAsync();
-        return Ok(workspaceInvitations);        
+
+        await transaction.CommitAsync();
+        return Ok(new
+        {
+            page,
+            pageSize,
+            total,
+            totalPages = SearchValidation.TotalPages(total, pageSize),
+            items
+        });
     }
 
     // the inviter get a sent invitation by id
@@ -434,11 +476,14 @@ public class WorkspaceInvitationsController : ControllerBase
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("InvitationCancelled");
         await _hubContext.Clients.User(currentUser.Id)
-            .SendAsync("NotificationsUpdated");   
-        await _hubContext.Clients.User(invitee.Id)
-            .SendAsync("InvitationCancelled");
-        await _hubContext.Clients.User(invitee.Id)
-            .SendAsync("NotificationsUpdated");                      
+            .SendAsync("NotificationsUpdated");
+        if (invitee is not null)
+        {
+            await _hubContext.Clients.User(invitee.Id)
+                .SendAsync("InvitationCancelled");
+            await _hubContext.Clients.User(invitee.Id)
+                .SendAsync("NotificationsUpdated");
+        }
         return NoContent();               
     }
     private async Task<bool> TrySaveChangesAsync()

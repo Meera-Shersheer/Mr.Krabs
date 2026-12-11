@@ -1,11 +1,23 @@
 // features/budgets/budgetService.ts
 import { http } from "../../api/http";
-import type { Budget, CreateBudgetDto, UpdateBudgetDto } from "./types";
+import type { PaginatedResult } from "../../api/pagination";
+import { toQueryString } from "../../api/query";
+import type {
+	Budget,
+	CreateBudgetDto,
+	UpdateBudgetDto,
+	BudgetSearchRequest,
+} from "./types";
 
 const base = (workspaceId: number) => `/workspaces/${workspaceId}/budgets`;
 
 export const budgetService = {
 	getAll: (workspaceId: number) => http<Budget[]>(base(workspaceId)),
+
+	search: (workspaceId: number, request: BudgetSearchRequest) =>
+		http<PaginatedResult<Budget>>(
+			`${base(workspaceId)}/search?${toQueryString(request)}`
+		),
 
 	getById: (workspaceId: number, id: number) =>
 		http<Budget>(`${base(workspaceId)}/${id}`),

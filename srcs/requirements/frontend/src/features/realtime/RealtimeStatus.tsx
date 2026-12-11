@@ -1,4 +1,4 @@
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { useHub } from "./HubContext";
 import type { HubStatus } from "./HubContext";
 

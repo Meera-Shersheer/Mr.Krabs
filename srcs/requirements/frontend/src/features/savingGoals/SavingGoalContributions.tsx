@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
 import { canModify } from "../workspaces/permissions";

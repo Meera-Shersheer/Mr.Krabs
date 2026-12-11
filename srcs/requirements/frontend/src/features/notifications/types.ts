@@ -1,3 +1,5 @@
+import type { PaginatedResult } from "../../api/pagination";
+
 export interface Notification {
 	id: number;
 	recipientUserId: string;
@@ -12,4 +14,8 @@ export interface Notification {
 export interface UpdateNotificationIsReadDto {
 	isRead: boolean;
 	rowVersion: string;
+}
+
+export interface NotificationPage extends PaginatedResult<Notification> {
+	unreadCount: number;
 }

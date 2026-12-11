@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -27,6 +28,99 @@ public class SavingGoalsController : ControllerBase
 		_userManager = userManager;
 		_hubContext = hubContext;
 	}   
+
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(int workspaceId, [FromQuery] string? q, [FromQuery] string? status,
+        [FromQuery] decimal? minTargetAmount, [FromQuery] decimal? maxTargetAmount,
+        [FromQuery] decimal? minSavedAmount, [FromQuery] decimal? maxSavedAmount,
+        [FromQuery] decimal? minRemainingAmount, [FromQuery] decimal? maxRemainingAmount,
+        [FromQuery] decimal? minCompletionPercentage, [FromQuery] decimal? maxCompletionPercentage,
+        [FromQuery] string sort = "name", [FromQuery] string direction = "asc",
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25)
+    {
+        var term = q?.Trim();
+        if (term?.Length > 100 || !SearchValidation.IsValidPage(page, pageSize) ||
+            status is not (null or "active" or "completed") || direction is not ("asc" or "desc") ||
+            sort is not ("name" or "targetAmount" or "savedAmount" or "remainingAmount" or "completionPercentage") ||
+            !SearchValidation.IsValidRange(minTargetAmount, maxTargetAmount) ||
+            !SearchValidation.IsValidRange(minSavedAmount, maxSavedAmount) ||
+            !SearchValidation.IsValidRange(minRemainingAmount, maxRemainingAmount) ||
+            !SearchValidation.IsValidRange(minCompletionPercentage, maxCompletionPercentage, highest: 100m))
+            return BadRequest("Invalid goal search filters, sort, direction, page, or page size.");
+
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (!await _context.Workspaces.AnyAsync(workspace => workspace.Id == workspaceId))
+            return NotFound("Workspace not found.");
+        if (!await _context.WorkspaceMembers.AnyAsync(member =>
+            member.WorkspaceId == workspaceId && member.UserId == currentUser.Id))
+            return Forbid();
+
+        var goals = _context.SavingGoals.AsNoTracking().Where(goal => goal.WorkspaceId == workspaceId);
+        if (!string.IsNullOrEmpty(term))
+            goals = goals.Where(goal => goal.Name.Contains(term));
+        if (status == "completed")
+            goals = goals.Where(goal => goal.SavedAmount >= goal.TargetAmount);
+        if (status == "active")
+            goals = goals.Where(goal => goal.SavedAmount < goal.TargetAmount);
+        if (minTargetAmount is decimal minTarget) goals = goals.Where(goal => goal.TargetAmount >= minTarget);
+        if (maxTargetAmount is decimal maxTarget) goals = goals.Where(goal => goal.TargetAmount <= maxTarget);
+        if (minSavedAmount is decimal minSaved) goals = goals.Where(goal => goal.SavedAmount >= minSaved);
+        if (maxSavedAmount is decimal maxSaved) goals = goals.Where(goal => goal.SavedAmount <= maxSaved);
+
+        // Contributions already update SavedAmount. Search uses that value and pages the goals.
+        var query = goals.Select(goal => new
+        {
+            Goal = goal,
+            RemainingAmount = goal.SavedAmount >= goal.TargetAmount ? 0m : goal.TargetAmount - goal.SavedAmount,
+            CompletionPercentage = goal.TargetAmount <= 0m ? 0m
+                : goal.SavedAmount >= goal.TargetAmount ? 100m
+                : 100m * goal.SavedAmount / goal.TargetAmount
+        });
+        if (minRemainingAmount is decimal minRemaining)
+            query = query.Where(row => row.RemainingAmount >= minRemaining);
+        if (maxRemainingAmount is decimal maxRemaining)
+            query = query.Where(row => row.RemainingAmount <= maxRemaining);
+        if (minCompletionPercentage is decimal minCompleted)
+            query = query.Where(row => row.CompletionPercentage >= minCompleted);
+        if (maxCompletionPercentage is decimal maxCompleted)
+            query = query.Where(row => row.CompletionPercentage <= maxCompleted);
+
+        var ordered = (sort, direction) switch
+        {
+            ("name", "desc") => query.OrderByDescending(row => row.Goal.Name),
+            ("targetAmount", "asc") => query.OrderBy(row => row.Goal.TargetAmount),
+            ("targetAmount", "desc") => query.OrderByDescending(row => row.Goal.TargetAmount),
+            ("savedAmount", "asc") => query.OrderBy(row => row.Goal.SavedAmount),
+            ("savedAmount", "desc") => query.OrderByDescending(row => row.Goal.SavedAmount),
+            ("remainingAmount", "asc") => query.OrderBy(row => row.RemainingAmount),
+            ("remainingAmount", "desc") => query.OrderByDescending(row => row.RemainingAmount),
+            ("completionPercentage", "asc") => query.OrderBy(row => row.CompletionPercentage),
+            ("completionPercentage", "desc") => query.OrderByDescending(row => row.CompletionPercentage),
+            _ => query.OrderBy(row => row.Goal.Name)
+        };
+
+        var total = await query.CountAsync();
+        var items = await ordered.ThenBy(row => row.Goal.Id).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(row => new
+            {
+                row.Goal.Id,
+                row.Goal.Name,
+                row.Goal.TargetAmount,
+                row.Goal.SavedAmount,
+                row.Goal.CreatedByUserId,
+                row.Goal.RowVersion,
+                row.RemainingAmount,
+                row.CompletionPercentage,
+                Status = row.Goal.SavedAmount >= row.Goal.TargetAmount ? "completed" : "active"
+            }).ToListAsync();
+
+        await transaction.CommitAsync();
+        return Ok(new { page, pageSize, total, totalPages = SearchValidation.TotalPages(total, pageSize), items });
+    }
 
 	// GET api/workspaces/{workspaceId}/saving-goals
     [HttpGet]
@@ -359,7 +453,11 @@ public class SavingGoalsController : ControllerBase
 			{
 				Id = SavingGoalContributionRow.Id,
 				CreatedByUserId = SavingGoalContributionRow.CreatedByUserId,
-				CreatedByUserName = SavingGoalContributionRow.CreatedByUser.FullName,
+				CreatedByUserName = SavingGoalContributionRow.CreatedByUserId == null
+					? "Deleted User"
+					: SavingGoalContributionRow.CreatedByUser == null
+						? string.Empty
+						: SavingGoalContributionRow.CreatedByUser.FullName,
 				Amount = SavingGoalContributionRow.Amount,
 				Date = SavingGoalContributionRow.Date
 			})
