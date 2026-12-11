@@ -148,6 +148,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(c => c.CreatedByUser)
             .WithMany(u => u.CreatedCategories)
             .HasForeignKey(c => c.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // ensures unique category name per WorkspaceId
@@ -171,6 +172,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(t => t.CreatedByUser)
             .WithMany(u => u.CreatedTransactions)
             .HasForeignKey(t => t.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // Category -> Transaction: prevent cascade through this relationship
@@ -196,6 +198,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(s => s.CreatedByUser)
             .WithMany(u => u.CreatedSavingGoals)
             .HasForeignKey(s => s.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
 
@@ -204,6 +207,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(c => c.CreatedByUser)
             .WithMany(u => u.Contributions)
             .HasForeignKey(c => c.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // SavingGoal -> SavingGoalContribution: deleting a goal deletes its contributions
@@ -249,6 +253,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(b => b.CreatedByUser)
             .WithMany(u => u.CreatedBudgets)
             .HasForeignKey(b => b.CreatedByUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         // Configure the MonthlyLimit column.
@@ -277,6 +282,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(n => n.ActorUser)
             .WithMany(u => u.SentNotifications)
             .HasForeignKey(n => n.ActorUserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
         modelBuilder.Entity<Notification>()

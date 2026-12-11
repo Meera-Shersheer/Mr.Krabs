@@ -52,9 +52,10 @@ public sealed partial class ExportRequestsController : ControllerBase
         var user = await _userManager.GetUserAsync(User);
         if (user is null)
             return Unauthorized();
-        bool isFinancialFormat = input.Format == "json" || input.Format == "csv";
-        if (input.Purpose != "financial" || !isFinancialFormat)
-            return BadRequest("Select a JSON or CSV financial export.");
+        bool isFinancialExport = input.Purpose == "financial" && (input.Format == "json" || input.Format == "csv");
+        bool isPersonalReport = input.Purpose == "personal" && input.Format == "json";
+        if (!isFinancialExport && !isPersonalReport)
+            return BadRequest("Select a JSON or CSV financial export or a JSON personal data report.");
         if (input.WorkspaceId is not null || input.StartDate is not null ||
             input.EndDate is not null || input.CategoryId is not null)
             return BadRequest("A financial export covers your personal workspace.");
@@ -62,19 +63,30 @@ public sealed partial class ExportRequestsController : ControllerBase
         if (await _userManager.IsInRoleAsync(user, AdminRole))
             return StatusCode(StatusCodes.Status403Forbidden);
 
-        var ownedWorkspaceIds = await PersonalExportWorkspace.FindOwnedIdsAsync(_context, user.Id);
-        if (ownedWorkspaceIds.Count != 1 ||
-            await PersonalExportWorkspace.HasOtherUsersDataAsync(_context, ownedWorkspaceIds[0], user.Id))
-            return Conflict("An exclusively owned personal workspace is required.");
+        int? workspaceId = null;
+        if (isFinancialExport)
+        {
+            var ownedWorkspaceIds = await PersonalExportWorkspace.FindOwnedIdsAsync(_context, user.Id);
+            if (ownedWorkspaceIds.Count != 1 ||
+                await PersonalExportWorkspace.HasOtherUsersDataAsync(_context, ownedWorkspaceIds[0], user.Id))
+                return Conflict("An exclusively owned personal workspace is required.");
 
-        // Save the request with the workspace the user owns now.
+            workspaceId = ownedWorkspaceIds[0];
+        }
+
+        return await SaveRequestAsync(user, input.Purpose, input.Format, workspaceId);
+    }
+
+    private async Task<IActionResult> SaveRequestAsync(ApplicationUser user, string purpose, string format, int? workspaceId = null)
+    {
+        var isDeletionRequest = purpose == ExportRequest.DeletionPurpose;
         var request = new ExportRequest
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
-            Purpose = input.Purpose,
-            Format = input.Format,
-            WorkspaceId = ownedWorkspaceIds[0],
+            Purpose = purpose,
+            Format = format,
+            WorkspaceId = workspaceId,
             SubmittedAt = DateTime.UtcNow
         };
         // Save the notice with the request. A self-owned notice adds no link to another account.
@@ -82,7 +94,7 @@ public sealed partial class ExportRequestsController : ControllerBase
         {
             RecipientUserId = user.Id,
             ActorUserId = user.Id,
-            Msg = "You submitted a data export request."
+            Msg = isDeletionRequest ? "You submitted an account deletion request." : "You submitted a data export request."
         };
         _context.ExportRequests.Add(request);
         _context.Notifications.Add(submissionNotice);
@@ -93,7 +105,7 @@ public sealed partial class ExportRequestsController : ControllerBase
         }
         catch (DbUpdateException ex) when (ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
         {
-            return Conflict("An equivalent export request is already pending.");
+            return Conflict(isDeletionRequest ? "An account deletion request is already pending." : "An equivalent export request is already pending.");
         }
 
         // Refresh only after the request and notice are saved.
@@ -179,6 +191,8 @@ public sealed partial class ExportRequestsController : ControllerBase
 
     private async Task<bool> SendDecisionEmailAsync(ExportRequest request, string status)
     {
+        var isDeletionRequest = request.Purpose == ExportRequest.DeletionPurpose;
+        var requestType = isDeletionRequest ? "account deletion" : "export";
         try
         {
             var requesterEmail = await _context.Users
@@ -188,17 +202,28 @@ public sealed partial class ExportRequestsController : ControllerBase
                 .SingleOrDefaultAsync();
             if (string.IsNullOrWhiteSpace(requesterEmail))
             {
-                _logger.LogWarning("An export decision email could not be sent because the requester has no email address.");
+                _logger.LogWarning("An {RequestType} decision email could not be sent because the requester has no email address.", requestType);
                 return false;
             }
 
-            await _emailSender.SendEmailAsync(requesterEmail, "Your export request",
-                $"Your {request.Purpose} export request was {status}. Sign in to see its status.");
+            if (isDeletionRequest)
+            {
+                var nextStep = status == "approved"
+                    ? "Sign in and confirm with your current password within 24 hours to delete your account."
+                    : "Sign in to see its status.";
+                await _emailSender.SendEmailAsync(requesterEmail, "Your account deletion request",
+                    $"Your account deletion request was {status}. {nextStep}");
+            }
+            else
+            {
+                await _emailSender.SendEmailAsync(requesterEmail, "Your export request",
+                    $"Your {request.Purpose} export request was {status}. Sign in to see its status.");
+            }
             return true;
         }
         catch (Exception error) when (error is SmtpException or InvalidOperationException or FormatException or ArgumentException or DbException)
         {
-            _logger.LogWarning("An export decision email could not be sent ({ErrorType}).", error.GetType().Name);
+            _logger.LogWarning("An {RequestType} decision email could not be sent ({ErrorType}).", requestType, error.GetType().Name);
             return false;
         }
     }

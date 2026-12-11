@@ -2,6 +2,9 @@ namespace backend.Privacy;
 
 internal sealed class ExportRequest
 {
+    public const string DeletionPurpose = "deletion";
+    public const string DeletionFormat = "none";
+
     public Guid Id { get; set; }
     public string UserId { get; set; } = null!;
     public string Purpose { get; set; } = null!;

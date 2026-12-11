@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using backend.Models;
 using backend.Data;
 using backend.Dtos;
+using backend.Services;
 
 namespace backend.Controllers;
 
@@ -48,7 +49,9 @@ public class NotificationsController : ControllerBase
                 Id = n.Id,
                 RecipientUserId = n.RecipientUserId,
                 ActorUserId = n.ActorUserId,
-                ActorUserFullName = n.ActorUser.FullName,
+                ActorUserFullName = n.ActorUserId == null
+                    ? AccountDeletionService.GetUnattributedNotificationActorName(n.Msg)
+                    : n.ActorUser == null ? string.Empty : n.ActorUser.FullName,
                 Msg = n.Msg,
                 CreatedAt = n.CreatedAt,
                 IsRead = n.IsRead,
@@ -109,7 +112,9 @@ public class NotificationsController : ControllerBase
                 Id = n.Id,
                 RecipientUserId = n.RecipientUserId,
                 ActorUserId = n.ActorUserId,
-                ActorUserFullName = n.ActorUser.FullName,
+                ActorUserFullName = n.ActorUserId == null
+                    ? AccountDeletionService.GetUnattributedNotificationActorName(n.Msg)
+                    : n.ActorUser == null ? string.Empty : n.ActorUser.FullName,
                 Msg = n.Msg,
                 CreatedAt = n.CreatedAt,
                 IsRead = n.IsRead,

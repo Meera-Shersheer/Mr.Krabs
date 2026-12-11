@@ -453,7 +453,11 @@ public class SavingGoalsController : ControllerBase
 			{
 				Id = SavingGoalContributionRow.Id,
 				CreatedByUserId = SavingGoalContributionRow.CreatedByUserId,
-				CreatedByUserName = SavingGoalContributionRow.CreatedByUser.FullName,
+				CreatedByUserName = SavingGoalContributionRow.CreatedByUserId == null
+					? "Deleted User"
+					: SavingGoalContributionRow.CreatedByUser == null
+						? string.Empty
+						: SavingGoalContributionRow.CreatedByUser.FullName,
 				Amount = SavingGoalContributionRow.Amount,
 				Date = SavingGoalContributionRow.Date
 			})
