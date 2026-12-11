@@ -17,6 +17,9 @@ namespace backend.Controllers;
 [ApiController]
 public class AdminWorkspacesController : ControllerBase
 {
+    // Temporary override for this backend process until settings have durable storage.
+    private static AdminWorkspaceOwnershipSettingsDto? _ownershipSettingsOverride;
+
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IHubContext<FinancialTrackerHub> _hubContext;
@@ -67,6 +70,44 @@ public class AdminWorkspacesController : ControllerBase
     public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> GetOwnershipSettings(
         CancellationToken cancellationToken)
     {
+        var accessError = await CheckOwnershipSettingsAccessAsync(cancellationToken);
+        if (accessError is not null)
+            return accessError;
+
+        var currentSettings = Volatile.Read(ref _ownershipSettingsOverride);
+        if (currentSettings is null)
+        {
+            var settings = _configuration.GetSection("WorkspaceOwnership");
+            currentSettings = new AdminWorkspaceOwnershipSettingsDto(
+                settings.GetValue("Enabled", false), settings.GetValue("InactivityDays", 90));
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        return Ok(currentSettings);
+    }
+
+    [Authorize]
+    [HttpPut("ownership-settings")]
+    [ProducesResponseType<AdminWorkspaceOwnershipSettingsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> UpdateOwnershipSettings(
+        [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request, CancellationToken cancellationToken)
+    {
+        var accessError = await CheckOwnershipSettingsAccessAsync(cancellationToken);
+        if (accessError is not null)
+            return accessError;
+
+        var settings = new AdminWorkspaceOwnershipSettingsDto(request.Enabled, request.InactivityDays);
+        Volatile.Write(ref _ownershipSettingsOverride, settings);
+
+        Response.Headers.CacheControl = "no-store";
+        return Ok(settings);
+    }
+
+    private async Task<ActionResult?> CheckOwnershipSettingsAccessAsync(CancellationToken cancellationToken)
+    {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
@@ -75,12 +116,7 @@ public class AdminWorkspacesController : ControllerBase
             .AnyAsync(userId => userId == currentUser.Id, cancellationToken))
             return Forbid();
 
-        var settings = _configuration.GetSection("WorkspaceOwnership");
-        var enabled = settings.GetValue("Enabled", false);
-        var inactivityDays = settings.GetValue("InactivityDays", 90);
-
-        Response.Headers.CacheControl = "no-store";
-        return Ok(new AdminWorkspaceOwnershipSettingsDto(enabled, inactivityDays));
+        return null;
     }
 
     [Authorize]
