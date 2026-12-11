@@ -5,7 +5,7 @@ import { Pagination } from "../../components/ui/Pagination";
 import { formatMoney } from "../../lib/format";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useAuth } from "../auth/useAuth";
-import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { useWorkspace } from "../workspaces/useWorkspace";
 import { canModify } from "../workspaces/permissions";
 import { SavingGoalContributions } from "./SavingGoalContributions";
 import { SavingGoalForm } from "./SavingGoalForm";

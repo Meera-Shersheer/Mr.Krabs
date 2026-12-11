@@ -1,7 +1,9 @@
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace } from "./useWorkspace";
 import { ApiError } from "../../api/http";
 import { workspaceService } from "./workspaceService";
 import type { CreateWorkspaceDto, UpdateWorkspaceDto } from "./types";
+
+
 
 /**
  * Workspace CRUD actions. The workspace list lives in `WorkspaceContext`.
@@ -44,3 +46,5 @@ export function useWorkspaces() {
 
 	return { create, update, remove };
 }
+
+

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useHub } from "./HubContext";
+import { useHub } from "./useHub";
 import type { HubEvent } from "./hubEvents";
 
 /**

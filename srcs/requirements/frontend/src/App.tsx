@@ -16,7 +16,7 @@ import { TransactionsPage } from "./features/transactions/TransactionsPage";
 import { WorkspacePage } from "./features/workspaces/WorkspacePage";
 import { WorkspaceLayout } from "./features/workspaces/WorkspaceLayout";
 import { WorkspaceSwitcher } from "./features/workspaces/WorkspaceSwitcher";
-import { useWorkspace } from "./features/workspaces/WorkspaceContext";
+import { useWorkspace } from "./features/workspaces/useWorkspace";
 import { ConfirmEmailPage } from "./features/auth/ConfirmEmailPage";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";

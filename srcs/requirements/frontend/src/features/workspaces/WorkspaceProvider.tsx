@@ -1,8 +1,6 @@
 
 import {
-	createContext,
 	useCallback,
-	useContext,
 	useEffect,
 	useRef,
 	useState,
@@ -23,23 +21,10 @@ import { useHubGroup } from "../realtime/useHubGroup";
 import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { workspaceService } from "./workspaceService";
 import type { Workspace } from "./types";
+import { WorkspaceContext } from "./WorkspaceContext";
 
-interface WorkspaceContextValue {
-	workspace: Workspace | null;
-	personalWorkspace: Workspace | null;
-	lastWorkspaceId: number | null;
-	activeWorkspaceId: number | null;
-	workspaces: Workspace[];
-	isLoading: boolean;
-	error: string | null;
-	selectWorkspace: (workspace: Workspace) => void;
-	addWorkspace: (workspace: Workspace) => void;
-	clearLastWorkspace: (workspaceId?: number) => void;
-	refresh: () => Promise<void>;
-}
 
-const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
-
+const EMPTY_WORKSPACES: Workspace[] = [];
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
 	const location = useLocation();
@@ -100,29 +85,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	}, [user]);
 
 	// Load on login. Logout is handled through derived values below.
-		useEffect(() => {
-		    const previousId = previousUserId.current;
-		    const currentId = user?.id ?? null;
+	useEffect(() => {
+	    const previousId = previousUserId.current;
+	    const currentId = user?.id ?? null;
+	
+	    if (previousId !== currentId) {
+	        if (previousId) clearStoredLastWorkspaceId(previousId);
 		
-		    if (previousId !== currentId) {
-		        if (previousId) clearStoredLastWorkspaceId(previousId);
-			
-		        previousUserId.current = currentId;
-			
-		        setStoredLastWorkspace({
-		            userId: currentId,
-		            id: user ? readLastWorkspaceId(user.id) : null,
-		        });
-		    }
+	        previousUserId.current = currentId;
 		
-		    if (!user) return;
-		
-		    const initialRefresh = window.setTimeout(() => {
-		        void refresh();
-		    }, 0);
-		
-		    return () => window.clearTimeout(initialRefresh);
-		}, [user, refresh]);
+	        setStoredLastWorkspace({
+	            userId: currentId,
+	            id: user ? readLastWorkspaceId(user.id) : null,
+	        });
+	    }
+	
+	    if (!user) return;
+	
+	    const initialRefresh = window.setTimeout(() => {
+	        void refresh();
+	    }, 0);
+	
+	    return () => window.clearTimeout(initialRefresh);
+	}, [user, refresh]);
 
 	const workspacePath = location.pathname.match(/^\/workspaces\/([^/]+)/);
 	const hasWorkspacePath = workspacePath !== null;
@@ -139,7 +124,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		parsedRouteWorkspaceId > 0
 			? parsedRouteWorkspaceId
 			: null;
-	const EMPTY_WORKSPACES: Workspace[] = [];
+	
 	// Never expose workspace data to a logged-out user.
 	const visibleWorkspaces = user ? workspaces : EMPTY_WORKSPACES;
 	const visibleIsLoading = user ? isLoading : false;
@@ -255,12 +240,3 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	);
 }
 
-export function useWorkspace() {
-	const context = useContext(WorkspaceContext);
-
-	if (!context) {
-		throw new Error("useWorkspace must be used inside <WorkspaceProvider>");
-	}
-
-	return context;
-}

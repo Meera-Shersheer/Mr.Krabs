@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "../auth/useAuth";
 import { usePaginationState } from "../../lib/usePagination";
@@ -6,28 +6,9 @@ import { NOTIFICATION_EVENTS } from "../realtime/hubEvents";
 import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { notificationService } from "./notificationService";
 import type { Notification, NotificationPage } from "./types";
+import { NotificationsContext } from "./NotificationsContext";
 
 const POLL_INTERVAL_MS = 45_000;
-
-interface NotificationsContextValue {
-	notifications: Notification[];
-	bellNotifications: Notification[];
-	result: NotificationPage | null;
-	page: number;
-	setPage: (page: number) => void;
-	pageSize: number;
-	changePageSize: (pageSize: number) => void;
-	unreadCount: number;
-	isLoading: boolean;
-	error: string | null;
-	refresh: () => Promise<void>;
-	markRead: (notification: Notification, isRead: boolean) => Promise<void>;
-	remove: (notification: Notification) => Promise<void>;
-	markAllRead: () => Promise<void>;
-	removeAll: () => Promise<void>;
-}
-
-const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
 function toErrorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "Something went wrong";
@@ -208,12 +189,4 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 			{children}
 		</NotificationsContext.Provider>
 	);
-}
-
-export function useNotifications() {
-	const context = useContext(NotificationsContext);
-	if (!context) {
-		throw new Error("useNotifications must be used inside <NotificationsProvider>");
-	}
-	return context;
 }

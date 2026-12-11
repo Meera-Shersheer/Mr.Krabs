@@ -5,8 +5,6 @@ import {
 } from "@microsoft/signalr";
 import type { HubConnection } from "@microsoft/signalr";
 import {
-	createContext,
-	useContext,
 	useEffect,
 	useRef,
 	useState,
@@ -14,22 +12,9 @@ import {
 import type { ReactNode } from "react";
 import { useAuth } from "../auth/useAuth";
 import { tokenStorage } from "../auth/tokenStorage";
+import { HubContext } from "./HubContext";
+import type { HubStatus } from "./HubContext";
 
-export type HubStatus =
-	| "connecting"
-	| "connected"
-	| "reconnecting"
-	| "disconnected";
-
-interface HubContextValue {
-	/** The single shared connection. Handlers survive reconnects. */
-	connection: HubConnection;
-	status: HubStatus;
-	/** Bumped after a successful reconnect: group membership must be restored. */
-	generation: number;
-}
-
-const HubContext = createContext<HubContextValue | null>(null);
 
 // In Docker the hub is same-origin behind nginx; in dev it points at the API.
 const HUB_URL = import.meta.env.VITE_HUB_URL ?? "/hubs/financial-tracker";
@@ -142,12 +127,4 @@ export function HubProvider({ children }: { children: ReactNode }) {
 			{children}
 		</HubContext.Provider>
 	);
-}
-
-export function useHub(): HubContextValue {
-	const context = useContext(HubContext);
-	if (!context) {
-		throw new Error("useHub must be used inside <HubProvider>");
-	}
-	return context;
 }

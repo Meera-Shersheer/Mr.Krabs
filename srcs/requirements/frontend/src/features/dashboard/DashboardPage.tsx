@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
-import { useWorkspace } from "../workspaces/WorkspaceContext";
+import { useWorkspace } from "../workspaces/useWorkspace";
 import { dashboardService } from "./dashboardService";
 import {
 	ExpensesByCategoryChart,

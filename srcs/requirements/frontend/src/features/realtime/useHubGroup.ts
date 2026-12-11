@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useHub } from "./HubContext";
+import { useHub } from "./useHub";
 
 /**
  * Joins the SignalR group of the active workspace (and leaves the previous

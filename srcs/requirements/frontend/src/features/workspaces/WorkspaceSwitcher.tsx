@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace } from "./useWorkspace";
 import { useWorkspaces } from "./useWorkspaces";
 import { WorkspaceForm } from "./WorkspaceForm";
 import type { CreateWorkspaceDto } from "./types";
