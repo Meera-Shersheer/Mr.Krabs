@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+
+import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { Pagination } from "../../components/ui/Pagination";
 import { formatMoney } from "../../lib/format";
@@ -32,13 +33,34 @@ const DEFAULT_FILTERS: SavingGoalSearchFilters = {
 };
 
 export function SavingGoalsPage() {
-	const { user } = useAuth();
 	const { workspace } = useWorkspace();
-	const workspaceId = workspace?.id ?? null;
+
+	if (!workspace) {
+		return <p>Select a workspace to manage its saving goals.</p>;
+	}
+
+	return (
+		<SavingGoalsPageContent
+			key={workspace.id}
+			workspace={workspace}
+		/>
+	);
+}
+
+type SavingGoalsPageContentProps = {
+	workspace: NonNullable<ReturnType<typeof useWorkspace>["workspace"]>;
+};
+
+function SavingGoalsPageContent({ workspace }: SavingGoalsPageContentProps) {
+	const { user } = useAuth();
+	const workspaceId = workspace.id;
+
 	const { page, setPage, pageSize, changePageSize, resetPage } =
 		usePaginationState();
+
 	const [filters, setFilters] =
 		useState<SavingGoalSearchFilters>(DEFAULT_FILTERS);
+
 	const { goals, result, isLoading, error, refresh, create, update, remove } =
 		useSavingGoals(workspaceId, filters, page, pageSize);
 
@@ -47,18 +69,6 @@ export function SavingGoalsPage() {
 	const [actionError, setActionError] = useState<string | null>(null);
 
 	usePageClamp(result, page, setPage);
-
-	// Editing/expanded state and filters belong to the old workspace.
-	useEffect(() => {
-		setEditing(null);
-		setSelectedId(null);
-		setFilters(DEFAULT_FILTERS);
-		resetPage();
-	}, [workspaceId, resetPage]);
-
-	if (!workspace) {
-		return <p>Select a workspace to manage its saving goals.</p>;
-	}
 
 	const selectedGoal = goals.find((goal) => goal.id === selectedId) ?? null;
 
@@ -74,7 +84,12 @@ export function SavingGoalsPage() {
 
 	const handleUpdate = async (dto: CreateSavingGoalDto) => {
 		if (!editing) return;
-		await update(editing.id, { ...dto, rowVersion: editing.rowVersion });
+
+		await update(editing.id, {
+			...dto,
+			rowVersion: editing.rowVersion,
+		});
+
 		setEditing(null);
 	};
 
@@ -82,10 +97,15 @@ export function SavingGoalsPage() {
 		if (!window.confirm(`Delete saving goal "${goal.name}" and its contributions?`)) {
 			return;
 		}
+
 		setActionError(null);
+
 		try {
 			await remove(goal.id, goal.rowVersion);
-			if (selectedId === goal.id) setSelectedId(null);
+
+			if (selectedId === goal.id) {
+				setSelectedId(null);
+			}
 		} catch (e) {
 			setActionError(getFriendlyErrorMessage(e));
 		}
@@ -96,6 +116,7 @@ export function SavingGoalsPage() {
 			<h2>Saving goals — {workspace.name}</h2>
 
 			<h3>{editing ? "Edit saving goal" : "Add saving goal"}</h3>
+
 			{editing ? (
 				<SavingGoalForm
 					key={editing.id}
@@ -109,7 +130,6 @@ export function SavingGoalsPage() {
 			)}
 
 			<SavingGoalSearchForm
-				key={workspaceId}
 				initialFilters={DEFAULT_FILTERS}
 				onApply={handleApply}
 				onReset={handleReset}
@@ -117,9 +137,21 @@ export function SavingGoalsPage() {
 			/>
 
 			<h3>Saving goals{result ? ` (${result.total})` : ""}</h3>
+
 			{isLoading && <p>Loading...</p>}
-			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
-			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
+
+			{error && (
+				<p role="alert" style={{ color: "red" }}>
+					{error}
+				</p>
+			)}
+
+			{actionError && (
+				<p role="alert" style={{ color: "red" }}>
+					{actionError}
+				</p>
+			)}
+
 			{!isLoading && result && result.items.length === 0 && (
 				<p>No saving goals match these filters.</p>
 			)}
@@ -135,34 +167,44 @@ export function SavingGoalsPage() {
 										Math.round((goal.savedAmount / goal.targetAmount) * 100)
 									)
 								: 0;
+
 					return (
 						<li key={goal.id}>
 							<strong>{goal.name}</strong> — {formatMoney(goal.savedAmount)} /{" "}
 							{formatMoney(goal.targetAmount)} ({progress}%)
+
 							{goal.remainingAmount != null && (
 								<> — remaining {formatMoney(goal.remainingAmount)}</>
 							)}
+
 							{goal.status && (
 								<>
 									{" "}
 									— {goal.status === "completed" ? "Completed" : "Active"}
 								</>
 							)}
+
 							{canModify(goal, user, workspace) && (
 								<>
 									<button type="button" onClick={() => setEditing(goal)}>
 										Edit
 									</button>
+
 									<button type="button" onClick={() => handleDelete(goal)}>
 										Delete
 									</button>
 								</>
 							)}
+
 							<button
 								type="button"
-								onClick={() => setSelectedId(selectedId === goal.id ? null : goal.id)}
+								onClick={() =>
+									setSelectedId(selectedId === goal.id ? null : goal.id)
+								}
 							>
-								{selectedId === goal.id ? "Hide contributions" : "Contributions"}
+								{selectedId === goal.id
+									? "Hide contributions"
+									: "Contributions"}
 							</button>
 						</li>
 					);

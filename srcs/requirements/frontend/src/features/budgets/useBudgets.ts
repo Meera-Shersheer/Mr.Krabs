@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
@@ -15,6 +16,13 @@ import type {
 	UpdateBudgetDto,
 	BudgetSearchFilters,
 } from "./types";
+
+type BudgetLoadState = {
+	key: string;
+	result: PaginatedResult<Budget> | null;
+	isLoading: boolean;
+	error: string | null;
+};
 
 /** Budgets of the active workspace, filtered and paged by the backend. */
 export function useBudgets(
@@ -40,45 +48,49 @@ export function useBudgets(
 		direction,
 	} = filters;
 
-	const [result, setResult] = useState<PaginatedResult<Budget> | null>(null);
-	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [loadState, setLoadState] = useState<BudgetLoadState | null>(null);
 
-	const refresh = useCallback(async () => {
-		if (workspaceId == null) {
-			setResult(null);
-			setIsLoading(false);
-			setError(null);
-			return;
-		}
-		setIsLoading(true);
-		setError(null);
-		try {
-			setResult(
-				await budgetService.search(workspaceId, {
-					q,
-					categoryId,
-					month,
-					startMonth,
-					endMonth,
-					minLimit,
-					maxLimit,
-					minSpent,
-					maxSpent,
-					minRemainingAmount,
-					maxRemainingAmount,
-					status,
-					sort,
-					direction,
-					page,
-					pageSize,
-				})
-			);
-		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		} finally {
-			setIsLoading(false);
-		}
+	const requestKey = JSON.stringify([
+		workspaceId,
+		q,
+		categoryId,
+		month,
+		startMonth,
+		endMonth,
+		minLimit,
+		maxLimit,
+		minSpent,
+		maxSpent,
+		minRemainingAmount,
+		maxRemainingAmount,
+		status,
+		sort,
+		direction,
+		page,
+		pageSize,
+	]);
+
+	const fetchBudgets = useCallback(async () => {
+		if (workspaceId == null) return null;
+
+		return budgetService.search(workspaceId, {
+			q,
+			categoryId,
+			month,
+			startMonth,
+			endMonth,
+			minLimit,
+			maxLimit,
+			minSpent,
+			maxSpent,
+			minRemainingAmount,
+			maxRemainingAmount,
+			status,
+			sort,
+			direction,
+			page,
+			pageSize,
+		});
 	}, [
 		workspaceId,
 		q,
@@ -99,9 +111,83 @@ export function useBudgets(
 		pageSize,
 	]);
 
+	const refresh = useCallback(async () => {
+		if (workspaceId == null) {
+			setLoadState({
+				key: requestKey,
+				result: null,
+				isLoading: false,
+				error: null,
+			});
+			return;
+		}
+
+		setLoadState((previous) => ({
+			key: requestKey,
+			result: previous?.key === requestKey ? previous.result : null,
+			isLoading: true,
+			error: null,
+		}));
+
+		try {
+			const result = await fetchBudgets();
+
+			setLoadState({
+				key: requestKey,
+				result,
+				isLoading: false,
+				error: null,
+			});
+		} catch (e) {
+			setLoadState((previous) => ({
+				key: requestKey,
+				result: previous?.key === requestKey ? previous.result : null,
+				isLoading: false,
+				error: getFriendlyErrorMessage(e),
+			}));
+		}
+	}, [workspaceId, requestKey, fetchBudgets]);
+
 	useEffect(() => {
-		refresh();
-	}, [refresh]);
+		if (workspaceId == null) return;
+
+		let cancelled = false;
+
+		fetchBudgets()
+			.then((result) => {
+				if (cancelled) return;
+
+				setLoadState({
+					key: requestKey,
+					result,
+					isLoading: false,
+					error: null,
+				});
+			})
+			.catch((e: unknown) => {
+				if (cancelled) return;
+
+				setLoadState((previous) => ({
+					key: requestKey,
+					result:
+						previous?.key === requestKey ? previous.result : null,
+					isLoading: false,
+					error: getFriendlyErrorMessage(e),
+				}));
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [workspaceId, requestKey, fetchBudgets]);
+
+	const currentState =
+		loadState?.key === requestKey ? loadState : null;
+
+	const result = currentState?.result ?? null;
+	const isLoading =
+		workspaceId != null && (currentState?.isLoading ?? true);
+	const error = currentState?.error ?? null;
 
 	// Spending comes from transactions, and category names come from categories.
 	useRealtimeRefresh(
@@ -112,6 +198,7 @@ export function useBudgets(
 
 	const create = async (dto: CreateBudgetDto) => {
 		if (workspaceId == null) return;
+
 		try {
 			await budgetService.create(workspaceId, dto);
 			await refresh();
@@ -123,6 +210,7 @@ export function useBudgets(
 
 	const update = async (id: number, dto: UpdateBudgetDto) => {
 		if (workspaceId == null) return;
+
 		try {
 			await budgetService.update(workspaceId, id, dto);
 			await refresh();
@@ -134,7 +222,15 @@ export function useBudgets(
 
 	const remove = async (id: number, rowVersion: string) => {
 		if (workspaceId == null) return;
-		setError(null);
+
+		setLoadState((previous) => ({
+			key: requestKey,
+			result: previous?.key === requestKey ? previous.result : null,
+			isLoading:
+				previous?.key === requestKey ? previous.isLoading : false,
+			error: null,
+		}));
+
 		try {
 			await budgetService.remove(workspaceId, id, rowVersion);
 			await refresh();

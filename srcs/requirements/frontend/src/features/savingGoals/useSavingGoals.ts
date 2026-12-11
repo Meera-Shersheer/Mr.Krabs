@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
@@ -39,45 +40,52 @@ export function useSavingGoals(
 		direction,
 	} = filters;
 
-	const [result, setResult] = useState<PaginatedResult<SavingGoal> | null>(
-		null
-	);
-	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const requestKey = JSON.stringify({
+		workspaceId,
+		q,
+		status,
+		minTargetAmount,
+		maxTargetAmount,
+		minSavedAmount,
+		maxSavedAmount,
+		minRemainingAmount,
+		maxRemainingAmount,
+		minCompletionPercentage,
+		maxCompletionPercentage,
+		sort,
+		direction,
+		page,
+		pageSize,
+	});
 
-	const refresh = useCallback(async () => {
+	const [loadState, setLoadState] = useState<{
+		key: string;
+		result: PaginatedResult<SavingGoal> | null;
+		error: string | null;
+		isLoading: boolean;
+	} | null>(null);
+
+	const fetchGoals = useCallback(() => {
 		if (workspaceId == null) {
-			setResult(null);
-			setIsLoading(false);
-			setError(null);
-			return;
+			return Promise.resolve(null);
 		}
-		setIsLoading(true);
-		setError(null);
-		try {
-			setResult(
-				await savingGoalService.search(workspaceId, {
-					q,
-					status,
-					minTargetAmount,
-					maxTargetAmount,
-					minSavedAmount,
-					maxSavedAmount,
-					minRemainingAmount,
-					maxRemainingAmount,
-					minCompletionPercentage,
-					maxCompletionPercentage,
-					sort,
-					direction,
-					page,
-					pageSize,
-				})
-			);
-		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		} finally {
-			setIsLoading(false);
-		}
+
+		return savingGoalService.search(workspaceId, {
+			q,
+			status,
+			minTargetAmount,
+			maxTargetAmount,
+			minSavedAmount,
+			maxSavedAmount,
+			minRemainingAmount,
+			maxRemainingAmount,
+			minCompletionPercentage,
+			maxCompletionPercentage,
+			sort,
+			direction,
+			page,
+			pageSize,
+		});
 	}, [
 		workspaceId,
 		q,
@@ -97,8 +105,81 @@ export function useSavingGoals(
 	]);
 
 	useEffect(() => {
-		refresh();
-	}, [refresh]);
+		if (workspaceId == null) return;
+
+		let cancelled = false;
+
+		fetchGoals()
+			.then((data) => {
+				if (!cancelled) {
+					setLoadState({
+						key: requestKey,
+						result: data,
+						error: null,
+						isLoading: false,
+					});
+				}
+			})
+			.catch((e) => {
+				if (!cancelled) {
+					setLoadState({
+						key: requestKey,
+						result: null,
+						error: getFriendlyErrorMessage(e),
+						isLoading: false,
+					});
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [fetchGoals, requestKey, workspaceId]);
+
+	const refresh = useCallback(async () => {
+		if (workspaceId == null) {
+			setLoadState({
+				key: requestKey,
+				result: null,
+				error: null,
+				isLoading: false,
+			});
+			return;
+		}
+
+		setLoadState({
+			key: requestKey,
+			result: null,
+			error: null,
+			isLoading: true,
+		});
+
+		try {
+			const data = await fetchGoals();
+
+			setLoadState({
+				key: requestKey,
+				result: data,
+				error: null,
+				isLoading: false,
+			});
+		} catch (e) {
+			setLoadState({
+				key: requestKey,
+				result: null,
+				error: getFriendlyErrorMessage(e),
+				isLoading: false,
+			});
+		}
+	}, [workspaceId, requestKey, fetchGoals]);
+
+	const currentState =
+		loadState?.key === requestKey ? loadState : null;
+
+	const result = workspaceId == null ? null : currentState?.result ?? null;
+	const error = currentState?.error ?? null;
+	const isLoading =
+		workspaceId != null && (!currentState || currentState.isLoading);
 
 	// Contributions change SavedAmount, which drives the calculated filters.
 	useRealtimeRefresh(
@@ -109,6 +190,7 @@ export function useSavingGoals(
 
 	const create = async (dto: CreateSavingGoalDto) => {
 		if (workspaceId == null) return;
+
 		try {
 			await savingGoalService.create(workspaceId, dto);
 			await refresh();
@@ -120,6 +202,7 @@ export function useSavingGoals(
 
 	const update = async (id: number, dto: UpdateSavingGoalDto) => {
 		if (workspaceId == null) return;
+
 		try {
 			await savingGoalService.update(workspaceId, id, dto);
 			await refresh();
@@ -131,7 +214,7 @@ export function useSavingGoals(
 
 	const remove = async (id: number, rowVersion: string) => {
 		if (workspaceId == null) return;
-		setError(null);
+
 		try {
 			await savingGoalService.remove(workspaceId, id, rowVersion);
 			await refresh();
@@ -158,32 +241,101 @@ export function useSavingGoalContributions(
 	workspaceId: number | null,
 	goalId: number | null
 ) {
-	const [contributions, setContributions] = useState<SavingGoalContribution[]>([]);
-	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const requestKey = `${workspaceId}:${goalId}`;
 
-	const refresh = useCallback(async () => {
+	const [loadState, setLoadState] = useState<{
+		key: string;
+		contributions: SavingGoalContribution[];
+		error: string | null;
+		isLoading: boolean;
+	} | null>(null);
+
+	const fetchContributions = useCallback(() => {
 		if (workspaceId == null || goalId == null) {
-			setContributions([]);
-			setIsLoading(false);
-			return;
+			return Promise.resolve([]);
 		}
-		setIsLoading(true);
-		setError(null);
-		try {
-			setContributions(
-				await savingGoalService.getContributions(workspaceId, goalId)
-			);
-		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		} finally {
-			setIsLoading(false);
-		}
+
+		return savingGoalService.getContributions(workspaceId, goalId);
 	}, [workspaceId, goalId]);
 
 	useEffect(() => {
-		refresh();
-	}, [refresh]);
+		if (workspaceId == null || goalId == null) return;
+
+		let cancelled = false;
+
+		fetchContributions()
+			.then((data) => {
+				if (!cancelled) {
+					setLoadState({
+						key: requestKey,
+						contributions: data,
+						error: null,
+						isLoading: false,
+					});
+				}
+			})
+			.catch((e) => {
+				if (!cancelled) {
+					setLoadState({
+						key: requestKey,
+						contributions: [],
+						error: getFriendlyErrorMessage(e),
+						isLoading: false,
+					});
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [fetchContributions, requestKey, workspaceId, goalId]);
+
+	const refresh = useCallback(async () => {
+		if (workspaceId == null || goalId == null) {
+			setLoadState({
+				key: requestKey,
+				contributions: [],
+				error: null,
+				isLoading: false,
+			});
+			return;
+		}
+
+		setLoadState({
+			key: requestKey,
+			contributions: [],
+			error: null,
+			isLoading: true,
+		});
+
+		try {
+			const data = await fetchContributions();
+
+			setLoadState({
+				key: requestKey,
+				contributions: data,
+				error: null,
+				isLoading: false,
+			});
+		} catch (e) {
+			setLoadState({
+				key: requestKey,
+				contributions: [],
+				error: getFriendlyErrorMessage(e),
+				isLoading: false,
+			});
+		}
+	}, [workspaceId, goalId, requestKey, fetchContributions]);
+
+	const currentState =
+		loadState?.key === requestKey ? loadState : null;
+
+	const contributions = currentState?.contributions ?? [];
+	const error = currentState?.error ?? null;
+	const isLoading =
+		workspaceId != null &&
+		goalId != null &&
+		(!currentState || currentState.isLoading);
 
 	useRealtimeRefresh(SAVING_GOAL_CONTRIBUTION_EVENTS, refresh, {
 		enabled: workspaceId != null && goalId != null,
@@ -191,6 +343,7 @@ export function useSavingGoalContributions(
 
 	const add = async (dto: ContributeToSavingGoalDto) => {
 		if (workspaceId == null || goalId == null) return;
+
 		try {
 			await savingGoalService.addContribution(workspaceId, goalId, dto);
 			await refresh();
@@ -202,7 +355,7 @@ export function useSavingGoalContributions(
 
 	const remove = async (contributionId: number) => {
 		if (workspaceId == null || goalId == null) return;
-		setError(null);
+
 		try {
 			await savingGoalService.removeContribution(
 				workspaceId,
