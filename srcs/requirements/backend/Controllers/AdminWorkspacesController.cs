@@ -20,13 +20,15 @@ public class AdminWorkspacesController : ControllerBase
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IHubContext<FinancialTrackerHub> _hubContext;
+    private readonly IConfiguration _configuration;
 
     public AdminWorkspacesController(AppDbContext context, UserManager<ApplicationUser> userManager,
-        IHubContext<FinancialTrackerHub> hubContext)
+        IHubContext<FinancialTrackerHub> hubContext, IConfiguration configuration)
     {
         _context = context;
         _userManager = userManager;
         _hubContext = hubContext;
+        _configuration = configuration;
     }
 
     [HttpGet]
@@ -55,6 +57,30 @@ public class AdminWorkspacesController : ControllerBase
 
         Response.Headers.CacheControl = "no-store";
         return Ok(workspace);
+    }
+
+    [Authorize]
+    [HttpGet("ownership-settings")]
+    [ProducesResponseType<AdminWorkspaceOwnershipSettingsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> GetOwnershipSettings(
+        CancellationToken cancellationToken)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        if (!await AdminAccountQueries.SelectActiveAdminUserIds(_context)
+            .AnyAsync(userId => userId == currentUser.Id, cancellationToken))
+            return Forbid();
+
+        var settings = _configuration.GetSection("WorkspaceOwnership");
+        var enabled = settings.GetValue("Enabled", false);
+        var inactivityDays = settings.GetValue("InactivityDays", 90);
+
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new AdminWorkspaceOwnershipSettingsDto(enabled, inactivityDays));
     }
 
     [Authorize]
