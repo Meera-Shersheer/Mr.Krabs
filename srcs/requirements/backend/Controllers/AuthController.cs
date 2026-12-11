@@ -14,6 +14,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
+using System.Security.Cryptography;
+using System.Text.Encodings.Web;
+
 namespace backend.Controllers;
 
 
@@ -28,14 +31,28 @@ public partial class AuthController : ControllerBase
 	private readonly IDataProtector _refreshCookieProtector;
 	private readonly TokenLifetimeOptions _tokenLifetimes;
 	private readonly IConfiguration _config;
+	private readonly IWebHostEnvironment _environment;
+	private readonly IEmailSender _emailSender;
+	private readonly ILogger<AuthController> _logger;
 
-	public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config)
+	public AuthController(
+		UserManager<ApplicationUser> userManager,
+		AppDbContext db,
+		IDataProtectionProvider dataProtection,
+		IOptions<TokenLifetimeOptions> tokenLifetimeOptions,
+		IConfiguration config,
+		IWebHostEnvironment environment,
+		IEmailSender emailSender,
+		ILogger<AuthController> logger)
 	{
 		_userManager = userManager;
 		_db = db;
 		_refreshCookieProtector = dataProtection.CreateProtector("FinancialTracker.RefreshCookie.v1");
 		_tokenLifetimes = tokenLifetimeOptions.Value;
 		_config = config;
+		_environment = environment;
+		_emailSender = emailSender;
+		_logger = logger;
 	}
 
 	// Public signup assigns the default User role. Admin access is granted separately.
@@ -45,21 +62,143 @@ public partial class AuthController : ControllerBase
 		// CreateUserDto validates the email format before the action runs.
 		var newUser = new ApplicationUser
 		{
-			UserName = request.Email, // TODO: for now change later
+			FullName = request.FullName.Trim(),
+			UserName = request.Email, // TODO: Decide whether usernames should be separate from email.
 			Email = request.Email
 		};
-		// The passwords have to have at least 6 characters,
-		//  one character has to be in lowercase,
-		// one has to be in uppercase,
-		// and there has to be one non-digit character.
-		var result = await _userManager.CreateAsync(newUser, request.Password);
-		if (result.Succeeded)
+		// Identity requires at least eight characters, with lowercase, uppercase, a digit, and a symbol.
+		// Save the user and default role together so a failed role assignment rolls back signup.
+		await using (var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted))
 		{
+			var personalWorkspace = new Workspace
+			{
+				Name = "My workspace",
+				Type = WorkspaceType.Personal
+			};
+
+			var workspaceMember = new WorkspaceMember
+			{
+				UserId = newUser.Id,
+				Workspace = personalWorkspace,
+				Role = WorkspaceRole.Owner
+			};
+
+			_db.Workspaces.Add(personalWorkspace);
+			_db.WorkspaceMembers.Add(workspaceMember);
+			// keep for now but change later to a database transaction so all the three models are saved together or fail together
+			await _db.SaveChangesAsync();
 			// in the dto we communicate with json so the return statment should be formated as json
-			return Ok(new { message = "Created successfully" });
 			// this statement was causing the issue
 			// Unexpected token 'C', "Created su"... is not valid JSON
 			// return Ok("Created successfully!");
+			var result = await _userManager.CreateAsync(newUser, request.Password);
+			if (!result.Succeeded)
+			{
+				return IdentityValidationError("registration", result);
+			}
+
+			var roleResult = await _userManager.AddToRoleAsync(newUser, "User");
+			if (!roleResult.Succeeded)
+			{
+				return IdentityFailure("assign default role", roleResult);
+			}
+
+			await transaction.CommitAsync(HttpContext.RequestAborted);
+		}
+
+		// Send email after the commit so a delivery failure can be retried through resend-confirmation.
+		if (!await SendConfirmationEmailAsync(newUser))
+		{
+			return StatusCode(503, new
+			{
+				message = "The account was created, but the confirmation email could not be sent. Request another confirmation email and try again."
+			});
+		}
+
+		return Ok(new { message = "Account created. Check your email to confirm your account." });
+	}
+
+	[HttpPost("resend-confirmation")]
+	public async Task<IActionResult> ResendConfirmation([FromBody] ResendConfirmationDto request)
+	{
+		var user = await _userManager.FindByEmailAsync(request.Email);
+		if (user != null && !user.EmailConfirmed && !await SendConfirmationEmailAsync(user))
+		{
+			return StatusCode(503, new { message = "Email delivery is temporarily unavailable. Try again later." });
+		}
+
+		return Ok(new
+		{
+			message = "If an account exists and needs confirmation, a confirmation email has been sent."
+		});
+	}
+
+	[HttpPost("forgot-password")]
+	public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto request)
+	{
+		var user = await _userManager.FindByEmailAsync(request.Email);
+		if (user != null && user.EmailConfirmed && user.Email != null)
+		{
+			await SendPasswordResetEmailAsync(user);
+		}
+
+		return Ok(new
+		{
+			message = "If an account exists and is eligible for a password reset, a reset email has been sent."
+		});
+	}
+
+	[HttpPost("reset-password")]
+	public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto request) =>
+		await ResetUserPasswordAsync(await _userManager.FindByEmailAsync(request.Email), request.Token, request.NewPassword);
+
+	private async Task<IActionResult> ResetUserPasswordAsync(ApplicationUser? user, string encodedToken, string newPassword)
+	{
+		string token;
+		try
+		{
+			token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken));
+		}
+		catch (FormatException)
+		{
+			return BadRequest(new { message = "Invalid or expired password reset token." });
+		}
+
+		if (user == null)
+		{
+			return BadRequest(new { message = "Invalid or expired password reset token." });
+		}
+
+		// Identity saves revocation with the new password only after validating the reset.
+		ClearRefreshCredential(user);
+
+		var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
+		if (!result.Succeeded)
+		{
+			if (result.Errors.Any(error => error.Code == "InvalidToken"))
+			{
+				return BadRequest(new { message = "Invalid or expired password reset token." });
+			}
+
+			return result.Errors.All(error => error.Code.StartsWith("Password", StringComparison.Ordinal))
+				? IdentityValidationError(nameof(ResetPasswordDto.NewPassword), result)
+				: IdentityFailure("reset password", result);
+		}
+
+		return Ok(new { message = "Password reset successfully. Please log in with your new password." });
+	}
+
+	[HttpPost("confirm-email")]
+	public async Task<IActionResult> ConfirmEmail([FromBody] ConfirmEmailDto request)
+	{
+		string token;
+		try
+		{
+			token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
+		}
+		catch (FormatException)
+		{
+			return BadRequest(new { message = "Invalid or expired confirmation token." });
 		}
 
 		var user = await _userManager.FindByIdAsync(request.UserId);
@@ -355,6 +494,83 @@ public partial class AuthController : ControllerBase
 
 		return new JwtSecurityTokenHandler().WriteToken(token);
 	}
+
+	private static byte[] HashRefreshToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+	private static bool MatchesRefreshCredential(ApplicationUser user, byte[] tokenHash)
+	{
+		Span<byte> storedHash = stackalloc byte[32];
+		return user.RefreshToken is { Length: 64 } hash &&
+			Convert.FromHexString(hash, storedHash, out _, out var bytesWritten) == System.Buffers.OperationStatus.Done &&
+			bytesWritten == storedHash.Length &&
+			CryptographicOperations.FixedTimeEquals(storedHash, tokenHash);
+	}
+
+	private static void ClearRefreshCredential(ApplicationUser user)
+	{
+		user.RefreshToken = null;
+		user.RefreshTokenExpiryTime = DateTime.UtcNow;
+	}
+
+	private static bool IsConcurrencyFailure(IdentityResult result) =>
+		result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+
+	private async Task<bool> ReloadUserAsync(ApplicationUser user)
+	{
+		var entry = _db.Entry(user);
+		await entry.ReloadAsync(HttpContext.RequestAborted);
+		return entry.State != EntityState.Detached;
+	}
+
+	private IActionResult InvalidCredentials() =>
+		Unauthorized(new { message = "Invalid credentials." });
+
+	private IActionResult InvalidSession() =>
+		Unauthorized(new { message = "Invalid or expired session. Please log in again." });
+
+	private IActionResult IdentityValidationError(string field, IdentityResult result) =>
+		ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+		{
+			[field] = result.Errors.Select(error => error.Description).ToArray()
+		}));
+
+	private IActionResult IdentityFailure(string operation, IdentityResult result)
+	{
+		_logger.LogError("Identity failed to {Operation}. Error codes: {ErrorCodes}",
+			operation, string.Join(", ", result.Errors.Select(error => error.Code)));
+		return Problem(statusCode: 500, title: "The authentication operation could not be completed.");
+	}
+
+
+	private string GenerateEnrollmentToken(ApplicationUser user)
+	{
+	    var jwtSettings = _config.GetSection("Jwt");
+	    var key = new SymmetricSecurityKey(
+	        Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
+
+	    var claims = new List<Claim>
+	    {
+	        new(JwtRegisteredClaimNames.Sub, user.Id),
+	        new("purpose", "two-factor-enrollment")
+	    };
+
+	    var token = new JwtSecurityToken(
+	        issuer: jwtSettings["Issuer"],
+	        audience: "two-factor-enrollment",
+	        claims: claims,
+	        expires: DateTime.UtcNow.AddMinutes(_tokenLifetimes.TwoFactorEnrollmentTokenValidityInMinutes),
+	        signingCredentials: new SigningCredentials(
+	            key, SecurityAlgorithms.HmacSha256));
+
+	    return new JwtSecurityTokenHandler().WriteToken(token);
+	}
+
+	private IActionResult RequireTwoFactorSetup(ApplicationUser user)
+	{
+	    return Accepted(new TwoFactorSetupRequiredResponse(
+	        RequiresTwoFactorSetup: true,
+	        EnrollmentToken: GenerateEnrollmentToken(user),
+	        Email: user.Email!));
+	}
+
 }
-
-

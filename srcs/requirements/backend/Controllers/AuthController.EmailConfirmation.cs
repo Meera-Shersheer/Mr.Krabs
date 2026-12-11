@@ -3,7 +3,7 @@ using backend.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 
-namespace fintracker.API.Controllers;
+namespace backend.Controllers;
 
 public partial class AuthController
 {

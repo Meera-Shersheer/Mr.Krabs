@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace fintracker.API.Controllers;
+namespace backend.Controllers;
 
 public partial class AuthController
 {

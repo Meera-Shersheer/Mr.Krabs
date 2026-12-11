@@ -4,7 +4,7 @@ using backend.Dtos;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 
-namespace fintracker.API.Controllers;
+namespace backend.Controllers;
 
 public partial class AuthController
 {

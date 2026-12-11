@@ -12,7 +12,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
-namespace fintracker.API.Controllers;
+namespace backend.Controllers;
 
 public partial class AuthController
 {
