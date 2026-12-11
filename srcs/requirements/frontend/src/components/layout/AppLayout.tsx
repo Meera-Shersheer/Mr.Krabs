@@ -45,26 +45,32 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 	];
 
 	return (
-		<div>
-			{header}
-
-			<nav style={{ margin: "1rem 0", paddingBottom: "0.5rem", borderBottom: "1px solid #ddd" }}>
-				{navItems.map((item) => (
-					<NavLink
-						key={item.to}
-						to={item.to}
-						end={item.end}
-						style={({ isActive }) => ({
-							marginRight: "1rem",
-							fontWeight: isActive ? "bold" : "normal",
-						})}
-					>
-						{item.label}
-					</NavLink>
-				))}
-			</nav>
-			<Header />
-			<main>{children ?? <Outlet />}</main>
-		</div>
+	    <div>
+	        {header ?? <Header />}
+	
+	        <nav
+	            style={{
+	                margin: "1rem 0",
+	                paddingBottom: "0.5rem",
+	                borderBottom: "1px solid #ddd",
+	            }}
+	        >
+	            {navItems.map((item) => (
+	                <NavLink
+	                    key={item.to}
+	                    to={item.to}
+	                    end={item.end}
+	                    style={({ isActive }) => ({
+	                        marginRight: "1rem",
+	                        fontWeight: isActive ? "bold" : "normal",
+	                    })}
+	                >
+	                    {item.label}
+	                </NavLink>
+	            ))}
+	        </nav>
+			
+	        <main>{children ?? <Outlet />}</main>
+	    </div>
 	);
 }

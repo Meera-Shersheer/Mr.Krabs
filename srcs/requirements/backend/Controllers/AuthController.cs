@@ -70,6 +70,18 @@ public partial class AuthController : ControllerBase
 		// Save the user and default role together so a failed role assignment rolls back signup.
 		await using (var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted))
 		{
+
+			// in the dto we communicate with json so the return statment should be formated as json
+			// this statement was causing the issue
+			// Unexpected token 'C', "Created su"... is not valid JSON
+			// return Ok("Created successfully!");
+			var result = await _userManager.CreateAsync(newUser, request.Password);
+			if (!result.Succeeded)
+			{
+				return IdentityValidationError("registration", result);
+			}
+
+
 			var personalWorkspace = new Workspace
 			{
 				Name = "My workspace",
@@ -86,16 +98,8 @@ public partial class AuthController : ControllerBase
 			_db.Workspaces.Add(personalWorkspace);
 			_db.WorkspaceMembers.Add(workspaceMember);
 			// keep for now but change later to a database transaction so all the three models are saved together or fail together
-			await _db.SaveChangesAsync();
-			// in the dto we communicate with json so the return statment should be formated as json
-			// this statement was causing the issue
-			// Unexpected token 'C', "Created su"... is not valid JSON
-			// return Ok("Created successfully!");
-			var result = await _userManager.CreateAsync(newUser, request.Password);
-			if (!result.Succeeded)
-			{
-				return IdentityValidationError("registration", result);
-			}
+			await _db.SaveChangesAsync(HttpContext.RequestAborted);
+
 
 			var roleResult = await _userManager.AddToRoleAsync(newUser, "User");
 			if (!roleResult.Succeeded)
