@@ -67,6 +67,7 @@ export function SignUpPage() {
 
     try {
       const message = await register({
+        fullName: fullName.trim(),
         email: email.trim(),
         password,
       });
@@ -92,7 +93,7 @@ export function SignUpPage() {
           setError(err.message);
         }
       } else {
-        setError( err instanceof Error ? err.message : "Something went wrong." );
+        setError(getFriendlyErrorMessage(err));
       }
     } finally {
       setIsSaving(false);
@@ -155,6 +156,17 @@ export function SignUpPage() {
     <>
       <form onSubmit={handleSubmit}>
         <h2>Sign up</h2>
+
+        <div>
+        <label htmlFor="fullName">Full name</label>
+        <input
+          id="fullName"
+          type="text"
+          autoComplete="name"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+        />
+      </div>
 
         <div>
           <label htmlFor="email">Email</label>
