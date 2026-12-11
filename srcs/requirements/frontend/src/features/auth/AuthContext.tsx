@@ -1,4 +1,5 @@
-import {useEffect, useState } from "react";
+
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { authService } from "./authService";
 import { tokenStorage } from "./tokenStorage";
@@ -12,59 +13,31 @@ import type {
   TwoFactorSetupRequiredResponse,
 } from "./types";
 
-
-const USER_KEY = "user";
-
-function loadSavedUser(): User | null {
-  const saved = localStorage.getItem(USER_KEY);
-
-  if (!saved || !tokenStorage.get()) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(saved) as User & {
-      refreshToken?: string;
-    };
-
-    // Migrate the refresh token from the old user object.
-    if (parsed.refreshToken && !tokenStorage.getRefresh()) {
-      tokenStorage.setRefresh(parsed.refreshToken);
-    }
-
-    const userInfo = { ...parsed };
-    delete userInfo.refreshToken;
-
-    localStorage.setItem(USER_KEY, JSON.stringify(userInfo));
-
-    return userInfo;
-  } catch {
-    return null;
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(loadSavedUser);
+  const [user, setUser] = useState<User | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [enrollment, setEnrollment] = useState<{
     token: string;
     email: string;
   } | null>(null);
-  
-  const beginTwoFactorSetup = ( response: TwoFactorSetupRequiredResponse ) => {
+
+  const beginTwoFactorSetup = (
+    response: TwoFactorSetupRequiredResponse
+  ) => {
     setEnrollment({
       token: response.enrollmentToken,
       email: response.email,
     });
   };
-  
+
   const clearTwoFactorSetup = () => {
     setEnrollment(null);
   };
-  const saveSession = (response: AuthResponse) => {
-    const { token, refreshToken, ...userInfo } = response;
 
-    tokenStorage.set(token, refreshToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(userInfo));
+  const saveSession = (response: AuthResponse) => {
+    const { token, ...userInfo } = response;
+
+    tokenStorage.set(token);
     setUser(userInfo);
   };
 
@@ -74,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if ("token" in response) {
       saveSession(response);
     }
+
     if ("requiresTwoFactorSetup" in response) {
       beginTwoFactorSetup(response);
     }
@@ -87,30 +61,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    // Capture the credentials before clearing local storage.
-    const session = tokenStorage.getSession();
-
-    // Clear the frontend session immediately.
     tokenStorage.clear();
-    localStorage.removeItem(USER_KEY);
     setUser(null);
+    setEnrollment(null);
 
-    // Revoke the backend refresh credential as well.
-    if (session) {
-      try {
-        await authService.logout(session);
-      } catch {
-        // The local session is already cleared.
-        // A failed network request must not prevent the user from logging out.
-      }
+    try {
+      await authService.logout();
+    } catch {
+      // The frontend session is already cleared.
     }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const restoreSession = async () => {
+      try {
+        const response = await authService.refresh();
+
+        if (isMounted) {
+          saveSession(response);
+        }
+      } catch {
+        tokenStorage.clear();
+
+        if (isMounted) {
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsInitializing(false);
+        }
+      }
     };
+
+    void restoreSession();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleForcedLogout = () => {
       tokenStorage.clear();
-      localStorage.removeItem(USER_KEY);
       setUser(null);
+      setEnrollment(null);
     };
 
     window.addEventListener("auth:logout", handleForcedLogout);
@@ -121,11 +117,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout,
+    <AuthContext.Provider
+      value={{
+        user,
+        isInitializing,
+        login,
+        register,
+        logout,
         completeExternalLogin: saveSession,
         enrollmentToken: enrollment?.token ?? null,
         enrollmentEmail: enrollment?.email ?? null,
-        beginTwoFactorSetup, clearTwoFactorSetup,}} > {children}
+        beginTwoFactorSetup,
+        clearTwoFactorSetup,
+      }}
+    >
+      {children}
     </AuthContext.Provider>
   );
 }

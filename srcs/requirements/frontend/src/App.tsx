@@ -11,14 +11,23 @@ import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
 import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
 
+
 function GuestRoute() {
-  const { user } = useAuth();
+  const { user, isInitializing } = useAuth();
+
+  if (isInitializing) {
+    return <div>Loading...</div>;
+  }
 
   return user ? <Navigate to="/transactions" replace /> : <Outlet />;
 }
 
 function ProtectedRoute() {
-  const { user } = useAuth();
+  const { user, isInitializing } = useAuth();
+
+  if (isInitializing) {
+    return <div>Loading...</div>;
+  }
 
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }

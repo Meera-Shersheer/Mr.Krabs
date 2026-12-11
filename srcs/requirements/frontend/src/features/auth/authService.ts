@@ -14,8 +14,8 @@ import type {
   TwoFactorSetupResponse,
   TwoFactorEnableDto,
   TwoFactorEnableResponse,
+  AuthResponse,
 } from "./types";
-import type { SessionTokens } from "./tokenStorage";
 
 export const authService = {
   register: (dto: CreateUserDto) =>
@@ -61,13 +61,20 @@ export const authService = {
       credentials: "include",
     }),
 
-  logout: (tokens: SessionTokens) =>
+  refresh: () =>
+    http<AuthResponse>("/auth/refresh", {
+      method: "POST",
+      headers: {
+        "X-CSRF-Protection": "1",
+      },
+    }),
+
+  logout: () =>
     http<void>("/auth/logout", {
       method: "POST",
-      body: JSON.stringify({
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-      }),
+      headers: {
+        "X-CSRF-Protection": "1",
+      },
     }),
 
   setupTwoFactor: (enrollmentToken: string) =>

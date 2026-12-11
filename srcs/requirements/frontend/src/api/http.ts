@@ -1,6 +1,7 @@
+
 import { tokenStorage } from "../features/auth/tokenStorage";
 
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 export class ApiError extends Error {
   public status: number;
@@ -21,7 +22,6 @@ type RefreshResult = "refreshed" | "invalid" | "unavailable";
 
 interface RefreshResponse {
   token: string;
-  refreshToken: string;
 }
 
 // Public authentication endpoints should not trigger a refresh attempt.
@@ -46,42 +46,32 @@ function shouldSkipRefresh(path: string): boolean {
 }
 
 async function refreshSession(): Promise<RefreshResult> {
-  const session = tokenStorage.getSession();
-
-  if (!session) {
-    return "invalid";
-  }
-
   try {
     const response = await fetch(`${BASE_URL}/auth/refresh`, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
+        "X-CSRF-Protection": "1",
       },
-      body: JSON.stringify({
-        accessToken: session.accessToken,
-        refreshToken: session.refreshToken,
-      }),
     });
 
     if (!response.ok) {
-      // These responses indicate that the saved session is no longer valid.
       if (response.status === 400 || response.status === 401) {
         return "invalid";
       }
 
-      // A server/network problem should not automatically destroy the session.
       return "unavailable";
     }
 
     const data = (await response.json()) as RefreshResponse;
 
-    if (!data.token || !data.refreshToken) {
+    if (!data.token) {
       return "unavailable";
     }
 
-    // The backend rotates both credentials.
-    tokenStorage.set(data.token, data.refreshToken);
+    // The refresh token remains in the HttpOnly cookie.
+    tokenStorage.set(data.token);
 
     return "refreshed";
   } catch {
@@ -116,6 +106,7 @@ async function sendRequest(
 
   return fetch(`${BASE_URL}${path}`, {
     ...options,
+    credentials: "include",
     headers,
   });
 }
@@ -141,10 +132,15 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, errorMessage, fieldErrors);
 }
 
-export async function http<T>( path: string, options: RequestInit = {},
-  authorizationToken?: string | null): Promise<T> {
-  const originalToken = authorizationToken === undefined
-      ? tokenStorage.get() : authorizationToken;
+export async function http<T>(
+  path: string,
+  options: RequestInit = {},
+  authorizationToken?: string | null
+): Promise<T> {
+  const originalToken =
+    authorizationToken === undefined
+      ? tokenStorage.get()
+      : authorizationToken;
 
   let response = await sendRequest(path, options, originalToken);
 
