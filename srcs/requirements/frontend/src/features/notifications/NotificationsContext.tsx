@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { usePaginationState } from "../../lib/usePagination";
 import { NOTIFICATION_EVENTS } from "../realtime/hubEvents";
 import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";

@@ -3,7 +3,7 @@ import { getFriendlyErrorMessage } from "../../api/http";
 import { Pagination } from "../../components/ui/Pagination";
 import { formatDateOnly, formatMoney } from "../../lib/format";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { useCategories } from "../categories/useCategories";
 import { useWorkspace } from "../workspaces/WorkspaceContext";
 import { canModify } from "../workspaces/permissions";

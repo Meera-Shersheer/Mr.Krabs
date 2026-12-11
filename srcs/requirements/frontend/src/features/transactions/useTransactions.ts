@@ -94,7 +94,7 @@ export function useTransactions(
     } finally {
       setIsLoading(false);
     }
-  }, []);
+
 
 	// Category changes also affect the category name shown on each transaction.
 	useRealtimeRefresh([...TRANSACTION_EVENTS, ...CATEGORY_EVENTS], refresh, {

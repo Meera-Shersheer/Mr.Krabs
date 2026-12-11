@@ -16,7 +16,7 @@ import {
 	readLastWorkspaceId,
 	writeLastWorkspaceId,
 } from "../../lib/lastWorkspace";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { WORKSPACE_LIST_EVENTS } from "../realtime/hubEvents";
 import { useHubGroup } from "../realtime/useHubGroup";
 import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
