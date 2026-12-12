@@ -67,15 +67,18 @@ internal static class AdminWorkspaceQueries
         foreach (var workspace in summaries)
         {
             var workspaceMembers = membersByWorkspace[workspace.Id].ToArray();
-            var workspaceContributions = contributionsByWorkspace[workspace.Id].ToDictionary(row => row.CreatedByUserId, row => row.Amount);
+            var workspaceContributions = contributionsByWorkspace[workspace.Id];
 
-            // The workspace total includes contributions from people who have since left.
-            var total = workspaceContributions.Values.Sum();
+            // Keep anonymized contributions in the workspace total, without assigning them to a member.
+            var total = workspaceContributions.Sum(row => row.Amount);
+            var contributionsByUser = workspaceContributions
+                .Where(row => row.CreatedByUserId is not null)
+                .ToDictionary(row => row.CreatedByUserId!, row => row.Amount);
             if (total > 0m)
             {
                 foreach (var member in workspaceMembers)
                 {
-                    var amount = workspaceContributions.GetValueOrDefault(member.UserId);
+                    var amount = contributionsByUser.GetValueOrDefault(member.UserId);
                     member.ParticipationPercentage = Math.Round(amount / total * 100m, 2, MidpointRounding.AwayFromZero);
                 }
             }
