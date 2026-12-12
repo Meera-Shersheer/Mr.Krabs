@@ -1,5 +1,4 @@
-
-import { Link, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { useAuth } from "./features/auth/useAuth";
 import { AppLayout } from "./components/layout/AppLayout";
 import { Header } from "./features/auth/Header";
@@ -49,117 +48,94 @@ function EnrollmentRoute() {
   return enrollmentToken ? <TwoFactorSetupPage /> : <Navigate to="/login" replace />;
 }
 
-function App() {
-	const { user } = useAuth();
-	const { activeWorkspaceId, personalWorkspace, isLoading, error } = useWorkspace();
-
-	if (!user) {
-	    return (
-	        <div>
-	            <Header />
-					<Routes>
-					    <Route
-					        path="/auth/google/callback"
-					        element={<GoogleCallbackPage />}
-					    />
-
-					    <Route
-					        path="/signup"
-					        element={
-					            <>
-					                <SignUpPage />
-					                <p>
-					                    Already have an account? <Link to="/login">Log in</Link>
-					                </p>
-					            </>
-					        }
-					    />
-
-					    <Route
-					        path="*"
-					        element={
-					            <>
-					                <LoginPage />
-					                <p>
-					                    Don't have an account? <Link to="/signup">Sign up</Link>
-					                </p>
-					            </>
-					        }
-					    />
-					</Routes>
-	        </div>
-	    );
-	}
-
-	const header = (
-		<div>
-			<Header />
-			<WorkspaceSwitcher />
-			<NotificationBell />
-		</div>
-	);
-
-	const activeWorkspaceRedirect = (path = "/dashboard") => {
-		if (isLoading) return <p>Loading workspace...</p>;
-		if (error) return <p role="alert">Could not load workspaces: {error}</p>;
-		const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
-		if (!targetWorkspaceId) {
-			return <p role="alert">Your personal workspace could not be found.</p>;
-		}
-		return (
-			<Navigate
-				to={`/workspaces/${targetWorkspaceId}${path}`}
-				replace
-			/>
-		);
-	};
-
-	return (
-		<Routes>
-			<Route element={<AppLayout />}>
-				<Route path="/confirm-email" element={<ConfirmEmailPage />} />
-				<Route path="/two-factor-setup" element={<EnrollmentRoute />}/>
-
-				<Route element={<GuestRoute />}>
-				<Route path="/login" element={<LoginPage />} />
-				<Route path="/signup" element={<SignUpPage />} />
-				<Route path="/forgot-password" element={<ForgotPasswordPage />} />
-				<Route path="/reset-password" element={<ResetPasswordPage />} />
-				</Route>
-
-				<Route element={<ProtectedRoute />}>
-				</Route>
-
-				<Route path="/" element={<Navigate to="/transactions" replace />} />
-				<Route path="*" element={<Navigate to="/" replace />} />
-			</Route>
-			<Route path="/auth/google/callback" element={<GoogleCallbackPage />}/>
-
-			<Route element={<AppLayout header={header} workspaceId={activeWorkspaceId ?? undefined} />}>
-				<Route path="/workspaces" element={activeWorkspaceRedirect()} />
-				<Route path="/notifications" element={<NotificationsPage />} />
-				<Route path="/invitations" element={<InvitationsPage />} />
-			</Route>
-			<Route
-				path="/workspaces/:workspaceId"
-				element={<WorkspaceLayout header={header} />}
-			>
-				<Route index element={<WorkspacePage />} />
-				<Route path="dashboard" element={<DashboardPage />} />
-				<Route path="transactions" element={<TransactionsPage />} />
-				<Route path="categories" element={<CategoriesPage />} />
-				<Route path="saving-goals" element={<SavingGoalsPage />} />
-				<Route path="budgets" element={<BudgetsPage />} />
-			</Route>
-			<Route path="/" element={activeWorkspaceRedirect()} />
-			<Route path="/dashboard" element={activeWorkspaceRedirect("/dashboard")} />
-			<Route path="/transactions" element={activeWorkspaceRedirect("/transactions")} />
-			<Route path="/categories" element={activeWorkspaceRedirect("/categories")} />
-			<Route path="/saving-goals" element={activeWorkspaceRedirect("/saving-goals")} />
-			<Route path="/budgets" element={activeWorkspaceRedirect("/budgets")} />
-			<Route path="*" element={activeWorkspaceRedirect()} />
-		</Routes>
-	);
-}
-
 export default App;
+
+function App() {
+    const {
+        activeWorkspaceId,
+        personalWorkspace,
+        isLoading,
+        error,
+    } = useWorkspace();
+
+    const header = (
+        <div>
+            <Header />
+            <WorkspaceSwitcher />
+            <NotificationBell />
+        </div>
+    );
+
+    const activeWorkspaceRedirect = (path = "/dashboard") => {
+        if (isLoading) return <p>Loading workspace...</p>;
+        if (error) return <p role="alert">Could not load workspaces: {error}</p>;
+
+        const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
+
+        if (!targetWorkspaceId) {
+            return <p role="alert">Your personal workspace could not be found.</p>;
+        }
+
+        return (
+            <Navigate
+                to={`/workspaces/${targetWorkspaceId}${path}`}
+                replace
+            />
+        );
+    };
+
+    return (
+        <Routes>
+			{/* Guest routes - no application header or navigation */}
+			<Route element={<GuestRoute />}>
+			    <Route path="/login" element={<LoginPage />} />
+			    <Route path="/signup" element={<SignUpPage />} />
+			    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+			    <Route path="/reset-password" element={<ResetPasswordPage />} />
+			</Route>
+				
+			{/* Authentication-related routes */}
+			<Route path="/confirm-email" element={<ConfirmEmailPage />} />
+			<Route path="/two-factor-setup" element={<EnrollmentRoute />} />
+			<Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+
+            {/* All authenticated routes */}
+            <Route element={<ProtectedRoute />}>
+                <Route
+                    element={
+                        <AppLayout
+                            header={header}
+                            workspaceId={activeWorkspaceId ?? undefined}
+                        />
+                    }
+                >
+                    <Route path="/workspaces" element={activeWorkspaceRedirect()} />
+                    <Route path="/notifications" element={<NotificationsPage />} />
+                    <Route path="/invitations" element={<InvitationsPage />} />
+                </Route>
+
+                <Route
+                    path="/workspaces/:workspaceId"
+                    element={<WorkspaceLayout header={header} />}
+                >
+                    <Route index element={<WorkspacePage />} />
+                    <Route path="dashboard" element={<DashboardPage />} />
+                    <Route path="transactions" element={<TransactionsPage />} />
+                    <Route path="categories" element={<CategoriesPage />} />
+                    <Route path="saving-goals" element={<SavingGoalsPage />} />
+                    <Route path="budgets" element={<BudgetsPage />} />
+                </Route>
+
+                <Route path="/" element={activeWorkspaceRedirect()} />
+                <Route path="/dashboard" element={activeWorkspaceRedirect("/dashboard")} />
+                <Route path="/transactions" element={activeWorkspaceRedirect("/transactions")} />
+                <Route path="/categories" element={activeWorkspaceRedirect("/categories")} />
+                <Route path="/saving-goals" element={activeWorkspaceRedirect("/saving-goals")} />
+                <Route path="/budgets" element={activeWorkspaceRedirect("/budgets")} />
+            </Route>
+
+            {/* Fallback for unknown URLs */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+    );
+}
