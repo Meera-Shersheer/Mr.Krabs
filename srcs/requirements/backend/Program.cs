@@ -245,8 +245,6 @@ app.UseAuthorization();
 app.UseSwagger();
 app.UseSwaggerUI();
 google.UsePublicOrigin(app);
-app.UseAuthentication();
-app.UseAuthorization();
 app.MapControllers();
 
 // exposes your Hub at a URL that clients can connect to
