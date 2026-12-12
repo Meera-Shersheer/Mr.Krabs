@@ -176,8 +176,8 @@ function TransactionsPageContent({ workspace }: TransactionsPageContentProps) {
 					<SkeletonList rows={5} />
 				) : result && result.items.length === 0 ? (
 					<EmptyState
-						title="No transactions match these filters"
-						description="Try clearing the filters or add your first transaction above."
+						title="No transactions to show"
+						description="Add your first transaction above."
 						image={BRAND_ASSETS.coin}
 					/>
 				) : (
