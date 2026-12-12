@@ -1,4 +1,6 @@
 import { formatDateTime } from "../../lib/format";
+import { cn } from "../../lib/cn";
+import { Button } from "../../components/ui/Primitives";
 import type { Notification } from "./types";
 
 interface NotificationListProps {
@@ -16,52 +18,60 @@ export function NotificationList({
 	onDelete,
 }: NotificationListProps) {
 	if (notifications.length === 0) {
-		return <p>No notifications.</p>;
+		return <p className="py-4 text-sm text-ink-500">No notifications.</p>;
 	}
 
 	return (
-		<ul
-			style={{
-				listStyle: "none",
-				padding: 0,
-				margin: 0,
-				width: "100%",
-				maxWidth: "100%",
-				boxSizing: "border-box",
-			}}
-		>
+		<ul className="divide-y divide-ink-100">
 			{notifications.map((notification) => (
 				<li
 					key={notification.id}
-					style={{
-						padding: "0.5rem 0",
-						borderBottom: "1px solid #eee",
-						opacity: notification.isRead ? 0.7 : 1,
-						maxWidth: "100%",
-						boxSizing: "border-box",
-					}}
-				>
-					<div
-						style={{
-							fontWeight: notification.isRead ? "normal" : "bold",
-							overflowWrap: "anywhere",
-						}}
-					>
-						{notification.msg}
-					</div>
-					<small style={{ overflowWrap: "anywhere" }}>
-						{formatDateTime(notification.createdAt)}
-					</small>
-					{!compact && (
-						<div style={{ marginTop: "0.25rem" }}>
-							<button type="button" onClick={() => onToggleRead(notification)}>
-								{notification.isRead ? "Mark unread" : "Mark read"}
-							</button>{" "}
-							<button type="button" onClick={() => onDelete(notification)}>
-								Delete
-							</button>
-						</div>
+					className={cn(
+						"py-3 first:pt-2 last:pb-1",
+						notification.isRead ? "opacity-60" : "opacity-100"
 					)}
+				>
+					<div className="flex items-start gap-2">
+						{!notification.isRead && (
+							<span
+								aria-label="Unread"
+								className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-money-500"
+							/>
+						)}
+						<div className="min-w-0 flex-1">
+							<p
+								className={cn(
+									"break-words text-sm",
+									notification.isRead
+										? "font-medium text-ink-600"
+										: "font-semibold text-ink-900"
+								)}
+							>
+								{notification.msg}
+							</p>
+							<small className="mt-1 block break-words text-xs text-ink-400">
+								{formatDateTime(notification.createdAt)}
+							</small>
+							{!compact && (
+								<div className="mt-2 flex flex-wrap gap-2">
+									<Button
+										variant="secondary"
+										size="sm"
+										onClick={() => onToggleRead(notification)}
+									>
+										{notification.isRead ? "Mark unread" : "Mark read"}
+									</Button>
+									<Button
+										variant="danger"
+										size="sm"
+										onClick={() => onDelete(notification)}
+									>
+										Delete
+									</Button>
+								</div>
+							)}
+						</div>
+					</div>
 				</li>
 			))}
 		</ul>

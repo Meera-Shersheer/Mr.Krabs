@@ -4,11 +4,9 @@ import {
 	validateDateRange,
 	validateKeyword,
 } from "../../lib/searchValidation";
+import { Alert, Button, Field, Input, Select } from "../../components/ui/Primitives";
 import type { Category } from "../categories/types";
-import type {
-	TransactionSearchFilters,
-	TransactionType,
-} from "./types";
+import type { TransactionSearchFilters, TransactionType } from "./types";
 
 interface Props {
 	categories: Category[];
@@ -65,146 +63,143 @@ export function TransactionSearchForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<h3>Search transactions</h3>
-
+		<form onSubmit={handleSubmit} className="space-y-4">
 			<div>
-				<label htmlFor="transaction-search-q">Keyword</label>
-				<input
-					id="transaction-search-q"
-					value={draft.q}
-					maxLength={100}
-					placeholder="Description or category"
-					onChange={(event) => update({ q: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-start-date">From</label>
-				<input
-					id="transaction-search-start-date"
-					type="date"
-					value={draft.startDate}
-					onChange={(event) => update({ startDate: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-end-date">To</label>
-				<input
-					id="transaction-search-end-date"
-					type="date"
-					value={draft.endDate}
-					onChange={(event) => update({ endDate: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-category">Category</label>
-				<select
-					id="transaction-search-category"
-					value={draft.categoryId ?? ""}
-					onChange={(event) =>
-						update({
-							categoryId: event.target.value
-								? Number(event.target.value)
-								: null,
-						})
-					}
-				>
-					<option value="">All categories</option>
-					{categories.map((category) => (
-						<option key={category.id} value={category.id}>
-							{category.name}
-						</option>
-					))}
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-type">Type</label>
-				<select
-					id="transaction-search-type"
-					value={draft.type}
-					onChange={(event) =>
-						update({ type: event.target.value as TransactionType | "" })
-					}
-				>
-					<option value="">Any type</option>
-					<option value="Income">Income</option>
-					<option value="Expense">Expense</option>
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-min-amount">Min amount</label>
-				<input
-					id="transaction-search-min-amount"
-					type="number"
-					min="0"
-					step="0.01"
-					value={draft.minAmount}
-					onChange={(event) => setAmount("minAmount", event.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-max-amount">Max amount</label>
-				<input
-					id="transaction-search-max-amount"
-					type="number"
-					min="0"
-					step="0.01"
-					value={draft.maxAmount}
-					onChange={(event) => setAmount("maxAmount", event.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-sort">Sort by</label>
-				<select
-					id="transaction-search-sort"
-					value={draft.sort}
-					onChange={(event) =>
-						update({
-							sort: event.target.value as TransactionSearchFilters["sort"],
-						})
-					}
-				>
-					<option value="date">Date</option>
-					<option value="amount">Amount</option>
-					<option value="name">Name</option>
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-search-direction">Direction</label>
-				<select
-					id="transaction-search-direction"
-					value={draft.direction}
-					onChange={(event) =>
-						update({
-							direction: event.target.value as TransactionSearchFilters["direction"],
-						})
-					}
-				>
-					<option value="desc">Descending</option>
-					<option value="asc">Ascending</option>
-				</select>
-			</div>
-
-			{error && (
-				<p role="alert" style={{ color: "red" }}>
-					{error}
+				<h2 className="text-lg">Search & filter</h2>
+				<p className="mt-1 text-sm text-ink-500">
+					Find transactions by keyword, date, category, type or amount.
 				</p>
-			)}
+			</div>
 
-			<button type="submit" disabled={busy}>
-				Apply filters
-			</button>
-			<button type="button" onClick={handleReset} disabled={busy}>
-				Reset
-			</button>
+			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				<Field label="Keyword" htmlFor="transaction-search-q">
+					<Input
+						id="transaction-search-q"
+						value={draft.q}
+						maxLength={100}
+						placeholder="Description or category"
+						onChange={(event) => update({ q: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="From" htmlFor="transaction-search-start-date">
+					<Input
+						id="transaction-search-start-date"
+						type="date"
+						value={draft.startDate}
+						onChange={(event) => update({ startDate: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="To" htmlFor="transaction-search-end-date">
+					<Input
+						id="transaction-search-end-date"
+						type="date"
+						value={draft.endDate}
+						onChange={(event) => update({ endDate: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="Category" htmlFor="transaction-search-category">
+					<Select
+						id="transaction-search-category"
+						value={draft.categoryId ?? ""}
+						onChange={(event) =>
+							update({
+								categoryId: event.target.value
+									? Number(event.target.value)
+									: null,
+							})
+						}
+					>
+						<option value="">All categories</option>
+						{categories.map((category) => (
+							<option key={category.id} value={category.id}>
+								{category.name}
+							</option>
+						))}
+					</Select>
+				</Field>
+
+				<Field label="Type" htmlFor="transaction-search-type">
+					<Select
+						id="transaction-search-type"
+						value={draft.type}
+						onChange={(event) =>
+							update({ type: event.target.value as TransactionType | "" })
+						}
+					>
+						<option value="">Any type</option>
+						<option value="Income">Income</option>
+						<option value="Expense">Expense</option>
+					</Select>
+				</Field>
+
+				<Field label="Min amount" htmlFor="transaction-search-min-amount">
+					<Input
+						id="transaction-search-min-amount"
+						type="number"
+						min="0"
+						step="0.01"
+						value={draft.minAmount}
+						onChange={(event) => setAmount("minAmount", event.target.value)}
+					/>
+				</Field>
+
+				<Field label="Max amount" htmlFor="transaction-search-max-amount">
+					<Input
+						id="transaction-search-max-amount"
+						type="number"
+						min="0"
+						step="0.01"
+						value={draft.maxAmount}
+						onChange={(event) => setAmount("maxAmount", event.target.value)}
+					/>
+				</Field>
+
+				<Field label="Sort by" htmlFor="transaction-search-sort">
+					<Select
+						id="transaction-search-sort"
+						value={draft.sort}
+						onChange={(event) =>
+							update({
+								sort: event.target.value as TransactionSearchFilters["sort"],
+							})
+						}
+					>
+						<option value="date">Date</option>
+						<option value="amount">Amount</option>
+						<option value="name">Name</option>
+					</Select>
+				</Field>
+
+				<Field label="Direction" htmlFor="transaction-search-direction">
+					<Select
+						id="transaction-search-direction"
+						value={draft.direction}
+						onChange={(event) =>
+							update({
+								direction: event.target
+									.value as TransactionSearchFilters["direction"],
+							})
+						}
+					>
+						<option value="desc">Descending</option>
+						<option value="asc">Ascending</option>
+					</Select>
+				</Field>
+			</div>
+
+			{error && <Alert tone="error">{error}</Alert>}
+
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={busy}>
+					Apply filters
+				</Button>
+				<Button type="button" variant="secondary" onClick={handleReset} disabled={busy}>
+					Reset
+				</Button>
+			</div>
 		</form>
 	);
 }

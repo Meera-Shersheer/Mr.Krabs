@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
 import type { SavingGoal, CreateSavingGoalDto } from "./types";
 
 interface Props {
@@ -58,40 +59,44 @@ export function SavingGoalForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<div>
-				<label htmlFor="goal-name">Name</label>
-				<input
-					id="goal-name"
-					value={name}
-					onChange={(e) => setName(e.target.value)}
-				/>
+		<form onSubmit={handleSubmit} className="space-y-4">
+			<div className="grid gap-4 sm:grid-cols-2">
+				<Field label="Name" htmlFor="goal-name">
+					<Input
+						id="goal-name"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+						placeholder="New boat for the Krusty Krab"
+					/>
+				</Field>
+
+				<Field label="Target amount" htmlFor="goal-target">
+					<Input
+						id="goal-target"
+						type="number"
+						step="0.01"
+						value={targetAmount}
+						onChange={(e) => {
+							const value = e.target.value;
+							if (/^\d*\.?\d{0,2}$/.test(value)) setTargetAmount(value);
+						}}
+						placeholder="0.00"
+					/>
+				</Field>
 			</div>
 
-			<div>
-				<label htmlFor="goal-target">Target amount</label>
-				<input
-					id="goal-target"
-					type="number"
-					step="0.01"
-					value={targetAmount}
-					onChange={(e) => {
-						const value = e.target.value;
-						if (/^\d*\.?\d{0,2}$/.test(value)) setTargetAmount(value);
-					}}
-				/>
+			{error && <Alert tone="error">{error}</Alert>}
+
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={isSaving}>
+					{isSaving ? "Saving..." : submitLabel}
+				</Button>
+				{onCancel && (
+					<Button type="button" variant="secondary" onClick={onCancel}>
+						Cancel
+					</Button>
+				)}
 			</div>
-
-			{error && <p style={{ color: "red" }}>{error}</p>}
-
-			<button type="submit" disabled={isSaving}>
-				{isSaving ? "Saving..." : submitLabel}
-			</button>
-			{onCancel && (
-				<button type="button" onClick={onCancel}>
-					Cancel
-				</button>
-			)}
 		</form>
 	);
 }

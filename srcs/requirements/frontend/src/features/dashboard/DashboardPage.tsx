@@ -1,5 +1,19 @@
 import { useRef, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	EmptyState,
+	Field,
+	Input,
+	PageHeader,
+	Select,
+	StatCard,
+} from "../../components/ui/Primitives";
+import { DashboardSkeleton } from "../../components/ui/Skeletons";
+import { BRAND_ASSETS } from "../../lib/brand";
 import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
 import { useWorkspace } from "../workspaces/useWorkspace";
 import { dashboardService } from "./dashboardService";
@@ -9,10 +23,7 @@ import {
 	RunningBalanceChart,
 } from "./DashboardCharts";
 import { useDashboard } from "./useDashboard";
-import type {
-	DashboardFilters,
-	DashboardReportFormat,
-} from "./types";
+import type { DashboardFilters, DashboardReportFormat } from "./types";
 
 function defaultFilters(): DashboardFilters {
 	const today = todayLocalISO();
@@ -32,20 +43,23 @@ export function DashboardPage() {
 	const [downloading, setDownloading] = useState<DashboardReportFormat | null>(null);
 	const [downloadError, setDownloadError] = useState<string | null>(null);
 	const reportElement = useRef<HTMLElement | null>(null);
-	const { report, isLoading, error, refresh } = useDashboard(
-		workspaceId,
-		filters
-	);
+	const { report, isLoading, error, refresh } = useDashboard(workspaceId, filters);
 
 	if (!workspace) {
-		return <p>Select a workspace to view its dashboard.</p>;
+		return (
+			<EmptyState
+				title="Select a workspace"
+				description="Choose a workspace above to view its dashboard."
+				image={BRAND_ASSETS.analytics}
+			/>
+		);
 	}
 
 	const categories = report?.categoryOptions ?? [];
 	const selectedCategoryName =
 		report?.categoryId != null
-			? categories.find((category) => category.categoryId === report.categoryId)
-					?.name ?? "Selected category"
+			? categories.find((category) => category.categoryId === report.categoryId)?.name ??
+				"Selected category"
 			: null;
 
 	const handleApply = (event: React.FormEvent) => {
@@ -110,168 +124,269 @@ export function DashboardPage() {
 		}
 	};
 
+	const available = report?.summary.availableToSpend ?? 0;
+
 	return (
-		<div>
-			<h2>Dashboard — {workspace.name}</h2>
+		<div className="space-y-6">
+			<PageHeader
+				title="Dashboard"
+				description={`${workspace.name} · See where the money came from and where it went.`}
+				actions={<Badge tone="gold">Period report</Badge>}
+			/>
 
-			<form onSubmit={handleApply}>
-				<div>
-					<label htmlFor="dashboard-start-date">From</label>
-					<input
-						id="dashboard-start-date"
-						type="date"
-						value={draft.startDate}
-						onChange={(event) =>
-							setDraft((current) => ({
-								...current,
-								startDate: event.target.value,
-							}))
-						}
-					/>
-				</div>
+			<Card>
+				<form onSubmit={handleApply} className="space-y-4">
+					<div>
+						<h2 className="text-lg">Report period</h2>
+						<p className="mt-1 text-sm text-ink-500">
+							Pick a date range and optionally focus on one category.
+						</p>
+					</div>
 
-				<div>
-					<label htmlFor="dashboard-end-date">To</label>
-					<input
-						id="dashboard-end-date"
-						type="date"
-						value={draft.endDate}
-						onChange={(event) =>
-							setDraft((current) => ({
-								...current,
-								endDate: event.target.value,
-							}))
-						}
-					/>
-				</div>
+					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+						<Field label="From" htmlFor="dashboard-start-date">
+							<Input
+								id="dashboard-start-date"
+								type="date"
+								value={draft.startDate}
+								onChange={(event) =>
+									setDraft((current) => ({
+										...current,
+										startDate: event.target.value,
+									}))
+								}
+							/>
+						</Field>
 
-				<div>
-					<label htmlFor="dashboard-category">Category</label>
-					<select
-						id="dashboard-category"
-						value={draft.categoryId ?? ""}
-						onChange={(event) =>
-							setDraft((current) => ({
-								...current,
-								categoryId: event.target.value
-									? Number(event.target.value)
-									: null,
-							}))
-						}
-					>
-						<option value="">All categories</option>
-						{categories.map((category) => (
-							<option key={category.categoryId} value={category.categoryId}>
-								{category.name}
-							</option>
-						))}
-					</select>
-				</div>
+						<Field label="To" htmlFor="dashboard-end-date">
+							<Input
+								id="dashboard-end-date"
+								type="date"
+								value={draft.endDate}
+								onChange={(event) =>
+									setDraft((current) => ({
+										...current,
+										endDate: event.target.value,
+									}))
+								}
+							/>
+						</Field>
 
-				<button type="submit" disabled={isLoading}>
-					Apply filters
-				</button>
-				<button type="button" onClick={handleReset} disabled={isLoading}>
-					Reset
-				</button>
-			</form>
+						<Field label="Category" htmlFor="dashboard-category">
+							<Select
+								id="dashboard-category"
+								value={draft.categoryId ?? ""}
+								onChange={(event) =>
+									setDraft((current) => ({
+										...current,
+										categoryId: event.target.value
+											? Number(event.target.value)
+											: null,
+									}))
+								}
+							>
+								<option value="">All categories</option>
+								{categories.map((category) => (
+									<option key={category.categoryId} value={category.categoryId}>
+										{category.name}
+									</option>
+								))}
+							</Select>
+						</Field>
+					</div>
 
-			{filterError && <p role="alert" style={{ color: "red" }}>{filterError}</p>}
-			{isLoading && <p>Loading dashboard...</p>}
-			{error && <p role="alert" style={{ color: "red" }}>{error}</p>}
-			{!isLoading && !error && !report && <p>No dashboard data available.</p>}
+					<div className="flex flex-wrap gap-2">
+						<Button type="submit" isLoading={isLoading}>
+							Apply filters
+						</Button>
+						<Button
+							type="button"
+							variant="secondary"
+							onClick={handleReset}
+							disabled={isLoading}
+						>
+							Reset
+						</Button>
+					</div>
+				</form>
+			</Card>
+
+			{filterError && <Alert tone="error">{filterError}</Alert>}
+			{error && <Alert tone="error">{error}</Alert>}
+			{isLoading && report && (
+				<Badge tone="info" className="w-fit">
+					Refreshing report…
+				</Badge>
+			)}
+
+			{isLoading && !report && <DashboardSkeleton showHeader={false} />}
+
+			{!isLoading && !error && !report && (
+				<EmptyState
+					title="No dashboard data available"
+					description="Add a few transactions and then apply a date range to see the report."
+					image={BRAND_ASSETS.analytics}
+				/>
+			)}
 
 			{report && (
 				<>
-					<section ref={reportElement} className="dashboard-report">
-						<section data-pdf-section>
-							<h3>
-								Summary — {formatDateOnly(report.startDate)} to{" "}
-								{formatDateOnly(report.endDate)}
-							</h3>
-							{selectedCategoryName && (
-								<p>
-									Filtered by category: <strong>{selectedCategoryName}</strong>.
-									Workspace balance and savings figures cover the whole workspace.
+					<section ref={reportElement} className="space-y-5">
+						<div className="flex flex-wrap items-end justify-between gap-2">
+							<div>
+								<h2 className="text-lg">Summary</h2>
+								<p className="mt-1 text-sm text-ink-500">
+									{formatDateOnly(report.startDate)} to{" "}
+									{formatDateOnly(report.endDate)}
 								</p>
+							</div>
+							{selectedCategoryName && (
+								<Badge tone="gold">Filtered by {selectedCategoryName}</Badge>
 							)}
+						</div>
 
-							<dl>
-								<dt>Income</dt>
-								<dd>{formatMoney(report.summary.totalIncome)}</dd>
-								<dt>Expenses</dt>
-								<dd>{formatMoney(report.summary.totalExpenses)}</dd>
-								<dt>Workspace balance</dt>
-								<dd>{formatMoney(report.summary.totalBalance)}</dd>
-								<dt>Allocated to saving goals</dt>
-								<dd>{formatMoney(report.summary.totalSavings)}</dd>
-								<dt>Available to spend</dt>
-								<dd>{formatMoney(report.summary.availableToSpend)}</dd>
+						{selectedCategoryName && (
+							<p className="text-xs text-ink-500">
+								Workspace balance and savings figures cover the whole workspace.
+							</p>
+						)}
+
+						<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+							<StatCard
+								label="Income"
+								value={formatMoney(report.summary.totalIncome)}
+								tone="success"
+								icon={BRAND_ASSETS.coin}
+							/>
+							<StatCard
+								label="Expenses"
+								value={formatMoney(report.summary.totalExpenses)}
+								tone="danger"
+								icon={BRAND_ASSETS.clawSmall}
+							/>
+							<StatCard
+								label="Workspace balance"
+								value={formatMoney(report.summary.totalBalance)}
+								tone="info"
+								icon={BRAND_ASSETS.dollarBill}
+							/>
+							<StatCard
+								label="Allocated to saving goals"
+								value={formatMoney(report.summary.totalSavings)}
+								tone="gold"
+								icon={BRAND_ASSETS.savingsIcon}
+							/>
+							<StatCard
+								label="Available to spend"
+								value={formatMoney(report.summary.availableToSpend)}
+								tone={available < 0 ? "danger" : "success"}
+								icon={BRAND_ASSETS.savingsJar}
+							/>
+						</div>
+
+						<div className="grid gap-5 xl:grid-cols-2">
+							<Card>
+								<IncomeExpenseChart
+									periods={report.charts.incomeVsExpenses}
+									granularity={report.granularity}
+								/>
+							</Card>
+							<Card>
+								<RunningBalanceChart points={report.charts.runningBalance} />
+							</Card>
+							<Card className="xl:col-span-2">
+								<ExpensesByCategoryChart
+									categories={report.charts.expensesByCategory}
+								/>
+							</Card>
+						</div>
+
+						<Card>
+							<h2 className="text-lg">Activity insights</h2>
+							<dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								<div className="rounded-xl bg-sand-50 p-3">
+									<dt>Top spending category</dt>
+									<dd className="mt-1 text-sm">
+										{report.activityInsights.topSpendingCategory
+											? `${report.activityInsights.topSpendingCategory.name} — ${formatMoney(
+													report.activityInsights.topSpendingCategory.expense
+												)} (${report.activityInsights.topSpendingCategory.percentage}%)`
+											: "None"}
+									</dd>
+								</div>
+								<div className="rounded-xl bg-sand-50 p-3">
+									<dt>Completed saving goals</dt>
+									<dd className="mt-1 text-sm text-money-700">
+										{report.activityInsights.completedSavingGoals}
+									</dd>
+								</div>
+								<div className="rounded-xl bg-sand-50 p-3">
+									<dt>Active saving goals</dt>
+									<dd className="mt-1 text-sm text-info-700">
+										{report.activityInsights.activeSavingGoals}
+									</dd>
+								</div>
+								<div className="rounded-xl bg-sand-50 p-3">
+									<dt>Budgets on track</dt>
+									<dd className="mt-1 text-sm">{report.activityInsights.budgetsOnTrack}</dd>
+								</div>
+								<div className="rounded-xl bg-sand-50 p-3">
+									<dt>Transactions</dt>
+									<dd className="mt-1 text-sm">
+										{report.activityInsights.transactionCount}
+									</dd>
+								</div>
+								<div className="rounded-xl bg-sand-50 p-3">
+									<dt>Categories</dt>
+									<dd className="mt-1 text-sm">{report.activityInsights.categoryCount}</dd>
+								</div>
 							</dl>
-						</section>
-
-						<IncomeExpenseChart
-							periods={report.charts.incomeVsExpenses}
-							granularity={report.granularity}
-						/>
-						<RunningBalanceChart points={report.charts.runningBalance} />
-						<ExpensesByCategoryChart
-							categories={report.charts.expensesByCategory}
-						/>
-
-						<section data-pdf-section>
-							<h3>Activity insights</h3>
-							<ul>
-								<li>
-									Top spending category:{" "}
-									{report.activityInsights.topSpendingCategory
-										? `${report.activityInsights.topSpendingCategory.name} — ${formatMoney(
-												report.activityInsights.topSpendingCategory.expense
-											)} (${report.activityInsights.topSpendingCategory.percentage}%)`
-										: "None"}
-								</li>
-								<li>
-									Completed saving goals:{" "}
-									{report.activityInsights.completedSavingGoals}
-								</li>
-								<li>
-									Active saving goals:{" "}
-									{report.activityInsights.activeSavingGoals}
-								</li>
-								<li>Budgets on track: {report.activityInsights.budgetsOnTrack}</li>
-								<li>Transactions: {report.activityInsights.transactionCount}</li>
-								<li>Categories: {report.activityInsights.categoryCount}</li>
-							</ul>
-						</section>
+						</Card>
 					</section>
 
-					<h3>Export report</h3>
-					<button
-						type="button"
-						onClick={() => void handleDownload("csv")}
-						disabled={downloading !== null || isLoading}
-					>
-						{downloading === "csv" ? "Preparing CSV..." : "Download CSV"}
-					</button>
-					<button
-						type="button"
-						onClick={() => void handleDownload("pdf")}
-						disabled={downloading !== null || isLoading}
-					>
-						{downloading === "pdf" ? "Preparing PDF..." : "Download PDF"}
-					</button>
-					<button
-						type="button"
-						onClick={() => void refresh()}
-						disabled={isLoading}
-					>
-						Refresh
-					</button>
-					{downloadError && (
-						<p role="alert" style={{ color: "red" }}>
-							{downloadError}
-						</p>
-					)}
+					<Card>
+						<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+							<div>
+								<h2 className="text-lg">Export report</h2>
+								<p className="mt-1 text-sm text-ink-500">
+									Download the numbers for your records or share the PDF.
+								</p>
+							</div>
+							<div className="flex flex-wrap gap-2">
+								<Button
+									type="button"
+									variant="secondary"
+									onClick={() => void handleDownload("csv")}
+									isLoading={downloading === "csv"}
+									disabled={downloading !== null || isLoading}
+								>
+									{downloading === "csv" ? "Preparing CSV..." : "Download CSV"}
+								</Button>
+								<Button
+									type="button"
+									variant="secondary"
+									onClick={() => void handleDownload("pdf")}
+									isLoading={downloading === "pdf"}
+									disabled={downloading !== null || isLoading}
+								>
+									{downloading === "pdf" ? "Preparing PDF..." : "Download PDF"}
+								</Button>
+								<Button
+									type="button"
+									onClick={() => void refresh()}
+									disabled={isLoading}
+								>
+									Refresh
+								</Button>
+							</div>
+						</div>
+
+						{downloadError && (
+							<Alert tone="error" className="mt-4">
+								{downloadError}
+							</Alert>
+						)}
+					</Card>
 				</>
 			)}
 		</div>

@@ -1,4 +1,26 @@
-/** Mr. Krab$ brand constants + asset URLs (files live in `public/brand/`). */
+/** Mr. Krab$ brand constants + asset URLs (files live in `src/assets/`). */
+
+import logo from "../assets/logo.svg";
+import clawLarge from "../assets/claw_xl.svg";
+import clawMedium from "../assets/claw_l.svg";
+import clawSmall from "../assets/claw_s.svg";
+import coin from "../assets/coin.svg";
+import dollar from "../assets/dollar.svg";
+import dollarFrame from "../assets/dollarframe.svg";
+import analytics from "../assets/analytics.svg";
+import savingsIcon from "../assets/savings.svg";
+import security from "../assets/security.svg";
+import moneyJar from "../assets/wuv1avvsh8mvc7u472.svg";
+import mascot from "../assets/mrkrabs2.svg";
+import mascotTall from "../assets/mkkrabs_l.svg";
+import mascotWide from "../assets/mrkrab2_l.svg";
+import hero from "../assets/mrkrabs_xl.svg";
+import profile from "../assets/profile.svg";
+import avatar from "../assets/profile-avatar.png";
+import flowerBlue from "../assets/flowerblue.svg";
+import flowerOrange from "../assets/flowerorange.svg";
+import flowerPurple from "../assets/flowerpurple.svg";
+import flowerYellow from "../assets/floweryellow.svg";
 
 export const BRAND_NAME = 'Mr. Krab$'
 export const BRAND_TAGLINE = 'Keep Your Money, Krabby Right!'
@@ -9,31 +31,39 @@ export const DEMO_ADMIN_EMAIL = 'admin@mrkrabs.app'
 
 export const BRAND_ASSETS = {
 	/** The main logo mark */
-	logo: '/brand/logo.svg',
-	/** Red crab claw clutching gold coins — the main logo mark */
-	claw: '/brand/claw.svg',
+	logo,
+	/** Red crab claw clutching gold coins */
+	claw: clawMedium,
+	clawSmall,
+	clawLarge,
 	/** Mr. Krabs headshot — the default profile picture */
-	profile: '/brand/profile.svg',
+	profile,
+	/** Square avatar crop — use inside round profile frames */
+	avatar,
 	/** Big glossy gold coin ($ glyph) */
-	coin: '/brand/coin.svg',
+	coin,
 	/** Green Krusty dollar bill */
-	dollarBill: '/brand/dollar-bill.svg',
-	/** Small painted green savings jar */
-	savingsJar: '/brand/savings-jar.svg',
-	/** Painted growth chart */
-	analytics: '/brand/analytics.svg',
+	dollarBill: dollar,
+	/** Framed Krusty dollar — used as a decorative brand prop */
+	dollarFrame,
+	/** Small painted green savings jar icon */
+	savingsIcon,
+	/** Painted growth chart icon */
+	analytics,
 	/** Shield with an anchor */
-	security: '/brand/security.svg',
+	security,
 	/** Krabby Patty jar stuffed with money */
-	pattyJar: '/brand/patty-jar.svg',
+	savingsJar: moneyJar,
 	/** Standing Mr. Krabs mascots */
-	krabsWave: '/brand/krabs-hero.svg',
-	krabsSmile: '/brand/krabs-wave.svg',
+	hero,
+	mascot,
+	mascotTall,
+	mascotWide,
 } as const
 
 export const BRAND_FLOWERS = {
-	blue: '/brand/flower-blue.svg',
-	orange: '/brand/flower-orange.svg',
-	purple: '/brand/flower-purple.svg',
-	yellow: '/brand/flower-yellow.svg',
+	blue: flowerBlue,
+	orange: flowerOrange,
+	purple: flowerPurple,
+	yellow: flowerYellow,
 } as const

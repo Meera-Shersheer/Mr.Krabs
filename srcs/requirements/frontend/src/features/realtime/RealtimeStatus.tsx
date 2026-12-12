@@ -1,4 +1,5 @@
 import { useAuth } from "../auth/useAuth";
+import { cn } from "../../lib/cn";
 import { useHub } from "./useHub";
 import type { HubStatus } from "./HubContext";
 
@@ -9,11 +10,11 @@ const LABELS: Record<HubStatus, string> = {
 	disconnected: "Offline",
 };
 
-const COLORS: Record<HubStatus, string> = {
-	connected: "#2e7d32",
-	connecting: "#b26a00",
-	reconnecting: "#b26a00",
-	disconnected: "#b00020",
+const DOTS: Record<HubStatus, string> = {
+	connected: "bg-money-500",
+	connecting: "bg-warning-500",
+	reconnecting: "bg-warning-500",
+	disconnected: "bg-danger-500",
 };
 
 const TITLES: Record<HubStatus, string> = {
@@ -38,25 +39,13 @@ export function RealtimeStatus() {
 			aria-live="polite"
 			title={TITLES[status]}
 			data-status={status}
-			style={{
-				display: "inline-flex",
-				alignItems: "center",
-				gap: "0.35rem",
-				marginRight: "0.75rem",
-				fontSize: "0.85rem",
-				color: "#555",
-			}}
+			className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-500"
 		>
 			<span
 				aria-hidden="true"
-				style={{
-					width: "0.5rem",
-					height: "0.5rem",
-					borderRadius: "50%",
-					backgroundColor: COLORS[status],
-				}}
+				className={cn("h-2 w-2 rounded-full", DOTS[status])}
 			/>
-			{LABELS[status]}
+			<span className="hidden sm:inline">{LABELS[status]}</span>
 		</span>
 	);
 }

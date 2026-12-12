@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { useAuth } from "../auth/useAuth";
 import { getFriendlyErrorMessage } from "../../api/http";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	Field,
+	Input,
+	ProgressBar,
+} from "../../components/ui/Primitives";
+import { SkeletonList } from "../../components/ui/Skeletons";
 import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
 import { canModify } from "../workspaces/permissions";
 import { useWorkspace } from "../workspaces/useWorkspace";
@@ -27,6 +37,8 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 	const [actionError, setActionError] = useState<string | null>(null);
 
 	const remaining = goal.targetAmount - goal.savedAmount;
+	const progress =
+		goal.targetAmount > 0 ? (goal.savedAmount / goal.targetAmount) * 100 : 0;
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -52,7 +64,9 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 
 		const timeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (!timeZoneId) {
-			setFormError("Could not determine your time zone. Check your browser settings and try again.");
+			setFormError(
+				"Could not determine your time zone. Check your browser settings and try again."
+			);
 			return;
 		}
 
@@ -80,67 +94,112 @@ export function SavingGoalContributions({ workspaceId, goal, onChanged }: Props)
 	};
 
 	return (
-		<div style={{ marginLeft: "1rem", borderLeft: "2px solid #ddd", paddingLeft: "1rem" }}>
-			<h4>Contributions to {goal.name}</h4>
-			<p>
-				Saved {formatMoney(goal.savedAmount)} of {formatMoney(goal.targetAmount)} (
-				{formatMoney(remaining)} remaining)
-			</p>
+		<Card className="border-info-100 bg-info-50/30">
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h2 className="text-lg">Contributions to {goal.name}</h2>
+					<p className="mt-1 text-sm text-ink-500">
+						Saved {formatMoney(goal.savedAmount)} of{" "}
+						{formatMoney(goal.targetAmount)} ({formatMoney(remaining)} remaining)
+					</p>
+				</div>
+				<Badge tone={remaining > 0 ? "info" : "success"}>
+					{remaining > 0 ? "In progress" : "Fully funded"}
+				</Badge>
+			</div>
 
-			{isLoading && <p>Loading contributions...</p>}
-			{error && <p style={{ color: "red" }}>{error}</p>}
-			{actionError && <p role="alert" style={{ color: "red" }}>{actionError}</p>}
+			<ProgressBar className="mt-4" value={progress} label="Saved" />
 
-			<ul>
-				{contributions.map((contribution) => (
-					<li key={contribution.id}>
-						{formatMoney(contribution.amount)} by{" "}
-						{contribution.createdByUserName || "a member"} on{" "}
-						{formatDateOnly(contribution.date)}
-						{workspace && canModify(contribution, user, workspace) && (
-							<button type="button" onClick={() => handleDelete(contribution.id)}>
-								Delete
-							</button>
-						)}
-					</li>
-				))}
-			</ul>
+			{isLoading && <SkeletonList rows={3} className="mt-4" />}
+			{error && (
+				<Alert tone="error" className="mt-4">
+					{error}
+				</Alert>
+			)}
+			{actionError && (
+				<Alert tone="error" className="mt-4">
+					{actionError}
+				</Alert>
+			)}
+
+			{!isLoading && contributions.length > 0 && (
+				<ul className="mt-4 divide-y divide-ink-100 overflow-hidden rounded-xl border border-ink-100 bg-white">
+					{contributions.map((contribution) => (
+						<li
+							key={contribution.id}
+							className="flex flex-wrap items-center justify-between gap-2 p-3"
+						>
+							<div>
+								<p className="font-semibold tabular-nums text-money-700">
+									{formatMoney(contribution.amount)}
+								</p>
+								<p className="text-xs text-ink-500">
+									by {contribution.createdByUserName || "a member"} on{" "}
+									{formatDateOnly(contribution.date)}
+								</p>
+							</div>
+							{workspace && canModify(contribution, user, workspace) && (
+								<Button
+									type="button"
+									variant="danger"
+									size="sm"
+									onClick={() => handleDelete(contribution.id)}
+								>
+									Delete
+								</Button>
+							)}
+						</li>
+					))}
+				</ul>
+			)}
+
+			{!isLoading && contributions.length === 0 && !error && (
+				<p className="mt-4 rounded-xl border border-dashed border-ink-200 bg-white/70 p-4 text-sm text-ink-500">
+					No contributions yet. Add the first one below.
+				</p>
+			)}
 
 			{remaining > 0 ? (
-				<form onSubmit={handleSubmit}>
-					<div>
-						<label htmlFor={`contribution-amount-${goal.id}`}>Amount</label>
-						<input
-							id={`contribution-amount-${goal.id}`}
-							type="number"
-							step="0.01"
-							value={amount}
-							onChange={(e) => {
-								const value = e.target.value;
-								if (/^\d*\.?\d{0,2}$/.test(value)) setAmount(value);
-							}}
-						/>
-					</div>
-					<div>
-						<label htmlFor={`contribution-date-${goal.id}`}>Date</label>
-						<input
-							id={`contribution-date-${goal.id}`}
-							type="date"
-							max={todayLocalISO()}
-							value={date}
-							onChange={(e) => setDate(e.target.value)}
-						/>
+				<form onSubmit={handleSubmit} className="mt-5 space-y-3">
+					<div className="grid gap-3 sm:grid-cols-2">
+						<Field
+							label="Amount"
+							htmlFor={`contribution-amount-${goal.id}`}
+						>
+							<Input
+								id={`contribution-amount-${goal.id}`}
+								type="number"
+								step="0.01"
+								value={amount}
+								onChange={(e) => {
+									const value = e.target.value;
+									if (/^\d*\.?\d{0,2}$/.test(value)) setAmount(value);
+								}}
+								placeholder="0.00"
+							/>
+						</Field>
+						<Field label="Date" htmlFor={`contribution-date-${goal.id}`}>
+							<Input
+								id={`contribution-date-${goal.id}`}
+								type="date"
+								max={todayLocalISO()}
+								value={date}
+								onChange={(e) => setDate(e.target.value)}
+							/>
+						</Field>
 					</div>
 
-					{formError && <p style={{ color: "red" }}>{formError}</p>}
+					{formError && <Alert tone="error">{formError}</Alert>}
 
-					<button type="submit" disabled={isSaving}>
+					<Button type="submit" isLoading={isSaving}>
 						{isSaving ? "Adding..." : "Add contribution"}
-					</button>
+					</Button>
 				</form>
 			) : (
-				<p>This goal is fully funded. 🎉</p>
+				<Alert tone="success" className="mt-5">
+					This goal is fully funded. 🎉
+				</Alert>
 			)}
-		</div>
+		</Card>
 	);
 }

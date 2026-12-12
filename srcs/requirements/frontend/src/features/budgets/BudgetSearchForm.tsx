@@ -4,6 +4,7 @@ import {
 	validateKeyword,
 	validateMonthRange,
 } from "../../lib/searchValidation";
+import { Alert, Button, Field, Input, Select } from "../../components/ui/Primitives";
 import type { Category } from "../categories/types";
 import type { BudgetSearchFilters } from "./types";
 
@@ -75,211 +76,205 @@ export function BudgetSearchForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<h3>Search budgets</h3>
-
+		<form onSubmit={handleSubmit} className="space-y-4">
 			<div>
-				<label htmlFor="budget-search-q">Keyword</label>
-				<input
-					id="budget-search-q"
-					value={draft.q}
-					maxLength={100}
-					placeholder="Category name"
-					onChange={(event) => update({ q: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-category">Category</label>
-				<select
-					id="budget-search-category"
-					value={draft.categoryId ?? ""}
-					onChange={(event) =>
-						update({
-							categoryId: event.target.value
-								? Number(event.target.value)
-								: null,
-						})
-					}
-				>
-					<option value="">All categories</option>
-					{categories.map((category) => (
-						<option key={category.id} value={category.id}>
-							{category.name}
-						</option>
-					))}
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-month">Month</label>
-				<input
-					id="budget-search-month"
-					type="month"
-					value={draft.month}
-					onChange={(event) => update({ month: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-start-month">From month</label>
-				<input
-					id="budget-search-start-month"
-					type="month"
-					value={draft.startMonth}
-					onChange={(event) => update({ startMonth: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-end-month">To month</label>
-				<input
-					id="budget-search-end-month"
-					type="month"
-					value={draft.endMonth}
-					onChange={(event) => update({ endMonth: event.target.value })}
-				/>
-			</div>
-
-			<p>Use either one month or a month range, not both.</p>
-
-			<div>
-				<label htmlFor="budget-search-min-limit">Min monthly limit</label>
-				<input
-					id="budget-search-min-limit"
-					type="number"
-					min="0"
-					step="0.01"
-					value={draft.minLimit}
-					onChange={(event) => setAmount("minLimit", event.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-max-limit">Max monthly limit</label>
-				<input
-					id="budget-search-max-limit"
-					type="number"
-					min="0"
-					step="0.01"
-					value={draft.maxLimit}
-					onChange={(event) => setAmount("maxLimit", event.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-min-spent">Min spent</label>
-				<input
-					id="budget-search-min-spent"
-					type="number"
-					min="0"
-					step="0.01"
-					value={draft.minSpent}
-					onChange={(event) => setAmount("minSpent", event.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-max-spent">Max spent</label>
-				<input
-					id="budget-search-max-spent"
-					type="number"
-					min="0"
-					step="0.01"
-					value={draft.maxSpent}
-					onChange={(event) => setAmount("maxSpent", event.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-min-remaining">Min remaining amount</label>
-				<input
-					id="budget-search-min-remaining"
-					type="number"
-					step="0.01"
-					value={draft.minRemainingAmount}
-					onChange={(event) =>
-						setSignedAmount("minRemainingAmount", event.target.value)
-					}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-max-remaining">Max remaining amount</label>
-				<input
-					id="budget-search-max-remaining"
-					type="number"
-					step="0.01"
-					value={draft.maxRemainingAmount}
-					onChange={(event) =>
-						setSignedAmount("maxRemainingAmount", event.target.value)
-					}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-status">Status</label>
-				<select
-					id="budget-search-status"
-					value={draft.status}
-					onChange={(event) =>
-						update({
-							status: event.target.value as BudgetSearchFilters["status"],
-						})
-					}
-				>
-					<option value="">Any status</option>
-					<option value="onTrack">On track</option>
-					<option value="overspent">Overspent</option>
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-sort">Sort by</label>
-				<select
-					id="budget-search-sort"
-					value={draft.sort}
-					onChange={(event) =>
-						update({ sort: event.target.value as BudgetSearchFilters["sort"] })
-					}
-				>
-					<option value="month">Month</option>
-					<option value="categoryName">Category</option>
-					<option value="limit">Monthly limit</option>
-					<option value="spent">Amount spent</option>
-					<option value="remainingAmount">Remaining amount</option>
-					<option value="usagePercentage">Usage %</option>
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="budget-search-direction">Direction</label>
-				<select
-					id="budget-search-direction"
-					value={draft.direction}
-					onChange={(event) =>
-						update({
-							direction: event.target.value as BudgetSearchFilters["direction"],
-						})
-					}
-				>
-					<option value="desc">Descending</option>
-					<option value="asc">Ascending</option>
-				</select>
-			</div>
-
-			{error && (
-				<p role="alert" style={{ color: "red" }}>
-					{error}
+				<h2 className="text-lg">Search & filter</h2>
+				<p className="mt-1 text-sm text-ink-500">
+					Find budgets by category, month, limit, spend or status.
 				</p>
-			)}
+			</div>
 
-			<button type="submit" disabled={busy}>
-				Apply filters
-			</button>
-			<button type="button" onClick={handleReset} disabled={busy}>
-				Reset
-			</button>
+			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+				<Field label="Keyword" htmlFor="budget-search-q">
+					<Input
+						id="budget-search-q"
+						value={draft.q}
+						maxLength={100}
+						placeholder="Category name"
+						onChange={(event) => update({ q: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="Category" htmlFor="budget-search-category">
+					<Select
+						id="budget-search-category"
+						value={draft.categoryId ?? ""}
+						onChange={(event) =>
+							update({
+								categoryId: event.target.value
+									? Number(event.target.value)
+									: null,
+							})
+						}
+					>
+						<option value="">All categories</option>
+						{categories.map((category) => (
+							<option key={category.id} value={category.id}>
+								{category.name}
+							</option>
+						))}
+					</Select>
+				</Field>
+
+				<Field label="Month" htmlFor="budget-search-month">
+					<Input
+						id="budget-search-month"
+						type="month"
+						value={draft.month}
+						onChange={(event) => update({ month: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="From month" htmlFor="budget-search-start-month">
+					<Input
+						id="budget-search-start-month"
+						type="month"
+						value={draft.startMonth}
+						onChange={(event) => update({ startMonth: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="To month" htmlFor="budget-search-end-month">
+					<Input
+						id="budget-search-end-month"
+						type="month"
+						value={draft.endMonth}
+						onChange={(event) => update({ endMonth: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="Min monthly limit" htmlFor="budget-search-min-limit">
+					<Input
+						id="budget-search-min-limit"
+						type="number"
+						min="0"
+						step="0.01"
+						value={draft.minLimit}
+						onChange={(event) => setAmount("minLimit", event.target.value)}
+					/>
+				</Field>
+
+				<Field label="Max monthly limit" htmlFor="budget-search-max-limit">
+					<Input
+						id="budget-search-max-limit"
+						type="number"
+						min="0"
+						step="0.01"
+						value={draft.maxLimit}
+						onChange={(event) => setAmount("maxLimit", event.target.value)}
+					/>
+				</Field>
+
+				<Field label="Min spent" htmlFor="budget-search-min-spent">
+					<Input
+						id="budget-search-min-spent"
+						type="number"
+						min="0"
+						step="0.01"
+						value={draft.minSpent}
+						onChange={(event) => setAmount("minSpent", event.target.value)}
+					/>
+				</Field>
+
+				<Field label="Max spent" htmlFor="budget-search-max-spent">
+					<Input
+						id="budget-search-max-spent"
+						type="number"
+						min="0"
+						step="0.01"
+						value={draft.maxSpent}
+						onChange={(event) => setAmount("maxSpent", event.target.value)}
+					/>
+				</Field>
+
+				<Field label="Min remaining amount" htmlFor="budget-search-min-remaining">
+					<Input
+						id="budget-search-min-remaining"
+						type="number"
+						step="0.01"
+						value={draft.minRemainingAmount}
+						onChange={(event) =>
+							setSignedAmount("minRemainingAmount", event.target.value)
+						}
+					/>
+				</Field>
+
+				<Field label="Max remaining amount" htmlFor="budget-search-max-remaining">
+					<Input
+						id="budget-search-max-remaining"
+						type="number"
+						step="0.01"
+						value={draft.maxRemainingAmount}
+						onChange={(event) =>
+							setSignedAmount("maxRemainingAmount", event.target.value)
+						}
+					/>
+				</Field>
+
+				<Field label="Status" htmlFor="budget-search-status">
+					<Select
+						id="budget-search-status"
+						value={draft.status}
+						onChange={(event) =>
+							update({
+								status: event.target.value as BudgetSearchFilters["status"],
+							})
+						}
+					>
+						<option value="">Any status</option>
+						<option value="onTrack">On track</option>
+						<option value="overspent">Overspent</option>
+					</Select>
+				</Field>
+
+				<Field label="Sort by" htmlFor="budget-search-sort">
+					<Select
+						id="budget-search-sort"
+						value={draft.sort}
+						onChange={(event) =>
+							update({ sort: event.target.value as BudgetSearchFilters["sort"] })
+						}
+					>
+						<option value="month">Month</option>
+						<option value="categoryName">Category</option>
+						<option value="limit">Monthly limit</option>
+						<option value="spent">Amount spent</option>
+						<option value="remainingAmount">Remaining amount</option>
+						<option value="usagePercentage">Usage %</option>
+					</Select>
+				</Field>
+
+				<Field label="Direction" htmlFor="budget-search-direction">
+					<Select
+						id="budget-search-direction"
+						value={draft.direction}
+						onChange={(event) =>
+							update({
+								direction: event.target
+									.value as BudgetSearchFilters["direction"],
+							})
+						}
+					>
+						<option value="desc">Descending</option>
+						<option value="asc">Ascending</option>
+					</Select>
+				</Field>
+			</div>
+
+			<p className="text-xs text-ink-500">
+				Use either one month or a month range, not both.
+			</p>
+
+			{error && <Alert tone="error">{error}</Alert>}
+
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={busy}>
+					Apply filters
+				</Button>
+				<Button type="button" variant="secondary" onClick={handleReset} disabled={busy}>
+					Reset
+				</Button>
+			</div>
 		</form>
 	);
 }

@@ -1,7 +1,17 @@
-
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	EmptyState,
+	PageHeader,
+	ProgressBar,
+} from "../../components/ui/Primitives";
+import { SkeletonList } from "../../components/ui/Skeletons";
 import { Pagination } from "../../components/ui/Pagination";
+import { BRAND_ASSETS } from "../../lib/brand";
 import { formatMoney } from "../../lib/format";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useAuth } from "../auth/useAuth";
@@ -36,15 +46,16 @@ export function SavingGoalsPage() {
 	const { workspace } = useWorkspace();
 
 	if (!workspace) {
-		return <p>Select a workspace to manage its saving goals.</p>;
+		return (
+			<EmptyState
+				title="Select a workspace"
+				description="Choose a workspace above to manage its saving goals."
+				image={BRAND_ASSETS.savingsJar}
+			/>
+		);
 	}
 
-	return (
-		<SavingGoalsPageContent
-			key={workspace.id}
-			workspace={workspace}
-		/>
-	);
+	return <SavingGoalsPageContent key={workspace.id} workspace={workspace} />;
 }
 
 type SavingGoalsPageContentProps = {
@@ -112,104 +123,147 @@ function SavingGoalsPageContent({ workspace }: SavingGoalsPageContentProps) {
 	};
 
 	return (
-		<div>
-			<h2>Saving goals — {workspace.name}</h2>
-
-			<h3>{editing ? "Edit saving goal" : "Add saving goal"}</h3>
-
-			{editing ? (
-				<SavingGoalForm
-					key={editing.id}
-					initialValues={editing}
-					onSubmit={handleUpdate}
-					submitLabel="Save changes"
-					onCancel={() => setEditing(null)}
-				/>
-			) : (
-				<SavingGoalForm onSubmit={create} />
-			)}
-
-			<SavingGoalSearchForm
-				initialFilters={DEFAULT_FILTERS}
-				onApply={handleApply}
-				onReset={handleReset}
-				busy={isLoading}
+		<div className="space-y-6">
+			<PageHeader
+				title="Saving goals"
+				description={`${workspace.name} · Put money aside for the things that matter.`}
+				actions={
+					result ? <Badge tone="neutral">{result.total} total</Badge> : undefined
+				}
 			/>
 
-			<h3>Saving goals{result ? ` (${result.total})` : ""}</h3>
+			<Card>
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 className="text-lg">
+							{editing ? "Edit saving goal" : "Add saving goal"}
+						</h2>
+						<p className="mt-1 text-sm text-ink-500">
+							{editing
+								? "Update the goal and save your changes."
+								: "Name the goal and set the amount you want to reach."}
+						</p>
+					</div>
+					{editing && <Badge tone="gold">Editing</Badge>}
+				</div>
 
-			{isLoading && <p>Loading...</p>}
+				{editing ? (
+					<SavingGoalForm
+						key={editing.id}
+						initialValues={editing}
+						onSubmit={handleUpdate}
+						submitLabel="Save changes"
+						onCancel={() => setEditing(null)}
+					/>
+				) : (
+					<SavingGoalForm onSubmit={create} />
+				)}
+			</Card>
 
-			{error && (
-				<p role="alert" style={{ color: "red" }}>
-					{error}
-				</p>
-			)}
+			<Card>
+				<SavingGoalSearchForm
+					initialFilters={DEFAULT_FILTERS}
+					onApply={handleApply}
+					onReset={handleReset}
+					busy={isLoading}
+				/>
+			</Card>
 
-			{actionError && (
-				<p role="alert" style={{ color: "red" }}>
-					{actionError}
-				</p>
-			)}
+			{error && <Alert tone="error">{error}</Alert>}
+			{actionError && <Alert tone="error">{actionError}</Alert>}
 
-			{!isLoading && result && result.items.length === 0 && (
-				<p>No saving goals match these filters.</p>
-			)}
+			<section className="space-y-3">
+				<h2 className="text-lg">Goals{result ? ` (${result.total})` : ""}</h2>
 
-			<ul>
-				{goals.map((goal) => {
-					const progress =
-						goal.completionPercentage != null
-							? Math.round(goal.completionPercentage)
-							: goal.targetAmount > 0
-								? Math.min(
-										100,
-										Math.round((goal.savedAmount / goal.targetAmount) * 100)
-									)
-								: 0;
+				{isLoading ? (
+					<SkeletonList rows={5} />
+				) : result && result.items.length === 0 ? (
+					<EmptyState
+						title="No saving goals match these filters"
+						description="Start a goal above and watch the jar fill up."
+						image={BRAND_ASSETS.savingsJar}
+					/>
+				) : (
+					<Card padding="none" className="overflow-hidden">
+						<ul className="divide-y divide-ink-100">
+							{goals.map((goal) => {
+								const progress =
+									goal.completionPercentage != null
+										? Math.round(goal.completionPercentage)
+										: goal.targetAmount > 0
+											? Math.min(
+													100,
+													Math.round((goal.savedAmount / goal.targetAmount) * 100)
+												)
+											: 0;
+								const remaining =
+									goal.remainingAmount ??
+									Math.max(0, goal.targetAmount - goal.savedAmount);
+								const completed = goal.status === "completed" || progress >= 100;
 
-					return (
-						<li key={goal.id}>
-							<strong>{goal.name}</strong> — {formatMoney(goal.savedAmount)} /{" "}
-							{formatMoney(goal.targetAmount)} ({progress}%)
+								return (
+									<li key={goal.id} className="p-4 sm:p-5">
+										<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+											<div className="min-w-0">
+												<div className="flex flex-wrap items-center gap-2">
+													<p className="truncate font-semibold text-ink-900">
+														{goal.name}
+													</p>
+													<Badge tone={completed ? "success" : "info"}>
+														{completed ? "Completed" : "Active"}
+													</Badge>
+												</div>
+												<p className="mt-1 text-sm text-ink-500">
+													{formatMoney(goal.savedAmount)} of{" "}
+													{formatMoney(goal.targetAmount)} ·{" "}
+													{formatMoney(remaining)} remaining
+												</p>
+											</div>
 
-							{goal.remainingAmount != null && (
-								<> — remaining {formatMoney(goal.remainingAmount)}</>
-							)}
+											<div className="flex flex-wrap gap-2">
+												{canModify(goal, user, workspace) && (
+													<>
+														<Button
+															type="button"
+															variant="secondary"
+															size="sm"
+															onClick={() => setEditing(goal)}
+														>
+															Edit
+														</Button>
+														<Button
+															type="button"
+															variant="danger"
+															size="sm"
+															onClick={() => handleDelete(goal)}
+														>
+															Delete
+														</Button>
+													</>
+												)}
+												<Button
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={() =>
+														setSelectedId(selectedId === goal.id ? null : goal.id)
+													}
+												>
+													{selectedId === goal.id
+														? "Hide contributions"
+														: "Contributions"}
+												</Button>
+											</div>
+										</div>
 
-							{goal.status && (
-								<>
-									{" "}
-									— {goal.status === "completed" ? "Completed" : "Active"}
-								</>
-							)}
-
-							{canModify(goal, user, workspace) && (
-								<>
-									<button type="button" onClick={() => setEditing(goal)}>
-										Edit
-									</button>
-
-									<button type="button" onClick={() => handleDelete(goal)}>
-										Delete
-									</button>
-								</>
-							)}
-
-							<button
-								type="button"
-								onClick={() =>
-									setSelectedId(selectedId === goal.id ? null : goal.id)
-								}
-							>
-								{selectedId === goal.id
-									? "Hide contributions"
-									: "Contributions"}
-							</button>
-						</li>
-					);
-				})}
-			</ul>
+										<ProgressBar className="mt-4" value={progress} label="Saved" />
+									</li>
+								);
+							})}
+						</ul>
+					</Card>
+				)}
+			</section>
 
 			{selectedGoal && (
 				<SavingGoalContributions

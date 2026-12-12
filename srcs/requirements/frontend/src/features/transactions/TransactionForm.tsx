@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { Alert, Button, Field, Input, Select } from "../../components/ui/Primitives";
 import { todayLocalISO } from "../../lib/format";
 import type { Category } from "../categories/types";
 import type { Transaction, CreateTransactionDto, TransactionType } from "./types";
@@ -83,83 +84,98 @@ export function TransactionForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<div>
-				<label htmlFor="transaction-name">Description</label>
-				<input
-					id="transaction-name"
-					value={name}
-					onChange={(e) => setName(e.target.value)}
-				/>
+		<form onSubmit={handleSubmit} className="space-y-4">
+			<div className="grid gap-4 sm:grid-cols-2">
+				<Field label="Description" htmlFor="transaction-name" className="sm:col-span-2">
+					<Input
+						id="transaction-name"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+						placeholder="Krabby Patty ingredients"
+					/>
+				</Field>
+
+				<Field label="Category" htmlFor="transaction-category">
+					<Select
+						id="transaction-category"
+						value={categoryName}
+						onChange={(e) => setCategoryName(e.target.value)}
+					>
+						<option value="">Select a category</option>
+						{categories.map((category) => (
+							<option key={category.id} value={category.name}>
+								{category.name}
+							</option>
+						))}
+					</Select>
+				</Field>
+
+				<Field label="Amount" htmlFor="transaction-amount">
+					<Input
+						id="transaction-amount"
+						type="number"
+						step="0.01"
+						value={amount}
+						onChange={(e) => {
+							const value = e.target.value;
+							if (/^\d*\.?\d{0,2}$/.test(value)) setAmount(value);
+						}}
+						placeholder="0.00"
+					/>
+				</Field>
+
+				<Field label="Date" htmlFor="transaction-date">
+					<Input
+						id="transaction-date"
+						type="date"
+						max={todayLocalISO()}
+						value={date}
+						onChange={(e) => setDate(e.target.value)}
+					/>
+				</Field>
+
+				<Field label="Type" htmlFor="transaction-type">
+					<Select
+						id="transaction-type"
+						value={type}
+						onChange={(e) => setType(e.target.value as TransactionType)}
+					>
+						<option value="Expense">Expense</option>
+						<option value="Income">Income</option>
+					</Select>
+				</Field>
 			</div>
 
-			<div>
-				<label htmlFor="transaction-category">Category</label>
-				<select
-					id="transaction-category"
-					value={categoryName}
-					onChange={(e) => setCategoryName(e.target.value)}
-				>
-					<option value="">Select a category</option>
-					{categories.map((category) => (
-						<option key={category.id} value={category.name}>
-							{category.name}
-						</option>
-					))}
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-amount">Amount</label>
-				<input
-					id="transaction-amount"
-					type="number"
-					step="0.01"
-					value={amount}
-					onChange={(e) => {
-						const value = e.target.value;
-						if (/^\d*\.?\d{0,2}$/.test(value)) setAmount(value);
-					}}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-date">Date</label>
-				<input
-					id="transaction-date"
-					type="date"
-					max={todayLocalISO()}
-					value={date}
-					onChange={(e) => setDate(e.target.value)}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="transaction-type">Type</label>
-				<select
-					id="transaction-type"
-					value={type}
-					onChange={(e) => setType(e.target.value as TransactionType)}
-				>
-					<option value="Expense">Expense</option>
-					<option value="Income">Income</option>
-				</select>
-			</div>
+			{name && (
+				<p className="text-xs text-ink-500">
+					{type === "Income"
+						? "Money coming in — shown in green."
+						: "Money going out — shown in red."}
+				</p>
+			)}
 
 			{categories.length === 0 && (
-				<p>Create a category first — every transaction belongs to one.</p>
+				<Alert tone="warning">
+					Create a category first — every transaction belongs to one.
+				</Alert>
 			)}
 
-			{error && <p style={{ color: "red" }}>{error}</p>}
+			{error && <Alert tone="error">{error}</Alert>}
 
-			<button type="submit" disabled={isSaving || categories.length === 0}>
-				{isSaving ? "Saving..." : submitLabel}
-			</button>
-			{onCancel && (
-				<button type="button" onClick={onCancel}>
-					Cancel
-				</button>
-			)}
+			<div className="flex flex-wrap gap-2">
+				<Button
+					type="submit"
+					isLoading={isSaving}
+					disabled={categories.length === 0}
+				>
+					{isSaving ? "Saving..." : submitLabel}
+				</Button>
+				{onCancel && (
+					<Button type="button" variant="secondary" onClick={onCancel}>
+						Cancel
+					</Button>
+				)}
+			</div>
 		</form>
 	);
 }

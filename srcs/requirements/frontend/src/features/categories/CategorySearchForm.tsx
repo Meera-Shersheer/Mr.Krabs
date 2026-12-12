@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { validateKeyword } from "../../lib/searchValidation";
+import { Alert, Button, Field, Input, Select } from "../../components/ui/Primitives";
 import type { CategorySearchFilters } from "./types";
 
 interface Props {
@@ -44,82 +45,86 @@ export function CategorySearchForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<h3>Search categories</h3>
-
+		<form onSubmit={handleSubmit} className="space-y-4">
 			<div>
-				<label htmlFor="category-search-q">Keyword</label>
-				<input
-					id="category-search-q"
-					value={draft.q}
-					maxLength={100}
-					placeholder="Category name"
-					onChange={(event) => update({ q: event.target.value })}
-				/>
-			</div>
-
-			<div>
-				<label htmlFor="category-search-used">Usage</label>
-				<select
-					id="category-search-used"
-					value={draft.used === null ? "" : String(draft.used)}
-					onChange={(event) =>
-						update({
-							used:
-								event.target.value === ""
-									? null
-									: event.target.value === "true",
-						})
-					}
-				>
-					<option value="">Any usage</option>
-					<option value="true">Used</option>
-					<option value="false">Unused</option>
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="category-search-sort">Sort by</label>
-				<select
-					id="category-search-sort"
-					value={draft.sort}
-					onChange={(event) =>
-						update({ sort: event.target.value as CategorySearchFilters["sort"] })
-					}
-				>
-					<option value="name">Name</option>
-					<option value="transactionCount">Transaction count</option>
-				</select>
-			</div>
-
-			<div>
-				<label htmlFor="category-search-direction">Direction</label>
-				<select
-					id="category-search-direction"
-					value={draft.direction}
-					onChange={(event) =>
-						update({
-							direction: event.target.value as CategorySearchFilters["direction"],
-						})
-					}
-				>
-					<option value="asc">Ascending</option>
-					<option value="desc">Descending</option>
-				</select>
-			</div>
-
-			{error && (
-				<p role="alert" style={{ color: "red" }}>
-					{error}
+				<h2 className="text-lg">Search & filter</h2>
+				<p className="mt-1 text-sm text-ink-500">
+					Find categories by name or usage.
 				</p>
-			)}
+			</div>
 
-			<button type="submit" disabled={busy}>
-				Apply filters
-			</button>
-			<button type="button" onClick={handleReset} disabled={busy}>
-				Reset
-			</button>
+			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				<Field label="Keyword" htmlFor="category-search-q">
+					<Input
+						id="category-search-q"
+						value={draft.q}
+						maxLength={100}
+						placeholder="Category name"
+						onChange={(event) => update({ q: event.target.value })}
+					/>
+				</Field>
+
+				<Field label="Usage" htmlFor="category-search-used">
+					<Select
+						id="category-search-used"
+						value={draft.used === null ? "" : String(draft.used)}
+						onChange={(event) =>
+							update({
+								used:
+									event.target.value === ""
+										? null
+										: event.target.value === "true",
+							})
+						}
+					>
+						<option value="">Any usage</option>
+						<option value="true">Used</option>
+						<option value="false">Unused</option>
+					</Select>
+				</Field>
+
+				<Field label="Sort by" htmlFor="category-search-sort">
+					<Select
+						id="category-search-sort"
+						value={draft.sort}
+						onChange={(event) =>
+							update({
+								sort: event.target.value as CategorySearchFilters["sort"],
+							})
+						}
+					>
+						<option value="name">Name</option>
+						<option value="transactionCount">Transaction count</option>
+					</Select>
+				</Field>
+
+				<Field label="Direction" htmlFor="category-search-direction">
+					<Select
+						id="category-search-direction"
+						value={draft.direction}
+						onChange={(event) =>
+							update({
+								direction: event.target
+									.value as CategorySearchFilters["direction"],
+							})
+						}
+					>
+						<option value="asc">Ascending</option>
+						<option value="desc">Descending</option>
+					</Select>
+				</Field>
+			</div>
+
+			{error && <Alert tone="error">{error}</Alert>}
+
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={busy}>
+					Apply filters
+				</Button>
+				<Button type="button" variant="secondary" onClick={handleReset} disabled={busy}>
+					Reset
+				</Button>
+			</div>
 		</form>
 	);
 }

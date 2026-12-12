@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { BRAND_NAME, BRAND_TAGLINE } from "../../lib/brand";
+import { cn } from "../../lib/cn";
 import { Header } from "../../features/auth/Header";
 
 const WORKSPACE_NAV_ITEMS = [
@@ -35,7 +37,7 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 			? [
 					{
 						to: `/workspaces/${workspaceId}`,
-						label: "Workspace details",
+						label: "Workspace",
 						end: true,
 					},
 				]
@@ -45,32 +47,45 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 	];
 
 	return (
-	    <div>
-	        {header ?? <Header />}
-	
-	        <nav
-	            style={{
-	                margin: "1rem 0",
-	                paddingBottom: "0.5rem",
-	                borderBottom: "1px solid #ddd",
-	            }}
-	        >
-	            {navItems.map((item) => (
-	                <NavLink
-	                    key={item.to}
-	                    to={item.to}
-	                    end={item.end}
-	                    style={({ isActive }) => ({
-	                        marginRight: "1rem",
-	                        fontWeight: isActive ? "bold" : "normal",
-	                    })}
-	                >
-	                    {item.label}
-	                </NavLink>
-	            ))}
-	        </nav>
-			
-	        <main>{children ?? <Outlet />}</main>
-	    </div>
+		<div className="flex min-h-screen flex-col bg-sand-100">
+			<header className="border-b border-sand-200 bg-sand-50/95 backdrop-blur lg:sticky lg:top-0 lg:z-40">
+				{header ?? <Header />}
+				<nav aria-label="Main navigation" className="border-t border-sand-200/70">
+					<ul className="mx-auto flex max-w-7xl flex-wrap items-center gap-1 px-4 py-2 sm:px-6 lg:flex-nowrap lg:overflow-x-auto lg:px-8">
+						{navItems.map((item) => (
+							<li key={item.to} className="shrink-0">
+								<NavLink
+									to={item.to}
+									end={item.end}
+									className={({ isActive }) =>
+										cn(
+											"inline-flex whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold no-underline transition hover:no-underline",
+											isActive
+												? "bg-money-600 text-white shadow-sm"
+												: "text-ink-600 hover:bg-white hover:text-ink-900"
+										)
+									}
+								>
+									{item.label}
+								</NavLink>
+							</li>
+						))}
+					</ul>
+				</nav>
+			</header>
+
+			<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+				{children ?? <Outlet />}
+			</main>
+
+			<footer className="mx-auto w-full max-w-7xl px-4 pb-28 pt-4 sm:px-6 sm:pb-10 lg:px-8">
+				<div className="flex flex-col items-center justify-between gap-2 border-t border-sand-200 pt-6 text-xs text-ink-400 sm:flex-row">
+					<p className="text-xs text-ink-400">
+						{BRAND_NAME} — {BRAND_TAGLINE}
+					</p>
+					<p className="text-xs text-ink-400">Built for careful spenders.</p>
+				</div>
+			</footer>
+		</div>
 	);
 }

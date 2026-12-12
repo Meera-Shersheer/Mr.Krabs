@@ -8,6 +8,8 @@ import { WorkspaceProvider } from "./features/workspaces/WorkspaceProvider";
 
 import { HubProvider } from "./features/realtime/HubProvider";
 
+import "./index.css";
+
 
 
 createRoot(document.getElementById("root")!).render(

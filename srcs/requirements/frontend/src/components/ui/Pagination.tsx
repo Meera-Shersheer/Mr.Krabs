@@ -1,4 +1,5 @@
 import { PAGE_SIZE_OPTIONS } from "../../api/pagination";
+import { Button } from "./Primitives";
 
 interface PaginationProps {
 	page: number;
@@ -28,64 +29,73 @@ export function Pagination({
 	const canGoNext = !disabled && totalPages > 0 && currentPage < totalPages;
 
 	return (
-		<div
-			style={{
-				display: "flex",
-				flexWrap: "wrap",
-				alignItems: "center",
-				gap: "0.75rem",
-				marginTop: "1rem",
-			}}
+		<nav
+			aria-label="Pagination"
+			className="mt-6 flex flex-col gap-3 rounded-card border border-ink-100 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between"
 		>
-			<span>
+			<p className="text-sm text-ink-500">
 				{hasResults ? `Showing ${start}–${end} of ${total}` : "No results"}
-			</span>
+			</p>
 
-			<label htmlFor="pagination-page-size">Per page</label>
-			<select
-				id="pagination-page-size"
-				value={pageSize}
-				disabled={disabled}
-				onChange={(event) => onPageSizeChange(Number(event.target.value))}
-			>
-				{PAGE_SIZE_OPTIONS.map((size) => (
-					<option key={size} value={size}>
-						{size}
-					</option>
-				))}
-			</select>
+			<div className="flex flex-wrap items-center gap-2">
+				<label
+					htmlFor="pagination-page-size"
+					className="text-xs font-semibold text-ink-500"
+				>
+					Per page
+				</label>
+				<select
+					id="pagination-page-size"
+					value={pageSize}
+					disabled={disabled}
+					onChange={(event) => onPageSizeChange(Number(event.target.value))}
+					className="w-auto py-1.5 text-xs"
+				>
+					{PAGE_SIZE_OPTIONS.map((size) => (
+						<option key={size} value={size}>
+							{size}
+						</option>
+					))}
+				</select>
 
-			<button
-				type="button"
-				onClick={() => onPageChange(1)}
-				disabled={!canGoPrevious}
-			>
-				First
-			</button>
-			<button
-				type="button"
-				onClick={() => onPageChange(currentPage - 1)}
-				disabled={!canGoPrevious}
-			>
-				Previous
-			</button>
-			<span>
-				Page {currentPage} of {lastPage}
-			</span>
-			<button
-				type="button"
-				onClick={() => onPageChange(currentPage + 1)}
-				disabled={!canGoNext}
-			>
-				Next
-			</button>
-			<button
-				type="button"
-				onClick={() => onPageChange(lastPage)}
-				disabled={!canGoNext}
-			>
-				Last
-			</button>
-		</div>
+				<Button
+					variant="secondary"
+					size="sm"
+					onClick={() => onPageChange(1)}
+					disabled={!canGoPrevious}
+				>
+					First
+				</Button>
+				<Button
+					variant="secondary"
+					size="sm"
+					onClick={() => onPageChange(currentPage - 1)}
+					disabled={!canGoPrevious}
+				>
+					Previous
+				</Button>
+
+				<span className="px-1 text-xs font-semibold text-ink-600">
+					Page {currentPage} of {lastPage}
+				</span>
+
+				<Button
+					variant="secondary"
+					size="sm"
+					onClick={() => onPageChange(currentPage + 1)}
+					disabled={!canGoNext}
+				>
+					Next
+				</Button>
+				<Button
+					variant="secondary"
+					size="sm"
+					onClick={() => onPageChange(lastPage)}
+					disabled={!canGoNext}
+				>
+					Last
+				</Button>
+			</div>
+		</nav>
 	);
 }

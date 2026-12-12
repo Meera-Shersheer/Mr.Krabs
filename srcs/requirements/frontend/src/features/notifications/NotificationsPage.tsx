@@ -1,5 +1,15 @@
 import { useState } from "react";
 import { Pagination } from "../../components/ui/Pagination";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	EmptyState,
+	PageHeader,
+} from "../../components/ui/Primitives";
+import { SkeletonList } from "../../components/ui/Skeletons";
+import { BRAND_ASSETS } from "../../lib/brand";
 import { usePageClamp } from "../../lib/usePagination";
 import { NotificationList } from "./NotificationList";
 import { useNotifications } from "./useNotifications";
@@ -44,34 +54,65 @@ export function NotificationsPage() {
 	};
 
 	return (
-		<div>
-			<h2>Notifications{result ? ` (${result.total})` : ""}</h2>
-			<p>{unreadCount === 0 ? "You're all caught up." : `${unreadCount} unread`}</p>
-
-			{isLoading && <p>Loading...</p>}
-			{error && <p style={{ color: "red" }}>Error: {error}</p>}
-			<div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
-				<button
-					type="button"
-					disabled={isLoading || bulkAction !== null || unreadCount === 0}
-					onClick={() => void handleMarkAllRead()}
-				>
-					{bulkAction === "read" ? "Marking as read..." : "Mark all as read"}
-				</button>
-				<button
-					type="button"
-					disabled={isLoading || bulkAction !== null || !result || result.total === 0}
-					onClick={() => void handleDeleteAll()}
-				>
-					{bulkAction === "delete" ? "Deleting..." : "Delete all"}
-				</button>
-			</div>
-
-			<NotificationList
-				notifications={notifications}
-				onToggleRead={(notification) => void markRead(notification, !notification.isRead)}
-				onDelete={handleDelete}
+		<div className="space-y-6">
+			<PageHeader
+				title={`Notifications${result ? ` (${result.total})` : ""}`}
+				description={
+					unreadCount === 0
+						? "You're all caught up."
+						: `${unreadCount} unread — stay on top of your money.`
+				}
+				actions={
+					<>
+						<Badge tone={unreadCount > 0 ? "warning" : "success"}>
+							{unreadCount} unread
+						</Badge>
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							disabled={isLoading || bulkAction !== null || unreadCount === 0}
+							onClick={() => void handleMarkAllRead()}
+						>
+							{bulkAction === "read" ? "Marking as read..." : "Mark all as read"}
+						</Button>
+						<Button
+							type="button"
+							variant="danger"
+							size="sm"
+							disabled={
+								isLoading || bulkAction !== null || !result || result.total === 0
+							}
+							onClick={() => void handleDeleteAll()}
+						>
+							{bulkAction === "delete" ? "Deleting..." : "Delete all"}
+						</Button>
+					</>
+				}
 			/>
+
+			{error && <Alert tone="error">Error: {error}</Alert>}
+
+			{isLoading ? (
+				<SkeletonList rows={5} />
+			) : result && result.total === 0 ? (
+				<EmptyState
+					title="No notifications yet"
+					description="Activity from your workspaces will show up here."
+					image={BRAND_ASSETS.coin}
+				/>
+			) : (
+				<Card padding="sm">
+					<NotificationList
+						notifications={notifications}
+						onToggleRead={(notification) =>
+							void markRead(notification, !notification.isRead)
+						}
+						onDelete={handleDelete}
+					/>
+				</Card>
+			)}
+
 			{result && (
 				<Pagination
 					page={page}

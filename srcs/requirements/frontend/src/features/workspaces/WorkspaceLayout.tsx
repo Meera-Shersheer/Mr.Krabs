@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useParams } from "react-router-dom";
 import { AppLayout } from "../../components/layout/AppLayout";
+import { Alert, Button, Card } from "../../components/ui/Primitives";
+import { PageSkeleton } from "../../components/ui/Skeletons";
 import { useWorkspace } from "./useWorkspace";
 
 interface Props {
@@ -29,30 +31,40 @@ function WorkspaceRouteContent({ id, header }: Props & { id: number }) {
 
 	let content: ReactNode;
 	if (isLoading && !workspace) {
-		content = <p>Loading workspace...</p>;
+		content = <PageSkeleton showFilters={false} rows={4} />;
 	} else if (error) {
 		content = (
-			<div role="alert">
-				<p>Could not load workspaces: {error}</p>
-				<button type="button" onClick={() => void refresh()}>
+			<Alert tone="error" title="Could not load workspaces">
+				<p>{error}</p>
+				<Button
+					type="button"
+					variant="secondary"
+					size="sm"
+					className="mt-3"
+					onClick={() => void refresh()}
+				>
 					Retry
-				</button>
-			</div>
+				</Button>
+			</Alert>
 		);
 	} else if (!workspace) {
 		content = (
-			<div role="alert">
-				<p>You don't have access to this workspace.</p>
+			<Card className="mx-auto max-w-lg text-center">
+				<h2 className="text-lg">You don't have access to this workspace</h2>
+				<p className="mt-2 text-sm text-ink-500">
+					It may have been deleted, or you may have left it.
+				</p>
 				<Link
 					to={
 						personalWorkspace
 							? `/workspaces/${personalWorkspace.id}/dashboard`
 							: "/"
 					}
+					className="mt-4 inline-block"
 				>
 					Go to your personal workspace
 				</Link>
-			</div>
+			</Card>
 		);
 	} else {
 		content = <Outlet key={id} />;

@@ -1,6 +1,8 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
-import { useAuth } from "./features/auth/useAuth";
 import { AppLayout } from "./components/layout/AppLayout";
+import { Alert } from "./components/ui/Primitives";
+import { AppShellSkeleton, AuthSkeleton, PageSkeleton } from "./components/ui/Skeletons";
+import { useAuth } from "./features/auth/useAuth";
 import { Header } from "./features/auth/Header";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
@@ -26,7 +28,7 @@ function GuestRoute() {
   const { user, isInitializing } = useAuth();
 
   if (isInitializing) {
-    return <div>Loading...</div>;
+    return <AuthSkeleton />;
   }
 
   return user ? <Navigate to="/transactions" replace /> : <Outlet />;
@@ -36,10 +38,17 @@ function ProtectedRoute() {
   const { user, isInitializing } = useAuth();
 
   if (isInitializing) {
-    return <div>Loading...</div>;
+    return <AppShellSkeleton />;
   }
 
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  return user ? (
+    <>
+      <Outlet />
+      <NotificationBell />
+    </>
+  ) : (
+    <Navigate to="/login" replace />
+  );
 }
 
 function EnrollmentRoute() {
@@ -59,21 +68,30 @@ function App() {
     } = useWorkspace();
 
     const header = (
-        <div>
+        <>
             <Header />
             <WorkspaceSwitcher />
-            <NotificationBell />
-        </div>
+        </>
     );
 
     const activeWorkspaceRedirect = (path = "/dashboard") => {
-        if (isLoading) return <p>Loading workspace...</p>;
-        if (error) return <p role="alert">Could not load workspaces: {error}</p>;
+        if (isLoading) return <PageSkeleton showFilters={false} />;
+        if (error) {
+            return (
+                <Alert tone="error" title="Could not load workspaces">
+                    {error}
+                </Alert>
+            );
+        }
 
         const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
 
         if (!targetWorkspaceId) {
-            return <p role="alert">Your personal workspace could not be found.</p>;
+            return (
+                <Alert tone="warning" title="Workspace missing">
+                    Your personal workspace could not be found.
+                </Alert>
+            );
         }
 
         return (

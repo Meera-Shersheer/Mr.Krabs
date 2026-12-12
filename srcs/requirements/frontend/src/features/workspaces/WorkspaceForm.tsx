@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
 import type { CreateWorkspaceDto, Workspace } from "./types";
 
 interface Props {
@@ -41,28 +42,34 @@ export function WorkspaceForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<div>
-				<label htmlFor="workspace-name">Name</label>
-				<input
+		<form onSubmit={handleSubmit} className="space-y-4">
+			<Field
+				label="Workspace name"
+				htmlFor="workspace-name"
+				hint="Something recognisable, like Krusty Krab HQ."
+			>
+				<Input
 					id="workspace-name"
 					required
 					maxLength={100}
 					value={name}
 					onChange={(e) => setName(e.target.value)}
+					placeholder="Krusty Krab HQ"
 				/>
+			</Field>
+
+			{error && <Alert tone="error">{error}</Alert>}
+
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={isSaving}>
+					{isSaving ? "Saving..." : submitLabel}
+				</Button>
+				{onCancel && (
+					<Button type="button" variant="secondary" onClick={onCancel}>
+						Cancel
+					</Button>
+				)}
 			</div>
-
-			{error && <p style={{ color: "red" }}>{error}</p>}
-
-			<button type="submit" disabled={isSaving}>
-				{isSaving ? "Saving..." : submitLabel}
-			</button>
-			{onCancel && (
-				<button type="button" onClick={onCancel}>
-					Cancel
-				</button>
-			)}
 		</form>
 	);
 }

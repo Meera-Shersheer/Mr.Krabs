@@ -1,92 +1,100 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { AuthLayout } from "../../components/layout/AuthLayout";
+import { Alert, Button, Field, Input, Textarea } from "../../components/ui/Primitives";
 import { authService } from "./authService";
 
 export function ConfirmEmailPage() {
-  const [userId, setUserId] = useState("");
-  const [token, setToken] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+	const [userId, setUserId] = useState("");
+	const [token, setToken] = useState("");
+	const [isSaving, setIsSaving] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [success, setSuccess] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
+	const handleSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setError(null);
+		setSuccess(null);
 
-    if (!userId.trim() || !token.trim()) {
-      setError("Please enter both your user ID and confirmation token.");
-      return;
-    }
+		if (!userId.trim() || !token.trim()) {
+			setError("Please enter both your user ID and confirmation token.");
+			return;
+		}
 
-    setIsSaving(true);
+		setIsSaving(true);
 
-    try {
-      const response = await authService.confirmEmail(
-        userId.trim(),
-        token.trim()
-      );
+		try {
+			const response = await authService.confirmEmail(userId.trim(), token.trim());
+			setSuccess(response.message);
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Email confirmation failed. Please try again."
+			);
+		} finally {
+			setIsSaving(false);
+		}
+	};
 
-      setSuccess(response.message);
-    }
-	catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Email confirmation failed. Please try again."
-      );
-    }
-	finally {
-      setIsSaving(false);
-    }
-  };
+	if (success) {
+		return (
+			<AuthLayout
+				title="Email confirmed"
+				subtitle="Your account is ready — welcome aboard."
+			>
+				<Alert tone="success">{success}</Alert>
+				<Button
+					type="button"
+					size="lg"
+					className="mt-5 w-full"
+					onClick={() => {
+						window.location.href = "/login";
+					}}
+				>
+					Go to login
+				</Button>
+				<p className="mt-4 text-center text-sm">
+					<Link to="/login">Back to login</Link>
+				</p>
+			</AuthLayout>
+		);
+	}
 
-  return (
-    <div>
-      {success ? (
-        <>
-          <h2>Email confirmed</h2>
-          <p>{success}</p>
-          <Link to="/login">Go to login</Link>
-        </>
-      ) : (
-        <>
-          <h2>Confirm your email</h2>
-          <p>
-            Enter the user ID and confirmation token provided in your
-            confirmation email.
-          </p>
+	return (
+		<AuthLayout
+			title="Confirm your email"
+			subtitle="Enter the user ID and confirmation token from your confirmation email."
+		>
+			<form onSubmit={handleSubmit} className="space-y-4">
+				<Field label="User ID" htmlFor="userId">
+					<Input
+						id="userId"
+						type="text"
+						value={userId}
+						onChange={(e) => setUserId(e.target.value)}
+					/>
+				</Field>
 
-          <form onSubmit={handleSubmit}>
-            <div>
-              <label htmlFor="userId">User ID</label>
-              <input
-                id="userId"
-                type="text"
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-              />
-            </div>
+				<Field label="Confirmation token" htmlFor="token">
+					<Textarea
+						id="token"
+						value={token}
+						onChange={(e) => setToken(e.target.value)}
+						rows={4}
+					/>
+				</Field>
 
-            <div>
-              <label htmlFor="token">Confirmation token</label>
-              <textarea
-                id="token"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                rows={4}
-              />
-            </div>
+				{error && <Alert tone="error">{error}</Alert>}
 
-            {error && <p style={{ color: "red" }}>{error}</p>}
+				<Button type="submit" size="lg" isLoading={isSaving} className="w-full">
+					{isSaving ? "Confirming..." : "Confirm email"}
+				</Button>
+			</form>
 
-            <button type="submit" disabled={isSaving}>
-              {isSaving ? "Confirming..." : "Confirm email"}
-            </button>
-          </form>
-        </>
-      )}
-    </div>
-  );
+			<p className="mt-5 text-center text-sm">
+				<Link to="/login">Back to login</Link>
+			</p>
+		</AuthLayout>
+	);
 }

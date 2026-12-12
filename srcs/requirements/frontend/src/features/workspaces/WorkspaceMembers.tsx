@@ -1,5 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	EmptyState,
+} from "../../components/ui/Primitives";
+import { SkeletonList } from "../../components/ui/Skeletons";
+import { BRAND_ASSETS } from "../../lib/brand";
 import { formatDateTime } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 import { useWorkspace } from "./useWorkspace";
@@ -64,52 +73,107 @@ export function WorkspaceMembers({ workspace }: { workspace: Workspace }) {
 	};
 
 	return (
-		<section>
-			<h3>Members of {workspace.name}</h3>
+		<Card padding="none" className="overflow-hidden">
+			<div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 p-5">
+				<div>
+					<h2 className="text-lg">Members</h2>
+					<p className="mt-1 text-sm text-ink-500">
+						People who can see and update this workspace.
+					</p>
+				</div>
+				<Badge tone="neutral">{members.length} members</Badge>
+			</div>
 
-			{isLoading && <p>Loading members...</p>}
-			{error && <p style={{ color: "red" }}>{error}</p>}
+			{isLoading && <SkeletonList rows={3} />}
+			{error && (
+				<Alert tone="error" className="m-5">
+					{error}
+				</Alert>
+			)}
 
-			<ul>
-				{members.map((member) => (
-					<li key={member.id}>
-						{member.name ? `${member.name} (${member.email})` : member.email} —{" "}
-						{member.role} — joined {formatDateTime(member.joinedAt)}
-						{member.userId === user?.id && " (you)"}
-						{isOwner && member.role === "Member" && (
-							<>
-								{" "}
-								<button
-									type="button"
-									disabled={busy === member.userId}
-									onClick={() => handleTransfer(member.userId)}
-								>
-									Make owner
-								</button>
-								<button
-									type="button"
-									disabled={busy === member.userId}
-									onClick={() => handleRemove(member.userId)}
-								>
-									Remove
-								</button>
-							</>
-						)}
-					</li>
-				))}
-			</ul>
+			{!isLoading && members.length === 0 && !error && (
+				<EmptyState
+					title="No members found"
+					description="Invite someone from the invitations section below."
+					image={BRAND_ASSETS.profile}
+					className="m-5"
+				/>
+			)}
 
-			{members.length === 0 && !isLoading && <p>No members found.</p>}
+			{members.length > 0 && (
+				<ul className="divide-y divide-ink-100">
+					{members.map((member) => (
+						<li
+							key={member.id}
+							className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+						>
+							<div className="flex min-w-0 items-center gap-3">
+								<img
+									src={BRAND_ASSETS.avatar}
+									alt=""
+									aria-hidden="true"
+									loading="lazy"
+									className="h-10 w-10 shrink-0 rounded-full bg-sand-50 object-contain ring-1 ring-ink-100"
+								/>
+								<div className="min-w-0">
+									<p className="flex flex-wrap items-center gap-2 truncate font-semibold text-ink-900">
+										<span className="truncate">
+											{member.name
+												? `${member.name} (${member.email})`
+												: member.email}
+										</span>
+										{member.userId === user?.id && (
+											<Badge tone="gold">You</Badge>
+										)}
+										<Badge tone={member.role === "Owner" ? "info" : "neutral"}>
+											{member.role}
+										</Badge>
+									</p>
+									<p className="mt-1 text-xs text-ink-500">
+										Joined {formatDateTime(member.joinedAt)}
+									</p>
+								</div>
+							</div>
+
+							{isOwner && member.role === "Member" && (
+								<div className="flex flex-wrap gap-2">
+									<Button
+										type="button"
+										variant="secondary"
+										size="sm"
+										disabled={busy === member.userId}
+										onClick={() => handleTransfer(member.userId)}
+									>
+										Make owner
+									</Button>
+									<Button
+										type="button"
+										variant="danger"
+										size="sm"
+										disabled={busy === member.userId}
+										onClick={() => handleRemove(member.userId)}
+									>
+										Remove
+									</Button>
+								</div>
+							)}
+						</li>
+					))}
+				</ul>
+			)}
 
 			{isOrganization && !isOwner && (
-				<button
-					type="button"
-					disabled={busy === "me" || !members.some((member) => member.userId === user?.id)}
-					onClick={handleLeave}
-				>
-					Leave workspace
-				</button>
+				<div className="border-t border-ink-100 p-5">
+					<Button
+						type="button"
+						variant="danger"
+						disabled={busy === "me" || !members.some((member) => member.userId === user?.id)}
+						onClick={handleLeave}
+					>
+						Leave workspace
+					</Button>
+				</div>
 			)}
-		</section>
+		</Card>
 	);
 }

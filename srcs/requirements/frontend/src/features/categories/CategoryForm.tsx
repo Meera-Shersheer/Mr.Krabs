@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
 import type { Category, CreateCategoryDto } from "./types";
 
 interface Props {
@@ -41,26 +42,32 @@ export function CategoryForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<div>
-				<label htmlFor="category-name">Name</label>
-				<input
+		<form onSubmit={handleSubmit} className="space-y-4">
+			<Field
+				label="Name"
+				htmlFor="category-name"
+				hint="Use a short label like Groceries, Rent or Fun money."
+			>
+				<Input
 					id="category-name"
 					value={name}
 					onChange={(e) => setName(e.target.value)}
+					placeholder="Groceries"
 				/>
+			</Field>
+
+			{error && <Alert tone="error">{error}</Alert>}
+
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={isSaving}>
+					{isSaving ? "Saving..." : submitLabel}
+				</Button>
+				{onCancel && (
+					<Button type="button" variant="secondary" onClick={onCancel}>
+						Cancel
+					</Button>
+				)}
 			</div>
-
-			{error && <p style={{ color: "red" }}>{error}</p>}
-
-			<button type="submit" disabled={isSaving}>
-				{isSaving ? "Saving..." : submitLabel}
-			</button>
-			{onCancel && (
-				<button type="button" onClick={onCancel}>
-					Cancel
-				</button>
-			)}
 		</form>
 	);
 }

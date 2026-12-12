@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import { Alert, Button, Field, Input, Select } from "../../components/ui/Primitives";
 import { todayLocalISO } from "../../lib/format";
 import type { Category } from "../categories/types";
 import type { Budget, CreateBudgetDto } from "./types";
@@ -69,61 +70,65 @@ export function BudgetForm({
 	};
 
 	return (
-		<form onSubmit={handleSubmit}>
-			<div>
-				<label htmlFor="budget-category">Category</label>
-				<select
-					id="budget-category"
-					value={categoryName}
-					onChange={(e) => setCategoryName(e.target.value)}
-				>
-					<option value="">Select a category</option>
-					{categories.map((category) => (
-						<option key={category.id} value={category.name}>
-							{category.name}
-						</option>
-					))}
-				</select>
-			</div>
+		<form onSubmit={handleSubmit} className="space-y-4">
+			<div className="grid gap-4 sm:grid-cols-3">
+				<Field label="Category" htmlFor="budget-category">
+					<Select
+						id="budget-category"
+						value={categoryName}
+						onChange={(e) => setCategoryName(e.target.value)}
+					>
+						<option value="">Select a category</option>
+						{categories.map((category) => (
+							<option key={category.id} value={category.name}>
+								{category.name}
+							</option>
+						))}
+					</Select>
+				</Field>
 
-			<div>
-				<label htmlFor="budget-limit">Monthly limit</label>
-				<input
-					id="budget-limit"
-					type="number"
-					step="0.01"
-					value={monthlyLimit}
-					onChange={(e) => {
-						const value = e.target.value;
-						if (/^\d*\.?\d{0,2}$/.test(value)) setMonthlyLimit(value);
-					}}
-				/>
-			</div>
+				<Field label="Monthly limit" htmlFor="budget-limit">
+					<Input
+						id="budget-limit"
+						type="number"
+						step="0.01"
+						value={monthlyLimit}
+						onChange={(e) => {
+							const value = e.target.value;
+							if (/^\d*\.?\d{0,2}$/.test(value)) setMonthlyLimit(value);
+						}}
+						placeholder="0.00"
+					/>
+				</Field>
 
-			<div>
-				<label htmlFor="budget-month">Month</label>
-				<input
-					id="budget-month"
-					type="month"
-					value={month}
-					onChange={(e) => setMonth(e.target.value)}
-				/>
+				<Field label="Month" htmlFor="budget-month">
+					<Input
+						id="budget-month"
+						type="month"
+						value={month}
+						onChange={(e) => setMonth(e.target.value)}
+					/>
+				</Field>
 			</div>
 
 			{categories.length === 0 && (
-				<p>Create a category first — budgets always belong to a category.</p>
+				<Alert tone="warning">
+					Create a category first — budgets always belong to a category.
+				</Alert>
 			)}
 
-			{error && <p style={{ color: "red" }}>{error}</p>}
+			{error && <Alert tone="error">{error}</Alert>}
 
-			<button type="submit" disabled={isSaving}>
-				{isSaving ? "Saving..." : submitLabel}
-			</button>
-			{onCancel && (
-				<button type="button" onClick={onCancel}>
-					Cancel
-				</button>
-			)}
+			<div className="flex flex-wrap gap-2">
+				<Button type="submit" isLoading={isSaving} disabled={categories.length === 0}>
+					{isSaving ? "Saving..." : submitLabel}
+				</Button>
+				{onCancel && (
+					<Button type="button" variant="secondary" onClick={onCancel}>
+						Cancel
+					</Button>
+				)}
+			</div>
 		</form>
 	);
 }

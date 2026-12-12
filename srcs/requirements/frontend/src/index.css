@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+/*
+ * Mr. Krab$ design tokens.
+ * See STYLING.md for the palette, conventions and component guide.
+ */
+@theme {
+  --font-sans: "Quicksand", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Fredoka", "Quicksand", ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand gold — accents, highlights, brand moments */
+  --color-brand-50: #fff9e6;
+  --color-brand-100: #fff1c2;
+  --color-brand-200: #ffe38a;
+  --color-brand-300: #ffd34d;
+  --color-brand-400: #fbc02d;
+  --color-brand-500: #f4c430;
+  --color-brand-600: #d9a406;
+  --color-brand-700: #a97b05;
+  --color-brand-800: #7a5804;
+  --color-brand-900: #4d3702;
+
+  /* Warm paper background */
+  --color-sand-50: #fdfaf2;
+  --color-sand-100: #fbf7ee;
+  --color-sand-200: #f5ecd8;
+  --color-sand-300: #eddfbf;
+
+  /* Money green — primary actions, income, success */
+  --color-money-50: #ecfdf5;
+  --color-money-100: #d1fae5;
+  --color-money-200: #a7f3d0;
+  --color-money-500: #10b981;
+  --color-money-600: #0f9d6e;
+  --color-money-700: #0a7a55;
+  --color-money-800: #075e43;
+
+  /* Danger red — destructive actions, expenses, overspending */
+  --color-danger-50: #fef3f2;
+  --color-danger-100: #fee4e2;
+  --color-danger-200: #fecdca;
+  --color-danger-500: #f04438;
+  --color-danger-600: #d92d20;
+  --color-danger-700: #b42318;
+
+  /* Warning amber */
+  --color-warning-50: #fffaeb;
+  --color-warning-100: #fef0c7;
+  --color-warning-200: #fedf89;
+  --color-warning-500: #f79009;
+  --color-warning-600: #dc6803;
+  --color-warning-700: #b54708;
+
+  /* Info blue */
+  --color-info-50: #eff8ff;
+  --color-info-100: #d1e9ff;
+  --color-info-200: #b2ddff;
+  --color-info-500: #2e90fa;
+  --color-info-600: #1570ef;
+  --color-info-700: #175cd3;
+
+  /* Structure / text */
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #94a3b8;
+  --color-ink-500: #64748b;
+  --color-ink-600: #475569;
+  --color-ink-700: #334155;
+  --color-ink-800: #1e293b;
+  --color-ink-900: #0e1d35;
+
+  --shadow-card: 0 1px 2px rgb(14 29 53 / 0.06), 0 8px 24px -14px rgb(14 29 53 / 0.14);
+  --shadow-float: 0 20px 48px -22px rgb(14 29 53 / 0.45);
+
+  --radius-card: 1.25rem;
+}
+
+@layer base {
+  html {
+    @apply bg-sand-100 text-ink-900;
+  }
+
+  body {
+    @apply min-h-screen bg-sand-100 font-sans antialiased;
+    background-image: radial-gradient(circle at 8% 0%, rgb(244 196 48 / 0.14), transparent 34rem);
+  }
+
+  h1 {
+    @apply font-display text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl;
+  }
+
+  h2 {
+    @apply font-display text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl;
+  }
+
+  h3 {
+    @apply font-display text-lg font-semibold tracking-tight text-ink-900 sm:text-xl;
+  }
+
+  h4 {
+    @apply font-display text-base font-semibold tracking-tight text-ink-800;
+  }
+
+  p {
+    @apply text-ink-600;
+  }
+
+  a {
+    @apply font-semibold text-money-700 underline-offset-4 transition hover:text-money-800 hover:underline;
+  }
+
+  label {
+    @apply text-sm font-semibold text-ink-700;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    @apply w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 shadow-sm outline-none transition placeholder:text-ink-400 focus:border-money-500 focus:ring-4 focus:ring-money-100 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply h-4 w-4 rounded border-ink-300 accent-money-600;
+  }
+
+  textarea {
+    @apply min-h-24 resize-y;
+  }
+
+  button {
+    @apply cursor-pointer disabled:cursor-not-allowed;
+  }
+
+  :where(a, button, [role="button"], summary):focus-visible {
+    @apply outline-none ring-2 ring-money-500 ring-offset-2 ring-offset-sand-100;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-ink-900;
+  }
+
+  code {
+    @apply rounded-md bg-ink-100 px-1.5 py-0.5 font-mono text-[0.85em] text-ink-800;
+  }
+
+  img {
+    @apply max-w-full;
+  }
+
+  hr {
+    @apply border-ink-200;
+  }
+
+  dl {
+    @apply text-ink-700;
+  }
+
+  dt {
+    @apply text-sm font-semibold text-ink-500;
+  }
+
+  dd {
+    @apply font-semibold tabular-nums text-ink-900;
+  }
+}

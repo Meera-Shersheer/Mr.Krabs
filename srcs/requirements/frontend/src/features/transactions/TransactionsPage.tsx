@@ -1,7 +1,17 @@
-
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	EmptyState,
+	PageHeader,
+} from "../../components/ui/Primitives";
+import { SkeletonList } from "../../components/ui/Skeletons";
 import { Pagination } from "../../components/ui/Pagination";
+import { BRAND_ASSETS } from "../../lib/brand";
+import { cn } from "../../lib/cn";
 import { formatDateOnly, formatMoney } from "../../lib/format";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useAuth } from "../auth/useAuth";
@@ -33,24 +43,23 @@ export function TransactionsPage() {
 	const { workspace } = useWorkspace();
 
 	if (!workspace) {
-		return <p>Select a workspace to manage its transactions.</p>;
+		return (
+			<EmptyState
+				title="Select a workspace"
+				description="Choose a workspace above to see its transactions."
+				image={BRAND_ASSETS.coin}
+			/>
+		);
 	}
 
-	return (
-		<TransactionsPageContent
-			key={workspace.id}
-			workspace={workspace}
-		/>
-	);
+	return <TransactionsPageContent key={workspace.id} workspace={workspace} />;
 }
 
 type TransactionsPageContentProps = {
 	workspace: NonNullable<ReturnType<typeof useWorkspace>["workspace"]>;
 };
 
-function TransactionsPageContent({
-	workspace,
-}: TransactionsPageContentProps) {
+function TransactionsPageContent({ workspace }: TransactionsPageContentProps) {
 	const { user } = useAuth();
 	const workspaceId = workspace.id;
 
@@ -104,79 +113,139 @@ function TransactionsPageContent({
 	};
 
 	return (
-		<div>
-			<h2>Transactions — {workspace.name}</h2>
-
-			<h3>{editing ? "Edit transaction" : "Add transaction"}</h3>
-
-			{editing ? (
-				<TransactionForm
-					key={editing.id}
-					categories={categories}
-					initialValues={editing}
-					onSubmit={handleUpdate}
-					submitLabel="Save changes"
-					onCancel={() => setEditing(null)}
-				/>
-			) : (
-				<TransactionForm categories={categories} onSubmit={create} />
-			)}
-
-			<TransactionSearchForm
-				categories={categories}
-				initialFilters={DEFAULT_FILTERS}
-				onApply={handleApply}
-				onReset={handleReset}
-				busy={isLoading}
+		<div className="space-y-6">
+			<PageHeader
+				title="Transactions"
+				description={`${workspace.name} · Track every dollar in and out.`}
+				actions={
+					result ? <Badge tone="neutral">{result.total} total</Badge> : undefined
+				}
 			/>
 
-			<h3>Transactions{result ? ` (${result.total})` : ""}</h3>
+			<Card>
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 className="text-lg">
+							{editing ? "Edit transaction" : "Add transaction"}
+						</h2>
+						<p className="mt-1 text-sm text-ink-500">
+							{editing
+								? "Update the details and save your changes."
+								: "Log money coming in or going out."}
+						</p>
+					</div>
+					{editing && <Badge tone="gold">Editing</Badge>}
+				</div>
 
-			{isLoading && <p>Loading...</p>}
+				{editing ? (
+					<TransactionForm
+						key={editing.id}
+						categories={categories}
+						initialValues={editing}
+						onSubmit={handleUpdate}
+						submitLabel="Save changes"
+						onCancel={() => setEditing(null)}
+					/>
+				) : (
+					<TransactionForm categories={categories} onSubmit={create} />
+				)}
+			</Card>
 
-			{error && (
-				<p role="alert" style={{ color: "red" }}>
-					{error}
-				</p>
-			)}
+			<Card>
+				<TransactionSearchForm
+					categories={categories}
+					initialFilters={DEFAULT_FILTERS}
+					onApply={handleApply}
+					onReset={handleReset}
+					busy={isLoading}
+				/>
+			</Card>
 
-			{actionError && (
-				<p role="alert" style={{ color: "red" }}>
-					{actionError}
-				</p>
-			)}
+			{error && <Alert tone="error">{error}</Alert>}
+			{actionError && <Alert tone="error">{actionError}</Alert>}
 
-			{!isLoading && result && result.items.length === 0 && (
-				<p>No transactions match these filters.</p>
-			)}
+			<section className="space-y-3">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h2 className="text-lg">
+						Transactions{result ? ` (${result.total})` : ""}
+					</h2>
+					<span className="text-xs text-ink-500">Sorted from your filters</span>
+				</div>
 
-			<ul>
-				{transactions.map((transaction) => (
-					<li key={transaction.id}>
-						<strong>{transaction.name}</strong> — {transaction.categoryName} —{" "}
-						{formatMoney(transaction.amount)} —{" "}
-						{formatDateOnly(transaction.date)} — {transaction.type}
-
-						{canModify(transaction, user, workspace) && (
-							<>
-								<button
-									type="button"
-									onClick={() => setEditing(transaction)}
+				{isLoading ? (
+					<SkeletonList rows={5} />
+				) : result && result.items.length === 0 ? (
+					<EmptyState
+						title="No transactions match these filters"
+						description="Try clearing the filters or add your first transaction above."
+						image={BRAND_ASSETS.coin}
+					/>
+				) : (
+					<Card padding="none" className="overflow-hidden">
+						<ul className="divide-y divide-ink-100">
+							{transactions.map((transaction) => (
+								<li
+									key={transaction.id}
+									className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
 								>
-									Edit
-								</button>
+									<div className="min-w-0">
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="truncate font-semibold text-ink-900">
+												{transaction.name}
+											</span>
+											<Badge
+												tone={
+													transaction.type === "Income" ? "success" : "danger"
+												}
+											>
+												{transaction.type}
+											</Badge>
+										</div>
+										<p className="mt-1 text-sm text-ink-500">
+											{transaction.categoryName} · {formatDateOnly(transaction.date)}
+										</p>
+									</div>
 
-								<button
-									type="button"
-									onClick={() => handleDelete(transaction)}
-								>
-									Delete
-								</button>
-							</>
-						)}
-					</li>
-				))}
-			</ul>
+									<div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+										<span
+											className={cn(
+												"text-base font-bold tabular-nums",
+												transaction.type === "Income"
+													? "text-money-700"
+													: "text-danger-600"
+											)}
+										>
+											{transaction.type === "Income" ? "+" : "−"}
+											{formatMoney(transaction.amount)}
+										</span>
+
+										{canModify(transaction, user, workspace) && (
+											<div className="flex flex-wrap gap-2">
+												<Button
+													type="button"
+													variant="secondary"
+													size="sm"
+													onClick={() => setEditing(transaction)}
+												>
+													Edit
+												</Button>
+												<Button
+													type="button"
+													variant="danger"
+													size="sm"
+													onClick={() => handleDelete(transaction)}
+												>
+													Delete
+												</Button>
+											</div>
+										)}
+									</div>
+								</li>
+							))}
+						</ul>
+					</Card>
+				)}
+			</section>
 
 			{result && (
 				<Pagination

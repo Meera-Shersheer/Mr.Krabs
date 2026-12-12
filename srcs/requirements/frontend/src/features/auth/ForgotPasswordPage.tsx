@@ -1,6 +1,7 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { AuthLayout } from "../../components/layout/AuthLayout";
+import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
 import { authService } from "./authService";
 
 export function ForgotPasswordPage() {
@@ -10,70 +11,68 @@ export function ForgotPasswordPage() {
 	const [error, setError] = useState<string | null>(null);
 
 	const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+		e.preventDefault();
 
-    setMessage(null);
-    setError(null);
+		setMessage(null);
+		setError(null);
 
-    if (!email.trim()) {
-      setError("Please enter your email address.");
-      return;
-    }
+		if (!email.trim()) {
+			setError("Please enter your email address.");
+			return;
+		}
 
-    setIsSaving(true);
+		setIsSaving(true);
 
-    try {
-      const response = await authService.forgotPassword({
-        email: email.trim(),
-      });
+		try {
+			const response = await authService.forgotPassword({
+				email: email.trim(),
+			});
 
-      setMessage(response.message);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
+			setMessage(response.message);
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Something went wrong.");
+		} finally {
+			setIsSaving(false);
+		}
+	};
 
-  return (
-    <>
-      <form onSubmit={handleSubmit}>
-        <h2>Forgot password?</h2>
+	return (
+		<AuthLayout
+			title="Forgot password?"
+			subtitle="We'll send reset instructions to the email on your account."
+			footer={
+				<>
+					Remembered your password? <Link to="/login">Log in</Link>
+				</>
+			}
+		>
+			<p className="mb-5 text-sm text-ink-500">
+				Enter the email address associated with your account. If your account is
+				eligible, you'll receive a password reset token by email.
+			</p>
 
-        <p>
-          Enter the email address associated with your account.
-          If your account is eligible, you'll receive a password
-          reset token by email.
-        </p>
+			<form onSubmit={handleSubmit} className="space-y-4">
+				<Field label="Email" htmlFor="email">
+					<Input
+						id="email"
+						type="email"
+						autoComplete="email"
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+					/>
+				</Field>
 
-        <div>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+				{message && <Alert tone="success">{message}</Alert>}
+				{error && <Alert tone="error">{error}</Alert>}
 
-        {message && <p>{message}</p>}
-        {error && <p style={{ color: "red" }}>{error}</p>}
+				<Button type="submit" size="lg" isLoading={isSaving} className="w-full">
+					{isSaving ? "Sending..." : "Send reset instructions"}
+				</Button>
+			</form>
 
-        <button type="submit" disabled={isSaving}>
-          {isSaving ? "Sending..." : "Send reset instructions"}
-        </button>
-      </form>
-
-      <p>
-        Remembered your password? <Link to="/login">Log in</Link>
-      </p>
-
-      <p>
-        <Link to="/reset-password">Already have a reset token?</Link>
-      </p>
-    </>
-  );
+			<p className="mt-5 text-center text-sm">
+				<Link to="/reset-password">Already have a reset token?</Link>
+			</p>
+		</AuthLayout>
+	);
 }

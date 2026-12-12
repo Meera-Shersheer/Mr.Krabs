@@ -1,7 +1,16 @@
-
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
+import {
+	Alert,
+	Badge,
+	Button,
+	Card,
+	EmptyState,
+	PageHeader,
+} from "../../components/ui/Primitives";
+import { SkeletonList } from "../../components/ui/Skeletons";
 import { Pagination } from "../../components/ui/Pagination";
+import { BRAND_ASSETS } from "../../lib/brand";
 import { usePageClamp, usePaginationState } from "../../lib/usePagination";
 import { useAuth } from "../auth/useAuth";
 import { useWorkspace } from "../workspaces/useWorkspace";
@@ -9,11 +18,7 @@ import { canModify } from "../workspaces/permissions";
 import { CategoryForm } from "./CategoryForm";
 import { CategorySearchForm } from "./CategorySearchForm";
 import { useCategories } from "./useCategories";
-import type {
-	Category,
-	CategorySearchFilters,
-	CreateCategoryDto,
-} from "./types";
+import type { Category, CategorySearchFilters, CreateCategoryDto } from "./types";
 
 const DEFAULT_FILTERS: CategorySearchFilters = {
 	q: "",
@@ -26,15 +31,16 @@ export function CategoriesPage() {
 	const { workspace } = useWorkspace();
 
 	if (!workspace) {
-		return <p>Select a workspace to manage its categories.</p>;
+		return (
+			<EmptyState
+				title="Select a workspace"
+				description="Choose a workspace above to manage its categories."
+				image={BRAND_ASSETS.dollarBill}
+			/>
+		);
 	}
 
-	return (
-		<CategoriesPageContent
-			key={workspace.id}
-			workspace={workspace}
-		/>
-	);
+	return <CategoriesPageContent key={workspace.id} workspace={workspace} />;
 }
 
 type CategoriesPageContentProps = {
@@ -48,8 +54,7 @@ function CategoriesPageContent({ workspace }: CategoriesPageContentProps) {
 	const { page, setPage, pageSize, changePageSize, resetPage } =
 		usePaginationState();
 
-	const [filters, setFilters] =
-		useState<CategorySearchFilters>(DEFAULT_FILTERS);
+	const [filters, setFilters] = useState<CategorySearchFilters>(DEFAULT_FILTERS);
 
 	const { categories, result, isLoading, error, create, update, remove } =
 		useCategories(workspaceId, filters, page, pageSize);
@@ -93,83 +98,122 @@ function CategoriesPageContent({ workspace }: CategoriesPageContentProps) {
 	};
 
 	return (
-		<div>
-			<h2>Categories — {workspace.name}</h2>
-
-			<h3>{editing ? "Edit category" : "Add category"}</h3>
-
-			{editing ? (
-				<CategoryForm
-					key={editing.id}
-					initialValues={editing}
-					onSubmit={handleUpdate}
-					submitLabel="Save changes"
-					onCancel={() => setEditing(null)}
-				/>
-			) : (
-				<CategoryForm onSubmit={create} />
-			)}
-
-			<CategorySearchForm
-				initialFilters={DEFAULT_FILTERS}
-				onApply={handleApply}
-				onReset={handleReset}
-				busy={isLoading}
+		<div className="space-y-6">
+			<PageHeader
+				title="Categories"
+				description={`${workspace.name} · Group your spending so reports make sense.`}
+				actions={
+					result ? <Badge tone="neutral">{result.total} total</Badge> : undefined
+				}
 			/>
 
-			<h3>Categories{result ? ` (${result.total})` : ""}</h3>
+			<Card>
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 className="text-lg">
+							{editing ? "Edit category" : "Add category"}
+						</h2>
+						<p className="mt-1 text-sm text-ink-500">
+							{editing
+								? "Rename this category and save."
+								: "Every transaction belongs to one category."}
+						</p>
+					</div>
+					{editing && <Badge tone="gold">Editing</Badge>}
+				</div>
 
-			{isLoading && <p>Loading...</p>}
+				{editing ? (
+					<CategoryForm
+						key={editing.id}
+						initialValues={editing}
+						onSubmit={handleUpdate}
+						submitLabel="Save changes"
+						onCancel={() => setEditing(null)}
+					/>
+				) : (
+					<CategoryForm onSubmit={create} />
+				)}
+			</Card>
 
-			{error && (
-				<p role="alert" style={{ color: "red" }}>
-					{error}
-				</p>
-			)}
+			<Card>
+				<CategorySearchForm
+					initialFilters={DEFAULT_FILTERS}
+					onApply={handleApply}
+					onReset={handleReset}
+					busy={isLoading}
+				/>
+			</Card>
 
-			{actionError && (
-				<p role="alert" style={{ color: "red" }}>
-					{actionError}
-				</p>
-			)}
+			{error && <Alert tone="error">{error}</Alert>}
+			{actionError && <Alert tone="error">{actionError}</Alert>}
 
-			{!isLoading && result && result.items.length === 0 && (
-				<p>No categories match these filters.</p>
-			)}
+			<section className="space-y-3">
+				<h2 className="text-lg">Categories{result ? ` (${result.total})` : ""}</h2>
 
-			<ul>
-				{categories.map((category) => (
-					<li key={category.id}>
-						{category.name}
-
-						{category.transactionCount != null && (
-							<>
-								{" "}
-								— {category.transactionCount} transaction
-								{category.transactionCount === 1 ? "" : "s"}
-							</>
-						)}
-
-						{canModify(category, user, workspace) && (
-							<>
-								<button
-									type="button"
-									onClick={() => setEditing(category)}
+				{isLoading ? (
+					<SkeletonList rows={5} />
+				) : result && result.items.length === 0 ? (
+					<EmptyState
+						title="No categories match these filters"
+						description="Try clearing the filters or add a category above."
+						image={BRAND_ASSETS.dollarBill}
+					/>
+				) : (
+					<Card padding="none" className="overflow-hidden">
+						<ul className="divide-y divide-ink-100">
+							{categories.map((category) => (
+								<li
+									key={category.id}
+									className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
 								>
-									Edit
-								</button>
+									<div className="flex min-w-0 items-center gap-3">
+										<img
+											src={BRAND_ASSETS.coin}
+											alt=""
+											aria-hidden="true"
+											loading="lazy"
+											className="h-9 w-9 shrink-0 rounded-full object-contain ring-1 ring-brand-200"
+										/>
+										<div className="min-w-0">
+											<p className="truncate font-semibold text-ink-900">
+												{category.name}
+											</p>
+											<p className="mt-0.5 text-sm text-ink-500">
+												{category.transactionCount != null
+													? `${category.transactionCount} transaction${
+															category.transactionCount === 1 ? "" : "s"
+														}`
+													: "No usage data"}
+											</p>
+										</div>
+									</div>
 
-								<button
-									type="button"
-									onClick={() => handleDelete(category)}
-								>
-									Delete
-								</button>
-							</>
-						)}
-					</li>
-				))}
-			</ul>
+									{canModify(category, user, workspace) && (
+										<div className="flex flex-wrap gap-2">
+											<Button
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={() => setEditing(category)}
+											>
+												Edit
+											</Button>
+											<Button
+												type="button"
+												variant="danger"
+												size="sm"
+												onClick={() => handleDelete(category)}
+											>
+												Delete
+											</Button>
+										</div>
+									)}
+								</li>
+							))}
+						</ul>
+					</Card>
+				)}
+			</section>
 
 			{result && (
 				<Pagination
