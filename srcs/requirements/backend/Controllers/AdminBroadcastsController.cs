@@ -7,13 +7,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Dtos;
+using backend.Services;
 using backend.Hubs;
 using backend.Models;
 
 namespace backend.Controllers;
 
-// TODO(auth-merge): Enforce Admin role/policy authorization after merging auth branch
-[Authorize]
+[Authorize(Policy = ActiveAdminRequirement.PolicyName)]
 [Route("api/admin/broadcasts")]
 [ApiController]
 public class AdminBroadcastsController : ControllerBase

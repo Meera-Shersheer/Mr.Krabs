@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
@@ -8,7 +9,7 @@ using backend.Services;
 
 namespace backend.Controllers;
 
-// TODO(auth-merge): Enforce Admin role/policy authorization after merging auth branch
+[Authorize(Policy = ActiveAdminRequirement.PolicyName)]
 [Route("api/admin/dashboard")]
 [ApiController]
 public class AdminDashboardController : ControllerBase

@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -112,7 +113,12 @@ builder.Services.AddOptions<TokenLifetimeOptions>()
 
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(ActiveAdminRequirement.PolicyName, policy =>
+        policy.RequireAuthenticatedUser().AddRequirements(new ActiveAdminRequirement()));
+});
+builder.Services.AddScoped<IAuthorizationHandler, ActiveAdminAuthorizationHandler>();
 
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<backend.Privacy.PersonalDataExportService>();

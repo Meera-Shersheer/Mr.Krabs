@@ -7,12 +7,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Dtos;
+using backend.Services;
 using backend.Hubs;
 using backend.Models;
 
 namespace backend.Controllers;
 
-// TODO(auth-merge): Enforce Admin role/policy authorization after merging auth branch
+[Authorize(Policy = ActiveAdminRequirement.PolicyName)]
 [Route("api/admin/workspaces")]
 [ApiController]
 public class AdminWorkspacesController : ControllerBase
@@ -62,18 +63,12 @@ public class AdminWorkspacesController : ControllerBase
         return Ok(workspace);
     }
 
-    [Authorize]
     [HttpGet("ownership-settings")]
     [ProducesResponseType<AdminWorkspaceOwnershipSettingsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> GetOwnershipSettings(
-        CancellationToken cancellationToken)
+    public ActionResult<AdminWorkspaceOwnershipSettingsDto> GetOwnershipSettings()
     {
-        var accessError = await CheckOwnershipSettingsAccessAsync(cancellationToken);
-        if (accessError is not null)
-            return accessError;
-
         var currentSettings = Volatile.Read(ref _ownershipSettingsOverride);
         if (currentSettings is null)
         {
@@ -86,19 +81,14 @@ public class AdminWorkspacesController : ControllerBase
         return Ok(currentSettings);
     }
 
-    [Authorize]
     [HttpPut("ownership-settings")]
     [ProducesResponseType<AdminWorkspaceOwnershipSettingsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> UpdateOwnershipSettings(
-        [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request, CancellationToken cancellationToken)
+    public ActionResult<AdminWorkspaceOwnershipSettingsDto> UpdateOwnershipSettings(
+        [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request)
     {
-        var accessError = await CheckOwnershipSettingsAccessAsync(cancellationToken);
-        if (accessError is not null)
-            return accessError;
-
         var settings = new AdminWorkspaceOwnershipSettingsDto(request.Enabled, request.InactivityDays);
         Volatile.Write(ref _ownershipSettingsOverride, settings);
 
@@ -106,20 +96,6 @@ public class AdminWorkspacesController : ControllerBase
         return Ok(settings);
     }
 
-    private async Task<ActionResult?> CheckOwnershipSettingsAccessAsync(CancellationToken cancellationToken)
-    {
-        var currentUser = await _userManager.GetUserAsync(User);
-        if (currentUser is null)
-            return Unauthorized();
-
-        if (!await AdminAccountQueries.SelectActiveAdminUserIds(_context)
-            .AnyAsync(userId => userId == currentUser.Id, cancellationToken))
-            return Forbid();
-
-        return null;
-    }
-
-    [Authorize]
     [HttpPost("{id}/owner")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

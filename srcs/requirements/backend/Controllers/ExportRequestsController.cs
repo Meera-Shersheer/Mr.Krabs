@@ -124,27 +124,21 @@ public sealed partial class ExportRequestsController : ControllerBase
         return await ListRequestsAsync(ownRequests, page, includeRequesterId: false);
     }
 
+    [Authorize(Policy = ActiveAdminRequirement.PolicyName)]
     [HttpGet("api/admin/compliance/export-requests")]
     public async Task<IActionResult> Queue([FromQuery] int page = 1, [FromQuery] string? status = null)
     {
-        var user = await _userManager.GetUserAsync(User);
-        if (user is null)
-            return Unauthorized();
-        if (!await _userManager.IsInRoleAsync(user, AdminRole))
-            return StatusCode(StatusCodes.Status403Forbidden);
         var queue = _context.ExportRequests.Where(request => status == null || request.Status == status);
         return await ListRequestsAsync(queue, page, includeRequesterId: true);
     }
 
+    [Authorize(Policy = ActiveAdminRequirement.PolicyName)]
     [HttpPost("api/admin/compliance/export-requests/{id:guid}/{decision}")]
     public async Task<IActionResult> Decide(Guid id, string decision)
     {
         var admin = await _userManager.GetUserAsync(User);
         if (admin is null)
             return Unauthorized();
-        // Read current Identity membership so a removed role cannot approve with an old token.
-        if (!await _userManager.IsInRoleAsync(admin, AdminRole))
-            return StatusCode(StatusCodes.Status403Forbidden);
         if (decision is not ("approve" or "reject" or "revoke"))
             return BadRequest("Use approve, reject, or revoke.");
 

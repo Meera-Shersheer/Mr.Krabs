@@ -12,7 +12,7 @@ using static backend.Data.AdminAccountQueries;
 
 namespace backend.Controllers;
 
-// TODO(auth-merge): Enforce Admin role/policy authorization after merging auth branch
+[Authorize(Policy = ActiveAdminRequirement.PolicyName)]
 [Route("api/admin/users")]
 [ApiController]
 public class AdminUsersController : ControllerBase
@@ -173,7 +173,6 @@ public class AdminUsersController : ControllerBase
         return Ok(updatedUser);
     }
 
-    [Authorize]
     [HttpPut("{id}/role")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -236,7 +235,6 @@ public class AdminUsersController : ControllerBase
         }
     }
 
-    [Authorize]
     [HttpPut("{id}/status")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -301,7 +299,6 @@ public class AdminUsersController : ControllerBase
         }
     }
 
-    [Authorize]
     [HttpPut("{id}/ban")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
