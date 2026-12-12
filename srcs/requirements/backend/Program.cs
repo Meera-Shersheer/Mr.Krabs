@@ -124,6 +124,8 @@ builder.Services.AddScoped<IAuthorizationHandler, ActiveAdminAuthorizationHandle
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<backend.Privacy.PersonalDataExportService>();
 builder.Services.AddScoped<AccountDeletionService>();
+builder.Services.AddSingleton<WorkspaceOwnershipSettings>();
+builder.Services.AddScoped<AutomaticWorkspaceOwnership>();
 builder.Services.AddSignalR();
 
 builder.Services.AddControllers()

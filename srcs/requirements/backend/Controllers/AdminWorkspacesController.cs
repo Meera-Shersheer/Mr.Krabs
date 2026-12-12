@@ -18,21 +18,18 @@ namespace backend.Controllers;
 [ApiController]
 public class AdminWorkspacesController : ControllerBase
 {
-    // Temporary override for this backend process until settings have durable storage.
-    private static AdminWorkspaceOwnershipSettingsDto? _ownershipSettingsOverride;
-
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IHubContext<FinancialTrackerHub> _hubContext;
-    private readonly IConfiguration _configuration;
+    private readonly WorkspaceOwnershipSettings _ownershipSettings;
 
     public AdminWorkspacesController(AppDbContext context, UserManager<ApplicationUser> userManager,
-        IHubContext<FinancialTrackerHub> hubContext, IConfiguration configuration)
+        IHubContext<FinancialTrackerHub> hubContext, WorkspaceOwnershipSettings ownershipSettings)
     {
         _context = context;
         _userManager = userManager;
         _hubContext = hubContext;
-        _configuration = configuration;
+        _ownershipSettings = ownershipSettings;
     }
 
     [HttpGet]
@@ -69,16 +66,8 @@ public class AdminWorkspacesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public ActionResult<AdminWorkspaceOwnershipSettingsDto> GetOwnershipSettings()
     {
-        var currentSettings = Volatile.Read(ref _ownershipSettingsOverride);
-        if (currentSettings is null)
-        {
-            var settings = _configuration.GetSection("WorkspaceOwnership");
-            currentSettings = new AdminWorkspaceOwnershipSettingsDto(
-                settings.GetValue("Enabled", false), settings.GetValue("InactivityDays", 90));
-        }
-
         Response.Headers.CacheControl = "no-store";
-        return Ok(currentSettings);
+        return Ok(_ownershipSettings.Current);
     }
 
     [HttpPut("ownership-settings")]
@@ -90,7 +79,7 @@ public class AdminWorkspacesController : ControllerBase
         [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request)
     {
         var settings = new AdminWorkspaceOwnershipSettingsDto(request.Enabled, request.InactivityDays);
-        Volatile.Write(ref _ownershipSettingsOverride, settings);
+        _ownershipSettings.Update(settings);
 
         Response.Headers.CacheControl = "no-store";
         return Ok(settings);

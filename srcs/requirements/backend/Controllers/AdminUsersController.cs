@@ -23,14 +23,16 @@ public class AdminUsersController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly AccountEmailService _accountEmail;
     private readonly ConnectionTracker _connections;
+    private readonly AutomaticWorkspaceOwnership _automaticOwnership;
 
     public AdminUsersController(AppDbContext context, UserManager<ApplicationUser> userManager,
-        AccountEmailService accountEmail, ConnectionTracker connections)
+        AccountEmailService accountEmail, ConnectionTracker connections, AutomaticWorkspaceOwnership automaticOwnership)
     {
         _context = context;
         _userManager = userManager;
         _accountEmail = accountEmail;
         _connections = connections;
+        _automaticOwnership = automaticOwnership;
     }
 
     [HttpGet]
@@ -301,6 +303,10 @@ public class AdminUsersController : ControllerBase
                 !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
                 return Conflict("The last platform admin with an active account cannot be suspended.");
 
+            var transfers = suspend
+                ? await _automaticOwnership.PrepareTransfersAsync(user.Id, currentUser.Id,
+                    requireSuccessorForEveryWorkspace: false, cancellationToken)
+                : null;
             if (suspend)
             {
                 user.LockoutEnabled = true;
@@ -320,9 +326,12 @@ public class AdminUsersController : ControllerBase
             await transaction.CommitAsync(cancellationToken);
             if (suspend)
                 _connections.AbortConnections(user.Id);
+            if (transfers is not null)
+                await _automaticOwnership.NotifyAsync(transfers);
             return NoContent();
         }
-        catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 })
+        catch (Exception exception) when (exception is DbUpdateConcurrencyException ||
+            exception.GetBaseException() is SqlException { Number: 1205 })
         {
             return Conflict("Another request changed this account at the same time. Reload and try again.");
         }
@@ -360,10 +369,9 @@ public class AdminUsersController : ControllerBase
                 !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
                 return Conflict("The last platform admin with an active account cannot be banned.");
 
-            var ownsOrganization = await _context.WorkspaceMembers.AnyAsync(member =>
-                member.UserId == user.Id && member.Role == WorkspaceRole.Owner &&
-                member.Workspace.Type == WorkspaceType.Organization, cancellationToken);
-            if (ownsOrganization)
+            var transfers = await _automaticOwnership.PrepareTransfersAsync(user.Id, currentUser.Id,
+                requireSuccessorForEveryWorkspace: true, cancellationToken);
+            if (transfers is null)
                 return Conflict("Transfer ownership of the user's organization workspaces before banning the account.");
 
             user.LockoutEnabled = true;
@@ -382,9 +390,11 @@ public class AdminUsersController : ControllerBase
 
             await transaction.CommitAsync(cancellationToken);
             _connections.AbortConnections(user.Id);
+            await _automaticOwnership.NotifyAsync(transfers);
             return NoContent();
         }
-        catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
+        catch (Exception exception) when (exception is DbUpdateConcurrencyException ||
+            exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
         {
             return Conflict("Another request changed this account at the same time. Reload and try again.");
         }
