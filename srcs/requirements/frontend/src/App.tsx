@@ -23,6 +23,8 @@ import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
 import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
+import { PrivacyPolicyPage } from "./features/legal/PrivacyPolicyPage";
+import { TermsPage } from "./features/legal/TermsPage";
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -104,6 +106,9 @@ function App() {
 
     return (
         <Routes>
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+
 			{/* Guest routes - no application header or navigation */}
 			<Route element={<GuestRoute />}>
 			    <Route path="/login" element={<LoginPage />} />

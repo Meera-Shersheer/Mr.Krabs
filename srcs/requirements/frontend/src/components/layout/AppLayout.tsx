@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { BRAND_NAME, BRAND_TAGLINE } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 import { Header } from "../../features/auth/Header";
@@ -84,6 +84,10 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 						{BRAND_NAME} — {BRAND_TAGLINE}
 					</p>
 					<p className="text-xs text-ink-400">Built for careful spenders.</p>
+					<nav aria-label="Legal information" className="flex gap-4 text-xs">
+						<Link to="/privacy">Privacy policy</Link>
+						<Link to="/terms">Terms and conditions</Link>
+					</nav>
 				</div>
 			</footer>
 		</div>
