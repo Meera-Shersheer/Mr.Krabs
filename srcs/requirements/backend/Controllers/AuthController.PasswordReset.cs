@@ -1,13 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Mvc;
+using static backend.Services.AccountEmailService;
 
 namespace backend.Controllers;
 
 public partial class AuthController
 {
-    private const string PasswordResetPath = "/api/auth/reset-password";
-
     [HttpGet("reset-password")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult OpenPasswordResetLink(

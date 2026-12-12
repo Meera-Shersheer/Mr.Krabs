@@ -3,6 +3,9 @@ namespace backend.Data;
 internal static class AdminAccountQueries
 {
     // Administrative lockouts last until reactivation, which is available only for suspensions.
+    internal const string ModerationProvider = "AdminModeration";
+    internal const string BanReasonToken = "BanReason";
+
     internal static readonly DateTimeOffset AdministrativeLockoutEnd = DateTimeOffset.MaxValue;
 
     internal static IQueryable<string> SelectAdminUserIds(AppDbContext context) =>

@@ -112,6 +112,7 @@ builder.Services.AddOptions<TokenLifetimeOptions>()
     .ValidateOnStart();
 
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<AccountEmailService>();
 
 builder.Services.AddAuthorization(options =>
 {
@@ -166,18 +167,14 @@ var authentication = builder.Services.AddAuthentication(options =>
 
     options.Events = new JwtBearerEvents
     {
-        OnTokenValidated = context =>
+        OnTokenValidated = async context =>
         {
-            var twoFactorClaim = context.Principal?
-                .FindFirst("two_factor")?.Value;
-
-            if (twoFactorClaim != "true")
-                context.Fail("Two-factor authentication is required.");
-
-            return Task.CompletedTask;
+            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            if (!await AccountSessions.IsCurrentAsync(context.Principal, db, context.HttpContext.RequestAborted))
+                context.Fail("The session is no longer active.");
         },
 
-		OnMessageReceived = context =>
+        OnMessageReceived = context =>
 		{
 			var accessToken = context.Request.Query["access_token"];
 			var path = context.HttpContext.Request.Path;
@@ -257,7 +254,7 @@ app.MapControllers();
 
 // exposes your Hub at a URL that clients can connect to
 // https://localhost/hubs/financial-tracker
-app.MapHub<FinancialTrackerHub>("/hubs/financial-tracker");
+app.MapHub<FinancialTrackerHub>("/hubs/financial-tracker", options => options.CloseOnAuthenticationExpiration = true);
 
 app.MapHub<FinancialTrackerHub>("/api/privacy/events", options =>
 {

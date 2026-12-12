@@ -18,16 +18,19 @@ namespace backend.Controllers;
 public class AdminUsersController : ControllerBase
 {
     private const string AdminRole = "Admin";
-    private const string ModerationProvider = "AdminModeration";
-    private const string BanReasonToken = "BanReason";
 
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly AccountEmailService _accountEmail;
+    private readonly ConnectionTracker _connections;
 
-    public AdminUsersController(AppDbContext context, UserManager<ApplicationUser> userManager)
+    public AdminUsersController(AppDbContext context, UserManager<ApplicationUser> userManager,
+        AccountEmailService accountEmail, ConnectionTracker connections)
     {
         _context = context;
         _userManager = userManager;
+        _accountEmail = accountEmail;
+        _connections = connections;
     }
 
     [HttpGet]
@@ -62,8 +65,14 @@ public class AdminUsersController : ControllerBase
     public async Task<ActionResult<AdminUserDto>> CreateUser(
         [FromBody] AdminCreateUserDto request, CancellationToken cancellationToken)
     {
-        if (!string.Equals(request.Role.Trim(), "User", StringComparison.OrdinalIgnoreCase))
-            return BadRequest("Only the User role is supported before admin authorization is enabled.");
+        var role = request.Role.Trim().ToUpperInvariant() switch
+        {
+            "USER" => "User",
+            "ADMIN" => AdminRole,
+            _ => null
+        };
+        if (role is null)
+            return BadRequest("Use role=Admin or role=User.");
 
         var email = request.Email.Trim();
         if (await _userManager.FindByEmailAsync(email) is not null)
@@ -96,6 +105,10 @@ public class AdminUsersController : ControllerBase
             return BadRequest(result.Errors);
         }
 
+        var roleResult = await _userManager.AddToRoleAsync(user, role);
+        if (!roleResult.Succeeded)
+            return BadRequest(roleResult.Errors);
+
         var personalWorkspace = new Workspace
         {
             Name = "My workspace",
@@ -112,8 +125,9 @@ public class AdminUsersController : ControllerBase
         await transaction.CommitAsync(cancellationToken);
 
         Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Account-Email"] = await _accountEmail.SendConfirmationEmailAsync(user) ? "sent" : "unavailable";
         return StatusCode(StatusCodes.Status201Created,
-            new AdminUserDto(user.Id, user.FullName, user.Email, "User", WorkspaceCount: 1, SharedGoalCount: 0));
+            new AdminUserDto(user.Id, user.FullName, user.Email, role, WorkspaceCount: 1, SharedGoalCount: 0));
     }
 
     [HttpPut("{id}")]
@@ -129,15 +143,19 @@ public class AdminUsersController : ControllerBase
             return NotFound("User not found.");
 
         var email = request.Email.Trim();
-        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase) && await IsBannedAsync(user))
+        var emailChanged = !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase);
+        if (emailChanged && await IsBannedAsync(user))
             return Conflict("The email of a banned user cannot be changed.");
 
         var existingUser = await _userManager.FindByEmailAsync(email);
         if (existingUser is not null && existingUser.Id != user.Id)
             return Conflict("A user with this email already exists.");
 
-        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+        if (emailChanged)
+        {
             user.EmailConfirmed = false;
+            AccountSessions.Revoke(user);
+        }
 
         user.FullName = request.FullName.Trim();
         user.Email = email;
@@ -170,6 +188,12 @@ public class AdminUsersController : ControllerBase
             return NotFound("User not found.");
 
         Response.Headers.CacheControl = "no-store";
+        if (emailChanged)
+        {
+            _connections.AbortConnections(user.Id);
+            Response.Headers["X-Account-Email"] = await _accountEmail.SendConfirmationEmailAsync(user) ? "sent" : "unavailable";
+        }
+
         return Ok(updatedUser);
     }
 
@@ -278,7 +302,10 @@ public class AdminUsersController : ControllerBase
                 return Conflict("The last platform admin with an active account cannot be suspended.");
 
             if (suspend)
+            {
                 user.LockoutEnabled = true;
+                AccountSessions.Revoke(user);
+            }
 
             user.LockoutEnd = suspend ? AdministrativeLockoutEnd : null;
             var result = await _userManager.UpdateAsync(user);
@@ -291,6 +318,8 @@ public class AdminUsersController : ControllerBase
             }
 
             await transaction.CommitAsync(cancellationToken);
+            if (suspend)
+                _connections.AbortConnections(user.Id);
             return NoContent();
         }
         catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 })
@@ -339,6 +368,7 @@ public class AdminUsersController : ControllerBase
 
             user.LockoutEnabled = true;
             user.LockoutEnd = AdministrativeLockoutEnd;
+            AccountSessions.Revoke(user);
 
             // Store the ban reason in a named Identity record without exposing it as a claim.
             var result = await _userManager.SetAuthenticationTokenAsync(user, ModerationProvider, BanReasonToken, request.Reason.Trim());
@@ -351,12 +381,68 @@ public class AdminUsersController : ControllerBase
             }
 
             await transaction.CommitAsync(cancellationToken);
+            _connections.AbortConnections(user.Id);
             return NoContent();
         }
         catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
         {
             return Conflict("Another request changed this account at the same time. Reload and try again.");
         }
+    }
+
+    [HttpPost("{id}/reset-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> RequestPasswordReset(string id)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user is null)
+            return NotFound("User not found.");
+
+        if (!user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email) ||
+            user.LockoutEnd == AdministrativeLockoutEnd)
+            return Conflict("Password reset requires an active account with a confirmed email.");
+
+        if (!await _accountEmail.SendPasswordResetEmailAsync(user))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "The password reset email could not be sent.");
+
+        return NoContent();
+    }
+
+    [HttpPost("{id}/reset-2fa")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResetTwoFactor(
+        string id, [FromBody] AdminResetTwoFactorDto request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var user = await _userManager.FindByIdAsync(id);
+        if (user is null)
+            return NotFound("User not found.");
+        if (!user.TwoFactorEnabled || user.LockoutEnd == AdministrativeLockoutEnd)
+            return Conflict("Two-factor reset requires an active account with two-factor authentication enabled.");
+
+        user.TwoFactorEnabled = false;
+        AccountSessions.Revoke(user);
+        var reset = await _userManager.ResetAuthenticatorKeyAsync(user);
+        if (!reset.Succeeded)
+            return Conflict("The account changed during the reset. Reload and try again.");
+
+        if (await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0) is null)
+            return Conflict("Recovery codes could not be cleared. Try again.");
+
+        var audit = await _userManager.SetAuthenticationTokenAsync(
+            user, ModerationProvider, "TwoFactorResetVerification", request.VerificationNote.Trim());
+        if (!audit.Succeeded)
+            return Conflict("The verification note could not be saved. Try again.");
+
+        await transaction.CommitAsync(cancellationToken);
+        _connections.AbortConnections(user.Id);
+        return NoContent();
     }
 
     [HttpGet("export")]

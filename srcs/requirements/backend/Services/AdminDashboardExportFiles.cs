@@ -87,7 +87,13 @@ internal static class AdminDashboardExportFiles
         yield return new ReportSection("Key metrics", ["Metric", "Value"],
         [
             ["Total users", FormatCount(summary.TotalUsers)],
+            ["Active accounts", FormatCount(summary.ActiveAccounts)],
+            ["Suspended accounts", FormatCount(summary.SuspendedAccounts)],
+            ["Banned accounts", FormatCount(summary.BannedAccounts)],
             ["Total workspaces", FormatCount(summary.TotalWorkspaces)],
+            ["Average members per workspace", FormatAmount(summary.AverageMembersPerWorkspace)],
+            ["Active shared goals", FormatCount(summary.ActiveSharedGoals)],
+            ["Goal completion rate (all time)", FormatPercentage(summary.GoalCompletionRatePercent)],
             ["Total expenses", FormatAmount(spending.TotalExpenses)],
             ["Others threshold", FormatPercentage(spending.OthersThresholdPercent)]
         ]);

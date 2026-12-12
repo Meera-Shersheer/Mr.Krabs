@@ -28,8 +28,10 @@ public class AdminDashboardController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AdminDashboardSummaryDto>> GetSummary(CancellationToken cancellationToken)
     {
-
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var summary = await ReadSummaryAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
         Response.Headers.CacheControl = "no-store";
         return Ok(summary);
     }
@@ -77,12 +79,34 @@ public class AdminDashboardController : ControllerBase
 
     private static bool IsValidSpendingThreshold(decimal threshold) => threshold is >= 0m and <= 100m;
 
-    private async Task<AdminDashboardSummaryDto> ReadSummaryAsync(CancellationToken cancellationToken) =>
-        new()
+    private async Task<AdminDashboardSummaryDto> ReadSummaryAsync(CancellationToken cancellationToken)
+    {
+        var totalUsers = await _context.Users.CountAsync(cancellationToken);
+        var lockedAccounts = _context.Users.Where(user => user.LockoutEnd == AdminAccountQueries.AdministrativeLockoutEnd);
+        var lockedCount = await lockedAccounts.CountAsync(cancellationToken);
+        var bannedCount = await lockedAccounts.CountAsync(user => _context.UserTokens.Any(token =>
+            token.UserId == user.Id && token.LoginProvider == AdminAccountQueries.ModerationProvider &&
+            token.Name == AdminAccountQueries.BanReasonToken), cancellationToken);
+
+        var totalWorkspaces = await _context.Workspaces.CountAsync(cancellationToken);
+        var memberCount = await _context.WorkspaceMembers.CountAsync(cancellationToken);
+        var sharedGoals = _context.SavingGoals.Where(goal => goal.Workspace.Type == WorkspaceType.Organization);
+        var totalSharedGoals = await sharedGoals.CountAsync(cancellationToken);
+        var activeSharedGoals = await sharedGoals.CountAsync(goal => goal.SavedAmount < goal.TargetAmount, cancellationToken);
+
+        return new AdminDashboardSummaryDto
         {
-            TotalUsers = await _context.Users.CountAsync(cancellationToken),
-            TotalWorkspaces = await _context.Workspaces.CountAsync(cancellationToken)
+            TotalUsers = totalUsers,
+            ActiveAccounts = totalUsers - lockedCount,
+            SuspendedAccounts = lockedCount - bannedCount,
+            BannedAccounts = bannedCount,
+            TotalWorkspaces = totalWorkspaces,
+            AverageMembersPerWorkspace = totalWorkspaces == 0 ? 0m : Math.Round((decimal)memberCount / totalWorkspaces, 2),
+            ActiveSharedGoals = activeSharedGoals,
+            GoalCompletionRatePercent = totalSharedGoals == 0 ? 0m :
+                Math.Round(100m * (totalSharedGoals - activeSharedGoals) / totalSharedGoals, 2)
         };
+    }
 
     private async Task<AdminDashboardSpendingDto> ReadSpendingAsync(decimal othersThresholdPercent, CancellationToken cancellationToken)
     {
