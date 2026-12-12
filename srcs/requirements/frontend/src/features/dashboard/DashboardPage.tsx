@@ -43,7 +43,7 @@ export function DashboardPage() {
 	const [downloading, setDownloading] = useState<DashboardReportFormat | null>(null);
 	const [downloadError, setDownloadError] = useState<string | null>(null);
 	const reportElement = useRef<HTMLElement | null>(null);
-	const { report, isLoading, error, refresh } = useDashboard(workspaceId, filters);
+	const { report, isLoading, error } = useDashboard(workspaceId, filters);
 
 	if (!workspace) {
 		return (
@@ -370,13 +370,6 @@ export function DashboardPage() {
 									disabled={downloading !== null || isLoading}
 								>
 									{downloading === "pdf" ? "Preparing PDF..." : "Download PDF"}
-								</Button>
-								<Button
-									type="button"
-									onClick={() => void refresh()}
-									disabled={isLoading}
-								>
-									Refresh
 								</Button>
 							</div>
 						</div>
