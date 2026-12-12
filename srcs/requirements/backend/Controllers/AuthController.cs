@@ -262,6 +262,7 @@ public partial class AuthController : ControllerBase
 			throw new InvalidOperationException("Cannot issue a session before two-factor authentication is enabled.");
 		}
 
+		user.LastActiveAt = DateTime.UtcNow;
 		var (session, result) = await IssueSessionAsync(user);
 		return result.Succeeded ? SessionResponse(session) : IdentityFailure("save login session", result);
 	}

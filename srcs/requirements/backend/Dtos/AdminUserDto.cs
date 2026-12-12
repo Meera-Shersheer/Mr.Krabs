@@ -5,5 +5,8 @@ public sealed record AdminUserDto(
     string Name,
     string? Email,
     string Role,
+    string AccountStatus,
+    DateTime CreatedAt,
+    DateTime? LastActiveAt,
     int WorkspaceCount,
     int SharedGoalCount);

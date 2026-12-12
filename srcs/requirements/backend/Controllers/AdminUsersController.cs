@@ -129,7 +129,7 @@ public class AdminUsersController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         Response.Headers["X-Account-Email"] = await _accountEmail.SendConfirmationEmailAsync(user) ? "sent" : "unavailable";
         return StatusCode(StatusCodes.Status201Created,
-            new AdminUserDto(user.Id, user.FullName, user.Email, role, WorkspaceCount: 1, SharedGoalCount: 0));
+            new AdminUserDto(user.Id, user.FullName, user.Email, role, "Active", user.CreatedAt, user.LastActiveAt, WorkspaceCount: 1, SharedGoalCount: 0));
     }
 
     [HttpPut("{id}")]
@@ -481,6 +481,10 @@ public class AdminUsersController : ControllerBase
                 user.FullName,
                 user.Email,
                 adminUserIds.Contains(user.Id) ? AdminRole : "User",
+                user.LockoutEnd != AdministrativeLockoutEnd ? "Active" :
+                    _context.UserTokens.Any(token => token.UserId == user.Id &&
+                        token.LoginProvider == ModerationProvider && token.Name == BanReasonToken) ? "Banned" : "Suspended",
+                user.CreatedAt, user.LastActiveAt,
                 user.WorkspaceMemberships.Count,
                 _context.SavingGoals.Count(goal => goal.Workspace.Type == WorkspaceType.Organization &&
                     (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id)))));

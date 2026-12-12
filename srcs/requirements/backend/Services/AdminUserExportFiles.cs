@@ -14,12 +14,13 @@ internal static class AdminUserExportFiles
         Row("User ID", "Name", "Email", "Role", "Account Status", "Workspace Count",
             "Number of Shared Goals", "Last Active Date", "Created Date");
 
-        // The current schema has no account status or user activity and creation dates.
         foreach (var user in users)
         {
             Row(CsvHelper.SafeText(user.UserId), CsvHelper.SafeText(user.Name), CsvHelper.SafeText(user.Email),
-                user.Role, "", user.WorkspaceCount.ToString(CultureInfo.InvariantCulture),
-                user.SharedGoalCount.ToString(CultureInfo.InvariantCulture), "", "");
+                user.Role, user.AccountStatus, user.WorkspaceCount.ToString(CultureInfo.InvariantCulture),
+                user.SharedGoalCount.ToString(CultureInfo.InvariantCulture),
+                user.LastActiveAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                user.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
 
         return Encoding.UTF8.GetBytes(csv.ToString());

@@ -18,7 +18,7 @@ public sealed class AutomaticWorkspaceOwnership(
     internal async Task<List<Transfer>?> PrepareTransfersAsync(string ownerId, string? actorId,
         bool requireSuccessorForEveryWorkspace, CancellationToken cancellationToken, bool ownerIsBeingDeleted = false)
     {
-        var enabled = settings.Current.Enabled;
+        var enabled = (await settings.ReadAsync(cancellationToken)).Enabled;
         if (!enabled && !requireSuccessorForEveryWorkspace)
             return [];
 

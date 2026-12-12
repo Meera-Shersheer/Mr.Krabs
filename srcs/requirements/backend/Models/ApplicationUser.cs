@@ -5,6 +5,9 @@ namespace backend.Models;
 // ident
 public class ApplicationUser : IdentityUser
 {
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastActiveAt { get; set; }
+
     public string FullName { get; set; } = string.Empty;
 
     // all the Workspaces the user is a member of

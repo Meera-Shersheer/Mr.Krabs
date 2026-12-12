@@ -21,8 +21,10 @@ public class AdminBroadcastDto
     [Required]
     public string Type { get; set; } = "Info";
 
+    public bool SendEmail { get; set; }
+
     [StringLength(2048)]
     public string? ActionUrl { get; set; }
 }
 
-public sealed record AdminBroadcastResultDto(int RecipientCount);
+public sealed record AdminBroadcastResultDto(int RecipientCount, int EmailsSent, int EmailsFailed, int EmailsSkipped);

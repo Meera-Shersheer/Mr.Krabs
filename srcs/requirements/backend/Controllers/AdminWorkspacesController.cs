@@ -64,10 +64,10 @@ public class AdminWorkspacesController : ControllerBase
     [ProducesResponseType<AdminWorkspaceOwnershipSettingsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<AdminWorkspaceOwnershipSettingsDto> GetOwnershipSettings()
+    public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> GetOwnershipSettings(CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
-        return Ok(_ownershipSettings.Current);
+        return Ok(await _ownershipSettings.ReadAsync(cancellationToken));
     }
 
     [HttpPut("ownership-settings")]
@@ -75,11 +75,11 @@ public class AdminWorkspacesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<AdminWorkspaceOwnershipSettingsDto> UpdateOwnershipSettings(
-        [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request)
+    public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> UpdateOwnershipSettings(
+        [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request, CancellationToken cancellationToken)
     {
         var settings = new AdminWorkspaceOwnershipSettingsDto(request.Enabled, request.InactivityDays);
-        _ownershipSettings.Update(settings);
+        await _ownershipSettings.UpdateAsync(settings, cancellationToken);
 
         Response.Headers.CacheControl = "no-store";
         return Ok(settings);
