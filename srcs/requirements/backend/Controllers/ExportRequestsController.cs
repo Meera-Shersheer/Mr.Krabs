@@ -129,7 +129,7 @@ public sealed partial class ExportRequestsController : ControllerBase
     public async Task<IActionResult> Queue([FromQuery] int page = 1, [FromQuery] string? status = null)
     {
         var queue = _context.ExportRequests.Where(request => status == null || request.Status == status);
-        return await ListRequestsAsync(queue, page, includeRequesterId: true);
+        return await ListRequestsAsync(queue, page, includeRequesterId: true,  includePaginationMetadata: true);
     }
 
     [Authorize(Policy = ActiveAdminRequirement.PolicyName)]
@@ -277,40 +277,43 @@ public sealed partial class ExportRequestsController : ControllerBase
         return File((byte[])reportResult.Value!, contentType, fileName);
     }
 
-    private async Task<IActionResult> ListRequestsAsync(IQueryable<ExportRequest> requests, int page, bool includeRequesterId)
-    {
-        if (page is < 1 or > 100000)
-            return BadRequest("Use a page between 1 and 100000.");
-        Response.Headers["Cache-Control"] = "no-store";
-        var pageOfRequests = await requests
-            .OrderByDescending(row => row.SubmittedAt)
-            .ThenBy(row => row.Id)
-            .Skip((page - 1) * 50)
-            .Take(51)
-            .Select(row => new
-            {
-                row.Id,
-                RequesterId = includeRequesterId ? row.UserId : null,
-                row.Purpose,
-                row.Format,
-                row.Status,
-                row.WorkspaceId,
-                row.StartDate,
-                row.EndDate,
-                row.CategoryId,
-                row.SubmittedAt,
-                row.DecidedAt,
-                row.ExpiresAt,
-                row.DownloadedAt
-            })
-            .ToListAsync();
-
-        // SQL Server returns these timestamps without a time zone. Label them as UTC before sending them.
-        var hasNextPage = pageOfRequests.Count > 50;
-
-return Ok(new
+private async Task<IActionResult> ListRequestsAsync(
+    IQueryable<ExportRequest> requests,
+    int page,
+    bool includeRequesterId,
+    bool includePaginationMetadata = false)
 {
-    items = pageOfRequests.Take(50).Select(row => new
+    if (page is < 1 or > 100000)
+        return BadRequest("Use a page between 1 and 100000.");
+
+    Response.Headers["Cache-Control"] = "no-store";
+
+    var pageOfRequests = await requests
+        .OrderByDescending(row => row.SubmittedAt)
+        .ThenBy(row => row.Id)
+        .Skip((page - 1) * 50)
+        .Take(includePaginationMetadata ? 51 : 50)
+        .Select(row => new
+        {
+            row.Id,
+            RequesterId = includeRequesterId ? row.UserId : null,
+            row.Purpose,
+            row.Format,
+            row.Status,
+            row.WorkspaceId,
+            row.StartDate,
+            row.EndDate,
+            row.CategoryId,
+            row.SubmittedAt,
+            row.DecidedAt,
+            row.ExpiresAt,
+            row.DownloadedAt
+        })
+        .ToListAsync();
+
+    var hasNextPage = pageOfRequests.Count > 50;
+
+    var items = pageOfRequests.Take(50).Select(row => new
     {
         row.Id,
         row.RequesterId,
@@ -325,9 +328,13 @@ return Ok(new
         DecidedAt = AsUtc(row.DecidedAt),
         ExpiresAt = AsUtc(row.ExpiresAt),
         DownloadedAt = AsUtc(row.DownloadedAt)
-    }),
-    hasNextPage
-});
+    });
+
+    if (includePaginationMetadata)
+        return Ok(new { items, hasNextPage });
+
+    return Ok(items);
+}
 
     private static DateTime? AsUtc(DateTime? value) =>
         value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
