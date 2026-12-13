@@ -3,8 +3,8 @@ import { http } from "../../../api/http";
 import type {
   ComplianceDecision,
   ComplianceDecisionResult,
-  ComplianceRequest,
   ComplianceStatus,
+  ComplianceRequestPage,
 } from "./types";
 
 const BASE = "/admin/compliance/export-requests";
@@ -17,7 +17,7 @@ export const adminComplianceService = {
       params.set("status", status);
     }
 
-    return http<ComplianceRequest[]>(`${BASE}?${params.toString()}`);
+    return http<ComplianceRequestPage>(`${BASE}?${params.toString()}`);
   },
 
   decide: (id: string, decision: ComplianceDecision) =>

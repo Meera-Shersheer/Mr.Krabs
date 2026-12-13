@@ -33,3 +33,8 @@ export interface ComplianceDecisionResult {
   expiresAt: string | null;
   confirmationEmail: "sent" | "unavailable";
 }
+
+export interface ComplianceRequestPage {
+    items: ComplianceRequest[];
+    hasNextPage: boolean;
+}

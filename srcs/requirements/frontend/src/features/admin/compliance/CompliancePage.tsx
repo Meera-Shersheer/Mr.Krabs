@@ -71,10 +71,19 @@ const isExpired = (request: ComplianceRequest) =>
 	request.expiresAt !== null &&
 	new Date(request.expiresAt).getTime() <= Date.now();
 
-const canRevoke = (request: ComplianceRequest) =>
-	request.status === "approved" &&
-	request.downloadedAt === null &&
-	!isExpired(request);
+const canRevoke = (request: ComplianceRequest) => {
+    if (
+        request.status !== "approved" ||
+        request.downloadedAt !== null ||
+        request.expiresAt === null
+    ) {
+        return false;
+    }
+
+    const expiresAt = new Date(request.expiresAt).getTime();
+
+    return Number.isFinite(expiresAt) && expiresAt > Date.now();
+};
 
 const decisionDescription = (decision: ComplianceDecision) => {
 	switch (decision) {
@@ -129,8 +138,8 @@ const refreshRequests = useCallback(async (showLoading = false) => {
 
         if (requestId !== requestSequence.current) return;
 
-        setRequests(data);
-        setHasNextPage(data.length === PAGE_SIZE);
+		setRequests(data.items);
+		setHasNextPage(data.hasNextPage);
         setError(null);
     } catch (requestError) {
         if (requestId === requestSequence.current) {
@@ -155,8 +164,8 @@ useEffect(() => {
             );
 
             if (!cancelled && requestId === requestSequence.current) {
-                setRequests(data);
-                setHasNextPage(data.length === PAGE_SIZE);
+				setRequests(data.items);
+				setHasNextPage(data.hasNextPage);
                 setError(null);
             }
         } catch (requestError) {
@@ -183,11 +192,14 @@ useRealtimeRefresh(
     () => refreshRequests()
 );
 
-	const changeFilter = (filter: StatusFilter) => {
-		setStatusFilter(filter);
-		setPage(1);
-		setSuccess(null);
-	};
+const changeFilter = (filter: StatusFilter) => {
+    if (filter === statusFilter && page === 1) return;
+
+    setIsLoading(true);
+    setStatusFilter(filter);
+    setPage(1);
+    setSuccess(null);
+};
 
 	const openDecision = (
 		request: ComplianceRequest,
@@ -463,7 +475,10 @@ useRealtimeRefresh(
 					variant="secondary"
 					size="sm"
 					disabled={page === 1 || isLoading}
-					onClick={() => setPage((current) => Math.max(1, current - 1))}
+					onClick={() => {
+					    setIsLoading(true);
+					    setPage((current) => Math.max(1, current - 1));
+					}}
 				>
 					Previous
 				</Button>
@@ -474,7 +489,10 @@ useRealtimeRefresh(
 					variant="secondary"
 					size="sm"
 					disabled={!hasNextPage || isLoading}
-					onClick={() => setPage((current) => current + 1)}
+					onClick={() => {
+					    setIsLoading(true);
+					    setPage((current) => current + 1);
+					}}
 				>
 					Next
 				</Button>

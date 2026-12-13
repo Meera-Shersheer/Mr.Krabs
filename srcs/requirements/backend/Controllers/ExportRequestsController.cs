@@ -286,7 +286,7 @@ public sealed partial class ExportRequestsController : ControllerBase
             .OrderByDescending(row => row.SubmittedAt)
             .ThenBy(row => row.Id)
             .Skip((page - 1) * 50)
-            .Take(50)
+            .Take(51)
             .Select(row => new
             {
                 row.Id,
@@ -306,23 +306,28 @@ public sealed partial class ExportRequestsController : ControllerBase
             .ToListAsync();
 
         // SQL Server returns these timestamps without a time zone. Label them as UTC before sending them.
-        return Ok(pageOfRequests.Select(row => new
-        {
-            row.Id,
-            row.RequesterId,
-            row.Purpose,
-            row.Format,
-            row.Status,
-            row.WorkspaceId,
-            row.StartDate,
-            row.EndDate,
-            row.CategoryId,
-            SubmittedAt = DateTime.SpecifyKind(row.SubmittedAt, DateTimeKind.Utc),
-            DecidedAt = AsUtc(row.DecidedAt),
-            ExpiresAt = AsUtc(row.ExpiresAt),
-            DownloadedAt = AsUtc(row.DownloadedAt)
-        }));
-    }
+        var hasNextPage = pageOfRequests.Count > 50;
+
+return Ok(new
+{
+    items = pageOfRequests.Take(50).Select(row => new
+    {
+        row.Id,
+        row.RequesterId,
+        row.Purpose,
+        row.Format,
+        row.Status,
+        row.WorkspaceId,
+        row.StartDate,
+        row.EndDate,
+        row.CategoryId,
+        SubmittedAt = DateTime.SpecifyKind(row.SubmittedAt, DateTimeKind.Utc),
+        DecidedAt = AsUtc(row.DecidedAt),
+        ExpiresAt = AsUtc(row.ExpiresAt),
+        DownloadedAt = AsUtc(row.DownloadedAt)
+    }),
+    hasNextPage
+});
 
     private static DateTime? AsUtc(DateTime? value) =>
         value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
