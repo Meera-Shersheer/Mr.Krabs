@@ -102,11 +102,6 @@ function App() {
                 </Alert>
             );
         }
-        <div>
-            <Header />
-            <WorkspaceSwitcher />
-            <NotificationBell />
-        </div>
 
 
         const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
@@ -186,7 +181,7 @@ function App() {
                     <Route path="budgets" element={<BudgetsPage />} />
                 </Route>
 
-                <Route path="/" element={activeWorkspaceRedirect()} />
+                {/* <Route path="/" element={activeWorkspaceRedirect()} /> */}
                 <Route path="/dashboard" element={activeWorkspaceRedirect("/dashboard")} />
                 <Route path="/transactions" element={activeWorkspaceRedirect("/transactions")} />
                 <Route path="/categories" element={activeWorkspaceRedirect("/categories")} />

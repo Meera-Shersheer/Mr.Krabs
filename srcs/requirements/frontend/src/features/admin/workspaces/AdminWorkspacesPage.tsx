@@ -48,37 +48,52 @@ export function AdminWorkspacesPage() {
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const workspacesRequestSequence = useRef(0);
+  const settingsRequestSequence = useRef(0);
 
 
-const loadWorkspaces = useCallback(() => {
-  return adminWorkspacesService
-    .getWorkspaces()
-    .then((result) => {
-      setError(null);
-      setWorkspaces(result);
-    })
-    .catch((err: unknown) => {
+const loadWorkspaces = useCallback(async () => {
+  const requestId = ++workspacesRequestSequence.current;
+
+  try {
+    const result = await adminWorkspacesService.getWorkspaces();
+
+    if (requestId !== workspacesRequestSequence.current) return;
+
+    setError(null);
+    setWorkspaces(result);
+  } catch (err) {
+    if (requestId === workspacesRequestSequence.current) {
       setError(getFriendlyErrorMessage(err));
-    })
-    .finally(() => {
+    }
+  } finally {
+    if (requestId === workspacesRequestSequence.current) {
       setIsLoading(false);
-    });
+    }
+  }
 }, []);
 
-const loadSettings = useCallback(() => {
-  return adminWorkspacesService
-    .getOwnershipSettings()
-    .then((result) => {
-      setSettingsError(null);
-      setSettings(result);
-    })
-    .catch((err: unknown) => {
+const loadSettings = useCallback(async () => {
+  const requestId = ++settingsRequestSequence.current;
+
+  try {
+    const result = await adminWorkspacesService.getOwnershipSettings();
+
+    if (requestId !== settingsRequestSequence.current) return;
+
+    setSettingsError(null);
+    setSettings(result);
+  } catch (err) {
+    if (requestId === settingsRequestSequence.current) {
       setSettingsError(getFriendlyErrorMessage(err));
-    })
-    .finally(() => {
+    }
+  } finally {
+    if (requestId === settingsRequestSequence.current) {
       setIsSettingsLoading(false);
-    });
+    }
+  }
 }, []);
+
 
 const loadDetails = useCallback(async (id: number) => {
   if (selectedIdRef.current !== id) return;
