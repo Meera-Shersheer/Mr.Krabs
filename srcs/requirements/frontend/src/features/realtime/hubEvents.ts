@@ -37,6 +37,8 @@ export const USER_EVENTS = [
 	"InvitationDeclined",
 	"InvitationCancelled",
 	"NotificationsUpdated",
+	"ExportRequestsChanged",
+	"ComplianceQueueChanged",
 ] as const;
 
 export type HubEvent =
