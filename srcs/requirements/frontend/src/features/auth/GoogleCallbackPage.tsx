@@ -55,13 +55,19 @@ export function GoogleCallbackPage() {
 				}
 
 				if ("requiresTwoFactorSetup" in response) {
-					beginTwoFactorSetup(response);
-					navigate("/two-factor-setup", { replace: true });
-					return;
+				    beginTwoFactorSetup(response);
+				    navigate("/two-factor-setup", { replace: true });
+				    return;
 				}
-
+				
+				if ("requiresTwoFactor" in response) {
+				    setError(null);
+				    setStage("twoFactor");
+				    return;
+				}
+				
 				if ("requiresAccountLink" in response) {
-					setStage("link");
+				    setStage("link");
 				}
 			} catch (err) {
 				if (err instanceof ApiError && err.status === 409) {

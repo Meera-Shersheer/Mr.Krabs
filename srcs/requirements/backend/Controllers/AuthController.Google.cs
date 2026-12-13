@@ -24,10 +24,13 @@ public partial class AuthController
 
 		await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
 		var properties = signIn.ConfigureExternalAuthenticationProperties(
-			GoogleDefaults.AuthenticationScheme, google.CompletionUrl(success: true));
-		return Challenge(properties, GoogleDefaults.AuthenticationScheme);
-	}
+			    GoogleDefaults.AuthenticationScheme,
+			    google.CompletionUrl(success: true));
 
+			properties.Parameters["prompt"] = "select_account";
+
+			return Challenge(properties, GoogleDefaults.AuthenticationScheme);
+	}			
 	private async Task<IActionResult> CompleteGoogleEnrollmentAsync(
     ApplicationUser user, UserLoginInfo? externalLogin)
 	{
