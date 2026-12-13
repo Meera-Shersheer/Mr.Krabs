@@ -18,6 +18,7 @@ import { BRAND_ASSETS } from "../../lib/brand";
 import { useAuth } from "../auth/useAuth";
 import { gdprService } from "./gdprService";
 import type { ExportFormat, GdprPurpose, GdprRequest } from "./types";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 
 type RequestAction = "personal" | "financial-json" | "financial-csv" | "deletion";
 
@@ -96,6 +97,11 @@ export function GdprPage() {
 			isMounted = false;
 		};
 	}, []);
+
+	useRealtimeRefresh(
+	    ["ExportRequestsChanged"],
+	    () => refreshRequests(false),
+	);
 
 	const isAdmin = user?.roles.includes("Admin") ?? false;
 	const busy = action !== null || downloadingId !== null;

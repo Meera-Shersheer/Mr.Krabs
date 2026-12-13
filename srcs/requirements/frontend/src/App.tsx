@@ -32,7 +32,7 @@ import { AdminDashboardPage } from "./features/admin/dashboard/AdminDashboardPag
 import { AdminUsersPage } from "./features/admin/users/AdminUsersPage";
 import { AdminWorkspacesPage } from "./features/admin/workspaces/AdminWorkspacesPage";
 import { AdminAnnouncementsPage } from "./features/admin/announcements/AdminAnnouncementsPage";
-
+import { CompliancePage } from "./features/admin/compliance/CompliancePage";
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -132,13 +132,14 @@ function App() {
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/terms" element={<TermsPage />} />
 
-                    <Route element={<AdminRoute />}>
-        	<Route path="/admin" element={<AdminLayout />}>
+            <Route element={<AdminRoute />}>
+        	    <Route path="/admin" element={<AdminLayout />}>
         		<Route index element={<AdminDashboardPage />} />
         	    <Route path="users" element={<AdminUsersPage />} />
                 <Route path="workspaces" element={<AdminWorkspacesPage />}/>
         		<Route path="broadcasts" element={<AdminAnnouncementsPage/>}/>
-        	</Route>
+        	    <Route path="compliance" element={<CompliancePage />} />
+            </Route>
 
 
 
