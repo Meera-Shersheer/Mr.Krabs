@@ -1,5 +1,5 @@
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getFriendlyErrorMessage } from "../../../api/http";
 import {
@@ -94,6 +94,14 @@ const loadSettings = useCallback(async () => {
   }
 }, []);
 
+useEffect(() => {
+  const initialLoad = window.setTimeout(() => {
+    void loadWorkspaces();
+    void loadSettings();
+  }, 0);
+
+  return () => window.clearTimeout(initialLoad);
+}, [loadSettings, loadWorkspaces]);
 
 const loadDetails = useCallback(async (id: number) => {
   if (selectedIdRef.current !== id) return;

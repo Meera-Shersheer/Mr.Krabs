@@ -9,6 +9,7 @@ using backend.Data;
 using backend.Dtos;
 using backend.Hubs;
 using backend.Models;
+using backend.Privacy;
 using backend.Services;
 using static backend.Data.AdminAccountQueries;
 
@@ -27,10 +28,11 @@ public class AdminUsersController : ControllerBase
     private readonly ConnectionTracker _connections;
     private readonly AutomaticWorkspaceOwnership _automaticOwnership;
     private readonly IHubContext<FinancialTrackerHub> _hubContext;
+    private readonly AccountDeletionService _accountDeletionService;
 
     public AdminUsersController(AppDbContext context, UserManager<ApplicationUser> userManager,
         AccountEmailService accountEmail, ConnectionTracker connections, AutomaticWorkspaceOwnership automaticOwnership,
-        IHubContext<FinancialTrackerHub> hubContext)
+        IHubContext<FinancialTrackerHub> hubContext, AccountDeletionService accountDeletionService)
     {
         _context = context;
         _userManager = userManager;
@@ -38,6 +40,7 @@ public class AdminUsersController : ControllerBase
         _connections = connections;
         _automaticOwnership = automaticOwnership;
         _hubContext = hubContext;
+        _accountDeletionService = accountDeletionService;
     }
 
     [HttpGet]
@@ -63,6 +66,35 @@ public class AdminUsersController : ControllerBase
         var results = await SelectUsers(users, requestedRole).ToListAsync(cancellationToken);
         Response.Headers.CacheControl = "no-store";
         return Ok(results);
+    }
+
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteUser(string id)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var admin = await _userManager.GetUserAsync(User);
+        if (admin is null)
+            return Unauthorized();
+
+        var user = await _userManager.FindByIdAsync(id);
+        if (user is null)
+            return NotFound("User not found.");
+
+        var deletionResult = await _accountDeletionService.DeleteByAdminAsync(user, admin.Id);
+        return deletionResult.Outcome switch
+        {
+            PrivacyOutcome.Success => NoContent(),
+            PrivacyOutcome.Forbidden => StatusCode(StatusCodes.Status403Forbidden, deletionResult.Value),
+            PrivacyOutcome.NotFound => NotFound(deletionResult.Value),
+            PrivacyOutcome.Conflict => Conflict(deletionResult.Value),
+            _ => Problem(statusCode: StatusCodes.Status500InternalServerError,
+                title: "The user account could not be deleted.")
+        };
     }
 
     [HttpPost]
@@ -225,75 +257,75 @@ public class AdminUsersController : ControllerBase
         return Ok(updatedUser);
     }
 
-    [HttpPut("{id}/role")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> UpdateUserRole(
-        string id, [FromBody] AdminUpdateUserRoleDto request, CancellationToken cancellationToken)
-    {
-        var currentUser = await _userManager.GetUserAsync(User);
-        if (currentUser is null)
-            return Unauthorized();
+    // [HttpPut("{id}/role")]
+    // [ProducesResponseType(StatusCodes.Status204NoContent)]
+    // [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    // [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    // [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    // [ProducesResponseType(StatusCodes.Status404NotFound)]
+    // [ProducesResponseType(StatusCodes.Status409Conflict)]
+    // public async Task<IActionResult> UpdateUserRole(
+    //     string id, [FromBody] AdminUpdateUserRoleDto request, CancellationToken cancellationToken)
+    // {
+    //     var currentUser = await _userManager.GetUserAsync(User);
+    //     if (currentUser is null)
+    //         return Unauthorized();
 
-        var requestedRole = request.Role.Trim().ToUpperInvariant();
+    //     var requestedRole = request.Role.Trim().ToUpperInvariant();
 
-        try
-        {
-            // Keep the permission check, last-admin count, and role write in the same transaction.
-            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            var adminUserIds = SelectAdminUserIds(_context);
-            var activeAdminUserIds = SelectActiveAdminUserIds(_context);
-            if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
-                return Forbid();
+    //     try
+    //     {
+    //         // Keep the permission check, last-admin count, and role write in the same transaction.
+    //         await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+    //         var adminUserIds = SelectAdminUserIds(_context);
+    //         var activeAdminUserIds = SelectActiveAdminUserIds(_context);
+    //         if (!await activeAdminUserIds.AnyAsync(userId => userId == currentUser.Id, cancellationToken))
+    //             return Forbid();
 
-            if (requestedRole is not ("ADMIN" or "USER"))
-                return BadRequest("Use role=Admin or role=User.");
+    //         if (requestedRole is not ("ADMIN" or "USER"))
+    //             return BadRequest("Use role=Admin or role=User.");
 
-            var user = await _userManager.FindByIdAsync(id);
-            if (user is null)
-                return NotFound("User not found.");
+    //         var user = await _userManager.FindByIdAsync(id);
+    //         if (user is null)
+    //             return NotFound("User not found.");
 
-            var makeAdmin = requestedRole == "ADMIN";
-            var isAdmin = await adminUserIds.AnyAsync(userId => userId == user.Id, cancellationToken);
-            if (isAdmin == makeAdmin)
-                return NoContent();
+    //         var makeAdmin = requestedRole == "ADMIN";
+    //         var isAdmin = await adminUserIds.AnyAsync(userId => userId == user.Id, cancellationToken);
+    //         if (isAdmin == makeAdmin)
+    //             return NoContent();
 
-            if (!makeAdmin && user.LockoutEnd != AdministrativeLockoutEnd &&
-                !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
-                return Conflict("The last platform admin with an active account cannot be demoted.");
+    //         if (!makeAdmin && user.LockoutEnd != AdministrativeLockoutEnd &&
+    //             !await activeAdminUserIds.AnyAsync(userId => userId != user.Id, cancellationToken))
+    //             return Conflict("The last platform admin with an active account cannot be demoted.");
 
-            var result = makeAdmin
-                ? await _userManager.AddToRoleAsync(user, AdminRole)
-                : await _userManager.RemoveFromRoleAsync(user, AdminRole);
+    //         var result = makeAdmin
+    //             ? await _userManager.AddToRoleAsync(user, AdminRole)
+    //             : await _userManager.RemoveFromRoleAsync(user, AdminRole);
 
-            if (!result.Succeeded)
-            {
-                if (result.Errors.Any(error => error.Code is "ConcurrencyFailure" or "UserAlreadyInRole" or "UserNotInRole"))
-                    return Conflict("The user's role changed during this request. Reload and try again.");
+    //         if (!result.Succeeded)
+    //         {
+    //             if (result.Errors.Any(error => error.Code is "ConcurrencyFailure" or "UserAlreadyInRole" or "UserNotInRole"))
+    //                 return Conflict("The user's role changed during this request. Reload and try again.");
 
-                return BadRequest(result.Errors);
-            }
+    //             return BadRequest(result.Errors);
+    //         }
 
-            _context.Notifications.Add(new Notification
-            {
-                RecipientUserId = user.Id,
-                ActorUserId = currentUser.Id,
-                Msg = $"Your account role was changed to {(makeAdmin ? "Admin" : "User")}."
-            });
-            await _context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
-            return NoContent();
-        }
-        catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
-        {
-            return Conflict("Another request changed roles at the same time. Reload and try again.");
-        }
-    }
+    //         _context.Notifications.Add(new Notification
+    //         {
+    //             RecipientUserId = user.Id,
+    //             ActorUserId = currentUser.Id,
+    //             Msg = $"Your account role was changed to {(makeAdmin ? "Admin" : "User")}."
+    //         });
+    //         await _context.SaveChangesAsync(cancellationToken);
+    //         await transaction.CommitAsync(cancellationToken);
+    //         await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
+    //         return NoContent();
+    //     }
+    //     catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
+    //     {
+    //         return Conflict("Another request changed roles at the same time. Reload and try again.");
+    //     }
+    // }
 
     [HttpPut("{id}/status")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

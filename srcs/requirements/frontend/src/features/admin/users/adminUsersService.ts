@@ -37,6 +37,11 @@ export const adminUsersService = {
       body: JSON.stringify(request),
     }),
 
+  deleteUser: (id: string) =>
+    http<void>(`${BASE}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
   updateRole: (id: string, request: AdminUpdateRoleRequest) =>
     http<void>(`${BASE}/${encodeURIComponent(id)}/role`, {
       method: "PUT",

@@ -39,11 +39,16 @@ export const USER_EVENTS = [
 	"NotificationsUpdated",
 	"ExportRequestsChanged",
 	"ComplianceQueueChanged",
+	"AdminDashboardChanged",
 ] as const;
 
 export type HubEvent =
 	| (typeof WORKSPACE_EVENTS)[number]
 	| (typeof USER_EVENTS)[number];
+
+export const ADMIN_DASHBOARD_EVENTS = [
+	"AdminDashboardChanged",
+] as const satisfies readonly HubEvent[];
 
 export const TRANSACTION_EVENTS = [
 	"TransactionCreated",

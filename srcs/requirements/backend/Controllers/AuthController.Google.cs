@@ -165,6 +165,19 @@ public partial class AuthController
 			return IdentityFailure("link external login", linked);
 		}
 
+		var personalWorkspace = new Workspace
+		{
+			Name = "My workspace",
+			Type = WorkspaceType.Personal
+		};
+		_db.WorkspaceMembers.Add(new WorkspaceMember
+		{
+			UserId = user.Id,
+			Workspace = personalWorkspace,
+			Role = WorkspaceRole.Owner
+		});
+		await _db.SaveChangesAsync(HttpContext.RequestAborted);
+
 		await transaction.CommitAsync(HttpContext.RequestAborted);
 		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_db, HttpContext.RequestAborted);
 		await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);

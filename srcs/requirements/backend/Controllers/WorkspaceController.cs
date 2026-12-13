@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -38,10 +39,10 @@ public class WorkspacesController : ControllerBase
     {
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
-            return Unauthorized(); 
+            return Unauthorized();
         var personalWorkspace = await _context.WorkspaceMembers
-            .Where(member => 
-            member.UserId == currentUser.Id 
+            .Where(member =>
+            member.UserId == currentUser.Id
             && member.Workspace.Type == WorkspaceType.Personal)
             .Select(member => new WorkspaceDto
             {
@@ -55,12 +56,12 @@ public class WorkspacesController : ControllerBase
             .FirstOrDefaultAsync();
         if (personalWorkspace is null)
             return NotFound("personal Workspace not found.");
-        return Ok(personalWorkspace);  
+        return Ok(personalWorkspace);
     }
 
 
     // Get all organization workspaces the user belongs to
-    // GET	/api/workspaces/organizations   
+    // GET	/api/workspaces/organizations
     [HttpGet("organizations")]
     public async Task<ActionResult<List<WorkspaceDto>>> GetAllOrganizationWorkspaces()
     {
@@ -68,7 +69,7 @@ public class WorkspacesController : ControllerBase
         if (currentUser is null)
             return Unauthorized();
         var OrgWorkspaces = await _context.WorkspaceMembers
-            .Where(member => 
+            .Where(member =>
             member.UserId == currentUser.Id
             && member.Workspace.Type == WorkspaceType.Organization)
             .Select(member => new WorkspaceDto
@@ -78,12 +79,12 @@ public class WorkspacesController : ControllerBase
                 Type = member.Workspace.Type,
                 IsOwner = member.Role == WorkspaceRole.Owner,
                 CreatedAt = member.Workspace.CreatedAt,
-                RowVersion = member.Workspace.RowVersion                
+                RowVersion = member.Workspace.RowVersion
             })
-            .ToListAsync(); 
-        return Ok(OrgWorkspaces); 
+            .ToListAsync();
+        return Ok(OrgWorkspaces);
     }
-    
+
     // Get a workspace by id
     // GET	/api/workspaces/{id}
     [HttpGet("{id}")]
@@ -95,9 +96,9 @@ public class WorkspacesController : ControllerBase
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == id);
         if (workspaceExists is false)
-            return NotFound("Workspace not found.");         
+            return NotFound("Workspace not found.");
         var workspace = await _context.WorkspaceMembers
-            .Where(member => 
+            .Where(member =>
             member.UserId == currentUser.Id
             && member.WorkspaceId == id)
             .Select(member => new WorkspaceDto
@@ -107,12 +108,12 @@ public class WorkspacesController : ControllerBase
                 Type = member.Workspace.Type,
                 IsOwner = member.Role == WorkspaceRole.Owner,
                 CreatedAt = member.Workspace.CreatedAt,
-                RowVersion = member.Workspace.RowVersion                
+                RowVersion = member.Workspace.RowVersion
             })
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return Forbid(); // user is not a member             
-        return Ok(workspace);                         
+            return Forbid(); // user is not a member
+        return Ok(workspace);
     }
 
     // Create an organization workspace
@@ -154,7 +155,7 @@ public class WorkspacesController : ControllerBase
             Type = workspace.Type,
             IsOwner = member.Role == WorkspaceRole.Owner,
             CreatedAt = workspace.CreatedAt,
-            RowVersion = workspace.RowVersion               
+            RowVersion = workspace.RowVersion
         };
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("WorkspaceCreated");
@@ -164,7 +165,7 @@ public class WorkspacesController : ControllerBase
             nameof(GetWorkspaceById),
             new { id = workspaceDto.Id},
             workspaceDto
-        );            
+        );
     }
 
     // Update workspace details
@@ -178,23 +179,23 @@ public class WorkspacesController : ControllerBase
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == id);
         if (workspaceExists is false)
-            return NotFound("Workspace not found.");         
+            return NotFound("Workspace not found.");
         var workspace = await _context.WorkspaceMembers
-            .Where(member => 
+            .Where(member =>
             member.UserId == currentUser.Id
             && member.WorkspaceId == id
             && member.Role == WorkspaceRole.Owner)
             .Select(member => member.Workspace)
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return Forbid(); // User is not the workspace owner   
+            return Forbid(); // User is not the workspace owner
 		if (w.RowVersion is null || w.RowVersion.Length != 8)
-			return BadRequest("Invalid workspace RowVersion.");	
+			return BadRequest("Invalid workspace RowVersion.");
         // telling ef core to use the version received from the frontend
         _context.Entry(workspace)
             .Property(ws => ws.RowVersion)
-            .OriginalValue = w.RowVersion;  
-        string oldName = workspace.Name;                  
+            .OriginalValue = w.RowVersion;
+        string oldName = workspace.Name;
         workspace.Name = w.Name;
         var actorNotification = new Notification
         {
@@ -202,7 +203,7 @@ public class WorkspacesController : ControllerBase
             ActorUserId = currentUser.Id,
             Msg = $"You updated the workspace's name from {oldName} to {w.Name}"
         };
-        _context.Notifications.Add(actorNotification);          
+        _context.Notifications.Add(actorNotification);
         var recipientNotifications =  await _context.WorkspaceMembers
             .Where(m => m.WorkspaceId == id
             && m.UserId != currentUser.Id)
@@ -210,10 +211,10 @@ public class WorkspacesController : ControllerBase
             {
                 RecipientUserId = m.UserId,
                 ActorUserId = currentUser.Id,
-                Msg = $"{currentUser.FullName} updated the workspace's name from {oldName} to {w.Name}"                
+                Msg = $"{currentUser.FullName} updated the workspace's name from {oldName} to {w.Name}"
             })
             .ToListAsync();
-        _context.Notifications.AddRange(recipientNotifications);           
+        _context.Notifications.AddRange(recipientNotifications);
         try
         {
             await _context.SaveChangesAsync();
@@ -221,13 +222,13 @@ public class WorkspacesController : ControllerBase
         catch (DbUpdateConcurrencyException)
         {
             return Conflict("Workspace was modified by another request. Please refresh and try again.");
-        } 
+        }
         await _hubContext.Clients.Group($"workspace_{id}")
             .SendAsync("WorkspaceUpdated");
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));
-        return NoContent();            
+        return NoContent();
     }
 
     // Delete an organization workspace
@@ -242,9 +243,9 @@ public class WorkspacesController : ControllerBase
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == id);
         if (workspaceExists is false)
-            return NotFound("Workspace not found.");         
+            return NotFound("Workspace not found.");
         var workspace = await _context.WorkspaceMembers
-            .Where(member => 
+            .Where(member =>
             member.UserId == currentUser.Id
             && member.WorkspaceId == id
             && member.Role == WorkspaceRole.Owner
@@ -252,9 +253,9 @@ public class WorkspacesController : ControllerBase
             .Select(member => member.Workspace)
             .FirstOrDefaultAsync();
         if (workspace is null)
-            return Forbid(); // User is not the workspace owner or  not org workspace  
+            return Forbid(); // User is not the workspace owner or  not org workspace
         if (rowVersion is null || rowVersion.Length != 8)
-			return BadRequest("Invalid workspace RowVersion.");	
+			return BadRequest("Invalid workspace RowVersion.");
         var workspaceMemberUserIds = await _context.WorkspaceMembers
             .Where(member => member.WorkspaceId == id)
             .Select(member => member.UserId)
@@ -270,7 +271,7 @@ public class WorkspacesController : ControllerBase
             ActorUserId = currentUser.Id,
             Msg = $"You deleted the workspace {workspace.Name}"
         };
-        _context.Notifications.Add(actorNotification);          
+        _context.Notifications.Add(actorNotification);
         var recipientNotifications =  await _context.WorkspaceMembers
             .Where(m => m.WorkspaceId == id
             && m.UserId != currentUser.Id)
@@ -278,10 +279,10 @@ public class WorkspacesController : ControllerBase
             {
                 RecipientUserId = m.UserId,
                 ActorUserId = currentUser.Id,
-                Msg = $"{currentUser.FullName} deleted the workspace {workspace.Name}"                
+                Msg = $"{currentUser.FullName} deleted the workspace {workspace.Name}"
             })
             .ToListAsync();
-        _context.Notifications.AddRange(recipientNotifications);     
+        _context.Notifications.AddRange(recipientNotifications);
         try
         {
             await _context.SaveChangesAsync();
@@ -303,7 +304,7 @@ public class WorkspacesController : ControllerBase
                 await _hubContext.Groups.RemoveFromGroupAsync(connectionId, $"workspace_{id}");
             }
         }
-        return NoContent();           
-    }        
+        return NoContent();
+    }
 
 }

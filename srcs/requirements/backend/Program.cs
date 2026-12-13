@@ -330,6 +330,8 @@ app.Use(async (context, next) =>
 
 app.UseCors("Frontend");
 
+google.UsePublicOrigin(app);
+
 // Identifies the user based on authentication information, such as a JWT or cookie and builds the user's identity
 app.UseAuthentication();
 
@@ -338,7 +340,6 @@ app.UseAuthorization();
 
 app.UseSwagger();
 app.UseSwaggerUI();
-google.UsePublicOrigin(app);
 app.MapHealthChecks("/health");
 app.MapControllers();
 

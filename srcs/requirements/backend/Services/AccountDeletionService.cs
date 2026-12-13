@@ -32,6 +32,13 @@ public sealed class AccountDeletionService
     }
 
     internal async Task<PrivacyResult> DeleteAsync(ApplicationUser currentUser, Guid requestId)
+        => await DeleteAsync(currentUser, requestId, adminActorId: null, isAdminDelete: false);
+
+    internal async Task<PrivacyResult> DeleteByAdminAsync(ApplicationUser targetUser, string adminActorId)
+        => await DeleteAsync(targetUser, Guid.Empty, adminActorId, isAdminDelete: true);
+
+    private async Task<PrivacyResult> DeleteAsync(
+        ApplicationUser currentUser, Guid requestId, string? adminActorId, bool isAdminDelete)
     {
         var userId = currentUser.Id;
         List<int> workspaceIds;
@@ -40,20 +47,36 @@ public sealed class AccountDeletionService
         {
             await using var deletionTransaction = await _context.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable);
-            // Claim the approval in this transaction so a failed deletion restores it.
-            var now = DateTime.UtcNow;
-            var claimedApprovals = await _context.ExportRequests
-                .Where(request => request.Id == requestId &&
-                    request.UserId == userId &&
-                    request.Purpose == ExportRequest.DeletionPurpose &&
-                    request.Format == ExportRequest.DeletionFormat &&
-                    request.Status == "approved" &&
-                    request.ExpiresAt > now)
-                .ExecuteUpdateAsync(update => update.SetProperty(request => request.Status, "deleting"));
-            if (claimedApprovals == 0)
-                return PrivacyResult.Forbidden("An active approval for your account deletion is required.");
+            if (isAdminDelete)
+            {
+                if (userId == adminActorId)
+                    return PrivacyResult.Forbidden("Administrators cannot delete their own account.");
 
-            var plannedTransfers = await _automaticOwnership.PrepareTransfersAsync(userId, actorId: null,
+                var activeAdminUserIds = AdminAccountQueries.SelectActiveAdminUserIds(_context);
+                if (!await activeAdminUserIds.AnyAsync(id => id == adminActorId))
+                    return PrivacyResult.Forbidden("An active administrator account is required.");
+
+                if (await activeAdminUserIds.AnyAsync(id => id == userId) &&
+                    await activeAdminUserIds.CountAsync() <= 1)
+                    return PrivacyResult.Conflict("The last active administrator cannot be deleted.");
+            }
+            else
+            {
+                // Claim the approval in this transaction so a failed deletion restores it.
+                var now = DateTime.UtcNow;
+                var claimedApprovals = await _context.ExportRequests
+                    .Where(request => request.Id == requestId &&
+                        request.UserId == userId &&
+                        request.Purpose == ExportRequest.DeletionPurpose &&
+                        request.Format == ExportRequest.DeletionFormat &&
+                        request.Status == "approved" &&
+                        request.ExpiresAt > now)
+                    .ExecuteUpdateAsync(update => update.SetProperty(request => request.Status, "deleting"));
+                if (claimedApprovals == 0)
+                    return PrivacyResult.Forbidden("An active approval for your account deletion is required.");
+            }
+
+            var plannedTransfers = await _automaticOwnership.PrepareTransfersAsync(userId, actorId: adminActorId,
                 requireSuccessorForEveryWorkspace: true, CancellationToken.None, ownerIsBeingDeleted: true);
             if (plannedTransfers is null)
             {
@@ -175,8 +198,15 @@ public sealed class AccountDeletionService
         await _hub.SendAdminDashboardChangedToAdminsAsync(_context);
         // A rollback must leave the user's group access intact.
         await RevokeWorkspaceGroupsAsync(userId, workspaceIds);
+        if (isAdminDelete)
+            _tracker.AbortConnections(userId);
         await _automaticOwnership.NotifyAsync(transfers);
-        return PrivacyResult.Success(new { message = "Your account and personal data have been deleted." });
+        return PrivacyResult.Success(new
+        {
+            message = isAdminDelete
+                ? "The user account and personal workspace data have been deleted."
+                : "Your account and personal data have been deleted."
+        });
     }
 
     private async Task RevokeWorkspaceGroupsAsync(string userId, List<int> workspaceIds)

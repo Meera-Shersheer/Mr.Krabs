@@ -170,23 +170,23 @@ useEffect(() => {
     }
   };
 
-  const handleRoleChange = (user: AdminUser) => {
-    const nextRole = user.role === "Admin" ? "User" : "Admin";
+//   const handleRoleChange = (user: AdminUser) => {
+//     const nextRole = user.role === "Admin" ? "User" : "Admin";
 
-    if (
-      !window.confirm(
-        `Change ${user.name}'s role from ${user.role} to ${nextRole}?`,
-      )
-    ) {
-      return;
-    }
+//     if (
+//       !window.confirm(
+//         `Change ${user.name}'s role from ${user.role} to ${nextRole}?`,
+//       )
+//     ) {
+//       return;
+//     }
 
-    void runUserAction(user.userId, async () => {
-      await adminUsersService.updateRole(user.userId, {
-        role: nextRole,
-      });
-    });
-  };
+//     void runUserAction(user.userId, async () => {
+//       await adminUsersService.updateRole(user.userId, {
+//         role: nextRole,
+//       });
+//     });
+//   };
 
   const handleStatusChange = (user: AdminUser) => {
     const nextStatus =
@@ -227,6 +227,20 @@ useEffect(() => {
       await adminUsersService.banUser(user.userId, {
         reason: reason.trim(),
       });
+    });
+  };
+
+  const handleDelete = (user: AdminUser) => {
+    if (
+      !window.confirm(
+        `Permanently delete ${user.name}'s account and personal workspace data? This cannot be undone. Organization ownership must be transferable.`,
+      )
+    ) {
+      return;
+    }
+
+    void runUserAction(user.userId, async () => {
+      await adminUsersService.deleteUser(user.userId);
     });
   };
 
@@ -607,14 +621,14 @@ return (
                           Edit
                         </Button>
 
-                        <Button
+                        {/* <Button
                           size="sm"
                           variant="secondary"
                           onClick={() => handleRoleChange(user)}
                           disabled={isBusy || isBanned}
                         >
                           {user.role === "Admin" ? "Demote" : "Promote"}
-                        </Button>
+                        </Button> */}
 
                         {!isBanned && (
                           <Button
@@ -637,6 +651,15 @@ return (
                             Ban
                           </Button>
                         )}
+
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => handleDelete(user)}
+                          disabled={isBusy}
+                        >
+                          Delete
+                        </Button>
 
                         {user.emailConfirmed &&
                           user.accountStatus === "Active" && (

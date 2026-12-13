@@ -23,7 +23,8 @@ export function LoginPage() {
 	const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
 	const handleGoogleSignIn = () => {
-		window.location.href = `${import.meta.env.VITE_API_URL}/auth/google`;
+		const apiBaseUrl = import.meta.env.VITE_API_URL ?? "/api";
+		window.location.href = `${apiBaseUrl}/auth/google`;
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {

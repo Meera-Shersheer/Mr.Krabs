@@ -102,20 +102,11 @@ public partial class AuthController : ControllerBase
 
 			_db.Workspaces.Add(personalWorkspace);
 			_db.WorkspaceMembers.Add(workspaceMember);
-			// keep for now but change later to a database transaction so all the three models are saved together or fail together
-			await _db.SaveChangesAsync(HttpContext.RequestAborted);
-
 
 			var roleResult = await _userManager.AddToRoleAsync(newUser, "User");
 			if (!roleResult.Succeeded)
 				return IdentityFailure("assign default role", roleResult);
 
-			_db.WorkspaceMembers.Add(new WorkspaceMember
-			{
-				UserId = newUser.Id,
-				Workspace = new Workspace { Name = "My workspace", Type = WorkspaceType.Personal },
-				Role = WorkspaceRole.Owner
-			});
 			await _db.SaveChangesAsync(HttpContext.RequestAborted);
 			await transaction.CommitAsync(HttpContext.RequestAborted);
 		}
