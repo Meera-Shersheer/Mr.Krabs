@@ -196,7 +196,7 @@ useEffect(() => {
 <section className="space-y-6">
 <PageHeader
 title="Workspace management"
-description="Review platform workspaces, membership, and ownership."
+//description="Review platform workspaces, membership, and ownership."
 actions={
 <Button
 type="button"

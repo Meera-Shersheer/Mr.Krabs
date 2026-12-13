@@ -58,7 +58,7 @@ export function AdminDashboardPage() {
       <div className="space-y-4">
         <PageHeader
           title="Platform overview"
-          description="Monitor platform activity and financial trends."
+          //description="Monitor platform activity and financial trends."
         />
         <Card>
           <p className="text-sm text-ink-500">
@@ -74,7 +74,7 @@ export function AdminDashboardPage() {
       <div className="space-y-4">
         <PageHeader
           title="Platform overview"
-          description="Monitor platform activity and financial trends."
+          //description="Monitor platform activity and financial trends."
         />
         <Alert title="Unable to load dashboard">{error}</Alert>
         <Button onClick={() => void refresh()}>Retry</Button>
@@ -116,7 +116,7 @@ export function AdminDashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Platform overview"
-        description="Monitor platform activity and financial trends."
+        //description="Monitor platform activity and financial trends."
         actions={
           <Button
             variant="secondary"

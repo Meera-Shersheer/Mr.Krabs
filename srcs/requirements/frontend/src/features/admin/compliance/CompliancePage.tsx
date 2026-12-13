@@ -255,7 +255,7 @@ const changeFilter = (filter: StatusFilter) => {
 		<div className="space-y-6">
 			<PageHeader
 				title="GDPR Compliance"
-				description="Review and manage user data export and account deletion requests."
+				//description="Review and manage user data export and account deletion requests."
 				actions={
 					<Button
 						variant="secondary"

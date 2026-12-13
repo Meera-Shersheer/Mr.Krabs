@@ -189,7 +189,7 @@ export function AdminAnnouncementsPage() {
     <section className="space-y-6">
       <PageHeader
         title="Announcements"
-        description="Send platform announcements to active users, selected users, organization owners, or inactive users."
+       // description="Send platform announcements to active users, selected users, organization owners, or inactive users."
       />
 
       {error && <Alert tone="error">{error}</Alert>}

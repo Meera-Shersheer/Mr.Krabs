@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getFriendlyErrorMessage } from "../../../api/http";
 import { adminUsersService } from "./adminUsersService";
 import type { AdminUser } from "./types";
@@ -61,28 +61,38 @@ export function AdminUsersPage() {
   const [draft, setDraft] = useState<UserDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const requestSequence = useRef(0);
 
-  const loadUsers = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+const loadUsers = useCallback(async () => {
+  const requestId = ++requestSequence.current;
 
-    try {
-      const result = await adminUsersService.getUsers(search, role);
-      setUsers(result);
-    } catch (err) {
+  setIsLoading(true);
+  setError(null);
+
+  try {
+    const result = await adminUsersService.getUsers(search, role);
+
+    if (requestId !== requestSequence.current) return;
+
+    setUsers(result);
+  } catch (err) {
+    if (requestId === requestSequence.current) {
       setError(getFriendlyErrorMessage(err));
-    } finally {
+    }
+  } finally {
+    if (requestId === requestSequence.current) {
       setIsLoading(false);
     }
-  }, [search, role]);
+  }
+}, [search, role]);
 
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void loadUsers();
-    }, 250);
+useEffect(() => {
+  const timeout = window.setTimeout(() => {
+    void loadUsers();
+  }, 250);
 
-    return () => window.clearTimeout(timeout);
-  }, [loadUsers]);
+  return () => window.clearTimeout(timeout);
+}, [loadUsers]);
 
   const openCreateForm = () => {
     setEditingUser(null);
@@ -285,7 +295,7 @@ return (
   <div className="space-y-6">
     <PageHeader
       title="User management"
-      description="View and manage registered platform accounts."
+      //description="View and manage registered platform accounts."
       actions={
         <>
           <Button onClick={openCreateForm}>Create user</Button>
