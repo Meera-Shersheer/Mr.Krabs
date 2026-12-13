@@ -16,6 +16,17 @@ export const adminDashboardService = {
       `${BASE}/spending?othersThresholdPercent=${othersThresholdPercent}`
     ),
 
-  export: (format: "csv" | "pdf") =>
-    httpDownload(`${BASE}/export?format=${format}`),
+  export: (format: "csv" | "pdf") => {
+  const params = new URLSearchParams({ format });
+
+  if (format === "pdf") {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    if (timeZone) {
+      params.set("timeZone", timeZone);
+    }
+  }
+
+  return httpDownload(`${BASE}/export?${params.toString()}`);
+},
 };

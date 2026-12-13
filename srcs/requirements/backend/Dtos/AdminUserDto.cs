@@ -9,4 +9,6 @@ public sealed record AdminUserDto(
     DateTime CreatedAt,
     DateTime? LastActiveAt,
     int WorkspaceCount,
-    int SharedGoalCount);
+    int SharedGoalCount,
+    bool EmailConfirmed,
+    bool TwoFactorEnabled);

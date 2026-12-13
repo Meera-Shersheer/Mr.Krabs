@@ -56,7 +56,7 @@ public class AdminDashboardController : ControllerBase
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv", "application/pdf")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Export(
-        CancellationToken cancellationToken, [FromQuery] string format = "csv", [FromQuery] decimal othersThresholdPercent = 3m)
+        CancellationToken cancellationToken, [FromQuery] string format = "csv", [FromQuery] decimal othersThresholdPercent = 3m, [FromQuery] string? timeZone = null)
     {
         if (format is not ("csv" or "pdf"))
             return BadRequest("Use format=csv or format=pdf.");
@@ -72,7 +72,7 @@ public class AdminDashboardController : ControllerBase
 
         Response.Headers.CacheControl = "no-store";
         if (format == "pdf")
-            return File(AdminDashboardExportFiles.WritePdf(summary, spending, workspaces), "application/pdf", "admin-dashboard.pdf");
+            return File(AdminDashboardExportFiles.WritePdf(summary, spending, workspaces, timeZone), "application/pdf", "admin-dashboard.pdf");
 
         return File(AdminDashboardExportFiles.WriteCsv(summary, spending, workspaces), "text/csv; charset=utf-8", "admin-dashboard.csv");
     }

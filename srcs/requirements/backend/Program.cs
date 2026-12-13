@@ -11,6 +11,7 @@ using backend.Models;
 using backend.Hubs;
 using backend.Services;
 using System.Security.Claims;
+using Microsoft.Extensions.Options;
 
 // builder is the object used to configure and prepare the application.
 // var tells C# to infer the variable's type from the expression on the right
@@ -206,31 +207,124 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
-
-// Applies your configured CORS policy to requests.
-using (var scope = app.Services.CreateScope())
+await using (var scope = app.Services.CreateAsyncScope())
 {
-    // Validate before contacting the database for role seeding.
-    _ = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<TokenLifetimeOptions>>().Value;
-    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    var services = scope.ServiceProvider;
+
+    // 1. Apply database migrations.
+    var dbContext = services.GetRequiredService<AppDbContext>();
+    await dbContext.Database.MigrateAsync();
+
+    // 2. Seed Identity roles.
+    _ = services
+        .GetRequiredService<IOptions<TokenLifetimeOptions>>()
+        .Value;
+
+    var roleManager =
+        services.GetRequiredService<RoleManager<IdentityRole>>();
+
     string[] roles = ["Admin", "User"];
 
     foreach (var role in roles)
     {
         if (!await roleManager.RoleExistsAsync(role))
         {
-            var result = await roleManager.CreateAsync(new IdentityRole(role));
-            if (!result.Succeeded && !await roleManager.RoleExistsAsync(role))
+            var result = await roleManager.CreateAsync(
+                new IdentityRole(role));
+
+            if (!result.Succeeded &&
+                !await roleManager.RoleExistsAsync(role))
             {
-                var codes = string.Join(", ", result.Errors.Select(error => error.Code));
-                throw new InvalidOperationException($"Could not seed the {role} role. Identity errors: {codes}");
+                var codes = string.Join(
+                    ", ",
+                    result.Errors.Select(error => error.Code));
+
+                throw new InvalidOperationException(
+                    $"Could not seed the {role} role. Identity errors: {codes}");
             }
         }
     }
 
-    var recoveryStore = scope.ServiceProvider.GetRequiredService<HashedRecoveryCodeUserStore>();
+    // 3. Seed the bootstrap administrator.
+    var bootstrapEmail = app.Configuration["BootstrapAdmin:Email"]?.Trim();
+    var bootstrapPassword = app.Configuration["BootstrapAdmin:Password"];
+    var bootstrapFullName = app.Configuration["BootstrapAdmin:FullName"]?.Trim();
+    
+    var hasBootstrapEmail = !string.IsNullOrWhiteSpace(bootstrapEmail);
+    var hasBootstrapPassword = !string.IsNullOrWhiteSpace(bootstrapPassword);
+    
+    if (hasBootstrapEmail != hasBootstrapPassword)
+    {
+        throw new InvalidOperationException(
+            "BootstrapAdmin:Email and BootstrapAdmin:Password must both be configured.");
+    }
+    
+    if (hasBootstrapEmail && hasBootstrapPassword)
+    {
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    
+        var admin = await userManager.FindByEmailAsync(bootstrapEmail!);
+    
+        if (admin is null)
+        {
+            admin = new ApplicationUser
+            {
+                FullName = string.IsNullOrWhiteSpace(bootstrapFullName)
+                    ? "Platform Administrator"
+                    : bootstrapFullName,
+                UserName = bootstrapEmail,
+                Email = bootstrapEmail,
+                EmailConfirmed = true
+            };
+    
+            var createResult = await userManager.CreateAsync(admin, bootstrapPassword!);
+    
+            if (!createResult.Succeeded)
+            {
+                var errors = string.Join(
+                    ", ",
+                    createResult.Errors.Select(error => error.Code));
+    
+                throw new InvalidOperationException(
+                    $"Could not create the bootstrap administrator. Identity errors: {errors}");
+            }
+        }
+        else if (!admin.EmailConfirmed)
+        {
+            throw new InvalidOperationException(
+                "The configured bootstrap administrator already exists but its email is not confirmed. " +
+                "Confirm the account before assigning it the Admin role.");
+        }
+    
+        if (!await userManager.IsInRoleAsync(admin, "Admin"))
+        {
+            var roleResult = await userManager.AddToRoleAsync(admin, "Admin");
+    
+            if (!roleResult.Succeeded)
+            {
+                var errors = string.Join(
+                    ", ",
+                    roleResult.Errors.Select(error => error.Code));
+    
+                throw new InvalidOperationException(
+                    $"Could not assign the Admin role to the bootstrap account. Identity errors: {errors}");
+            }
+        }
+    }
+
+    // 4. Run other initialization tasks.
+    var recoveryStore =
+        services.GetRequiredService<HashedRecoveryCodeUserStore>();
+
     await recoveryStore.HashExistingRecoveryCodesAsync();
 }
+
+
+    
+    
+    
+   
+
 
 // Use the declared content type when a browser handles API or HTML responses.
 app.Use(async (context, next) =>

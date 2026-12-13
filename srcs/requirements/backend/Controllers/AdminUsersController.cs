@@ -71,6 +71,7 @@ public class AdminUsersController : ControllerBase
         {
             "USER" => "User",
             "ADMIN" => AdminRole,
+            
             _ => null
         };
         if (role is null)
@@ -129,7 +130,13 @@ public class AdminUsersController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         Response.Headers["X-Account-Email"] = await _accountEmail.SendConfirmationEmailAsync(user) ? "sent" : "unavailable";
         return StatusCode(StatusCodes.Status201Created,
-            new AdminUserDto(user.Id, user.FullName, user.Email, role, "Active", user.CreatedAt, user.LastActiveAt, WorkspaceCount: 1, SharedGoalCount: 0));
+            new AdminUserDto(
+                user.Id, user.FullName, user.Email, role, "Active",
+                user.CreatedAt, user.LastActiveAt,
+                WorkspaceCount: 1,
+                SharedGoalCount: 0,
+                EmailConfirmed: user.EmailConfirmed,
+                TwoFactorEnabled: user.TwoFactorEnabled));
     }
 
     [HttpPut("{id}")]
@@ -487,7 +494,8 @@ public class AdminUsersController : ControllerBase
                 user.CreatedAt, user.LastActiveAt,
                 user.WorkspaceMemberships.Count,
                 _context.SavingGoals.Count(goal => goal.Workspace.Type == WorkspaceType.Organization &&
-                    (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id)))));
+                    (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id))), 
+                user.EmailConfirmed, user.TwoFactorEnabled));
     }
 
     private async Task<bool> IsBannedAsync(ApplicationUser user) =>

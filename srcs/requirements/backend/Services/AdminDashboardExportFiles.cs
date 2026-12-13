@@ -61,11 +61,35 @@ internal static class AdminDashboardExportFiles
     internal static byte[] WritePdf(
         AdminDashboardSummaryDto summary,
         AdminDashboardSpendingDto spending,
-        IReadOnlyList<AdminWorkspaceDetailsDto> workspaces)
+        IReadOnlyList<AdminWorkspaceDetailsDto> workspaces,
+        string? timeZoneId)
     {
         QuestPDF.Settings.License ??= LicenseType.Community;
 
         var generatedAt = DateTimeOffset.UtcNow;
+        var timeZoneLabel = "UTC";
+
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+{
+        try
+        {
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            generatedAt = TimeZoneInfo.ConvertTime(generatedAt, timeZone);
+            timeZoneLabel = timeZone.Id;
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            // Keep UTC as the fallback.
+        }
+        catch (InvalidTimeZoneException)
+        {
+            // Keep UTC as the fallback.
+        }
+
+}
+
+
+
         var sections = BuildSections(summary, spending, workspaces).ToList();
 
         return Document.Create(document => document.Page(page =>
@@ -81,7 +105,7 @@ internal static class AdminDashboardExportFiles
                     .FontColor(TextColor));
 
             page.Header().Element(container =>
-                ComposeHeader(container, generatedAt));
+                ComposeHeader(container, generatedAt, timeZoneLabel));
 
             page.Content().PaddingVertical(16).Column(column =>
             {
@@ -117,9 +141,7 @@ internal static class AdminDashboardExportFiles
                         {
                             text.Span("Generated ")
                                 .FontColor(Muted);
-                            text.Span(generatedAt.ToString(
-                                "yyyy-MM-dd HH:mm 'UTC'",
-                                CultureInfo.InvariantCulture))
+                            text.Span($"Generated {generatedAt:dd MMM yyyy, HH:mm} {timeZoneLabel}")
                                 .FontColor(Muted);
 
                             text.Span("     Page ")
@@ -133,8 +155,9 @@ internal static class AdminDashboardExportFiles
     }
 
     private static void ComposeHeader(
-        IContainer container,
-        DateTimeOffset generatedAt)
+    IContainer container,
+    DateTimeOffset generatedAt,
+    string timeZoneLabel)
     {
         container.Column(column =>
         {
@@ -163,7 +186,7 @@ internal static class AdminDashboardExportFiles
                             .FontColor(Colors.White);
 
                         report.Item().AlignRight()
-                            .Text($"Generated {generatedAt:dd MMM yyyy, HH:mm} UTC")
+                            .Text($"Generated {generatedAt:dd MMM yyyy, HH:mm} {timeZoneLabel}")
                             .FontSize(8)
                             .FontColor("#CBD5E1");
                     });
