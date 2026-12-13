@@ -6,9 +6,8 @@ services: # containers
     pull_policy: build
     container_name: frontend
     depends_on:
-      - backend
-      # backend:
-      #   condition: service_healthy
+      backend:
+        condition: service_healthy
     ports:
       - "443:443"
     networks:
@@ -35,12 +34,12 @@ services: # containers
     networks:
       - transcendence
     restart: on-failure
-    # healthcheck:
-    #   test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
-    #   interval: 10s
-    #   timeout: 3s
-    #   retries: 10
-    #   start_period: 10s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
     volumes:
       - dataprotection_keys:/root/.aspnet/DataProtection-Keys
@@ -67,7 +66,7 @@ services: # containers
       interval: 10s
       timeout: 3s
       retries: 10
-      start_period: 10s
+      start_period: 30s
 
 # /var/lib/docker/volumes/mssql_database/_data
 volumes: 

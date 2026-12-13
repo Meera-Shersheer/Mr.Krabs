@@ -18,6 +18,9 @@ RUN dotnet publish -c release -o /app --no-restore
 
 # final stage/image
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 # added by nora, I'll check later
 # # Embed readable text in Dashboard PDFs, including Arabic and East Asian category names.
 # RUN apt-get update \
