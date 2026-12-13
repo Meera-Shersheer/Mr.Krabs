@@ -219,6 +219,7 @@ public class CategoriesController : ControllerBase
         }
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("CategoryCreated");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));
@@ -303,6 +304,7 @@ public class CategoriesController : ControllerBase
             return Conflict("This category was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("CategoryUpdated");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));
@@ -375,6 +377,7 @@ public class CategoriesController : ControllerBase
             return Conflict("This category was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("CategoryDeleted");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));

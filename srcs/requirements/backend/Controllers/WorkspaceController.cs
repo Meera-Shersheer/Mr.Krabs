@@ -144,6 +144,7 @@ public class WorkspacesController : ControllerBase
         _context.WorkspaceMembers.Add(member);
         _context.Notifications.Add(actorNotification);
         await _context.SaveChangesAsync();
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         // SQL Server generates the initial RowVersion when the workspace is inserted.
         // EF Core retrieves it after SaveChangesAsync().
         var workspaceDto = new WorkspaceDto
@@ -291,6 +292,7 @@ public class WorkspacesController : ControllerBase
         }
         await _hubContext.Clients.Group($"workspace_{id}")
             .SendAsync("WorkspaceDeleted");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));
@@ -305,4 +307,3 @@ public class WorkspacesController : ControllerBase
     }        
 
 }
-

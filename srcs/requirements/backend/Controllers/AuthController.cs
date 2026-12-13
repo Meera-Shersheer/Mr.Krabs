@@ -3,11 +3,13 @@ using System.Security.Claims;
 using System.Text;
 using backend.Data;
 using backend.Dtos;
+using backend.Hubs;
 using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -33,6 +35,7 @@ public partial class AuthController : ControllerBase
 	private readonly AccountEmailService _accountEmail;
 	private readonly ConnectionTracker _connections;
 	private readonly ILogger<AuthController> _logger;
+	private readonly IHubContext<FinancialTrackerHub> _hubContext;
 
 	public AuthController(
 		UserManager<ApplicationUser> userManager,
@@ -43,7 +46,8 @@ public partial class AuthController : ControllerBase
 		IWebHostEnvironment environment,
 		AccountEmailService accountEmail,
 		ConnectionTracker connections,
-		ILogger<AuthController> logger)
+		ILogger<AuthController> logger,
+		IHubContext<FinancialTrackerHub> hubContext)
 	{
 		_userManager = userManager;
 		_db = db;
@@ -54,6 +58,7 @@ public partial class AuthController : ControllerBase
 		_accountEmail = accountEmail;
 		_connections = connections;
 		_logger = logger;
+		_hubContext = hubContext;
 	}
 
 	// Public signup assigns the default User role. Admin access is granted separately.
@@ -114,6 +119,7 @@ public partial class AuthController : ControllerBase
 			await _db.SaveChangesAsync(HttpContext.RequestAborted);
 			await transaction.CommitAsync(HttpContext.RequestAborted);
 		}
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_db, HttpContext.RequestAborted);
 
 		// Send email after the commit so a delivery failure can be retried through resend-confirmation.
 		if (!await _accountEmail.SendConfirmationEmailAsync(newUser))

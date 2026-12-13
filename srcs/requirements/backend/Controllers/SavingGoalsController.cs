@@ -255,6 +255,7 @@ public class SavingGoalsController : ControllerBase
 		}
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("SavingGoalCreated");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
@@ -353,6 +354,7 @@ public class SavingGoalsController : ControllerBase
 		}	
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("SavingGoalUpdated");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
@@ -415,6 +417,7 @@ public class SavingGoalsController : ControllerBase
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");	
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("SavingGoalDeleted");		
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
@@ -541,6 +544,7 @@ public class SavingGoalsController : ControllerBase
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");	
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("SavingGoalContributionAdded");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
@@ -618,6 +622,7 @@ public class SavingGoalsController : ControllerBase
             return Conflict( "The saving goal was modified by another request. Please refresh and try again.");		
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("SavingGoalContributionDeleted");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));

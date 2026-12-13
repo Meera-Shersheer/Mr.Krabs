@@ -172,6 +172,7 @@ public sealed class AccountDeletionService
             // SQL Server already rolls back the transaction it selects as the deadlock victim.
             return PrivacyResult.Conflict("Account deletion conflicted with another operation. Please retry.");
         }
+        await _hub.SendAdminDashboardChangedToAdminsAsync(_context);
         // A rollback must leave the user's group access intact.
         await RevokeWorkspaceGroupsAsync(userId, workspaceIds);
         await _automaticOwnership.NotifyAsync(transfers);

@@ -2,10 +2,12 @@ using System.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Dtos;
+using backend.Hubs;
 using backend.Models;
 using backend.Services;
 using static backend.Data.AdminAccountQueries;
@@ -24,15 +26,18 @@ public class AdminUsersController : ControllerBase
     private readonly AccountEmailService _accountEmail;
     private readonly ConnectionTracker _connections;
     private readonly AutomaticWorkspaceOwnership _automaticOwnership;
+    private readonly IHubContext<FinancialTrackerHub> _hubContext;
 
     public AdminUsersController(AppDbContext context, UserManager<ApplicationUser> userManager,
-        AccountEmailService accountEmail, ConnectionTracker connections, AutomaticWorkspaceOwnership automaticOwnership)
+        AccountEmailService accountEmail, ConnectionTracker connections, AutomaticWorkspaceOwnership automaticOwnership,
+        IHubContext<FinancialTrackerHub> hubContext)
     {
         _context = context;
         _userManager = userManager;
         _accountEmail = accountEmail;
         _connections = connections;
         _automaticOwnership = automaticOwnership;
+        _hubContext = hubContext;
     }
 
     [HttpGet]
@@ -126,6 +131,7 @@ public class AdminUsersController : ControllerBase
 
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
 
         Response.Headers.CacheControl = "no-store";
         Response.Headers["X-Account-Email"] = await _accountEmail.SendConfirmationEmailAsync(user) ? "sent" : "unavailable";
@@ -331,6 +337,7 @@ public class AdminUsersController : ControllerBase
             }
 
             await transaction.CommitAsync(cancellationToken);
+            await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
             if (suspend)
                 _connections.AbortConnections(user.Id);
             if (transfers is not null)
@@ -396,6 +403,7 @@ public class AdminUsersController : ControllerBase
             }
 
             await transaction.CommitAsync(cancellationToken);
+            await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
             _connections.AbortConnections(user.Id);
             await _automaticOwnership.NotifyAsync(transfers);
             return NoContent();

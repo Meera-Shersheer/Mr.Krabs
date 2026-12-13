@@ -243,6 +243,7 @@ public class WorkspaceMembersController : ControllerBase
             return Conflict("The workspace member was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceMemberDeleted");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));
@@ -306,6 +307,7 @@ public class WorkspaceMembersController : ControllerBase
             return Conflict("Your workspace membership was modified by another request.");
         await _hubContext.Clients.Group($"workspace_{workspaceId}")
             .SendAsync("WorkspaceMemberLeft");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.SendNotificationsUpdatedToUsersAsync(
             recipientNotifications.Select(notification => notification.RecipientUserId)
                 .Append(currentUser.Id));

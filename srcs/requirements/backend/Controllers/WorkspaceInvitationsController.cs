@@ -343,6 +343,7 @@ public class WorkspaceInvitationsController : ControllerBase
         }
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("InvitationAccepted");
+        await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
         await _hubContext.Clients.User(currentUser.Id)
             .SendAsync("NotificationsUpdated");   
         await _hubContext.Clients.User(invitation.Inviter.Id)

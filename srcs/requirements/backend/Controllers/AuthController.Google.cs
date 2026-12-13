@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using backend.Dtos;
+using backend.Hubs;
 using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -165,6 +166,7 @@ public partial class AuthController
 		}
 
 		await transaction.CommitAsync(HttpContext.RequestAborted);
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_db, HttpContext.RequestAborted);
 		await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
 
 		return RequireTwoFactorSetup(user);

@@ -261,6 +261,7 @@ public class TransactionsController : ControllerBase
 		await _context.SaveChangesAsync();
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("TransactionCreated");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
@@ -372,6 +373,7 @@ public class TransactionsController : ControllerBase
 			return Conflict("This transaction was modified by another request.");
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("TransactionUpdated");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
@@ -438,6 +440,7 @@ public class TransactionsController : ControllerBase
 			return Conflict("This transaction was modified by another request.");
 		await _hubContext.Clients.Group($"workspace_{workspaceId}")
 			.SendAsync("TransactionDeleted");
+		await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context);
 		await _hubContext.SendNotificationsUpdatedToUsersAsync(
 			recipientNotifications.Select(notification => notification.RecipientUserId)
 				.Append(currentUser.Id));
