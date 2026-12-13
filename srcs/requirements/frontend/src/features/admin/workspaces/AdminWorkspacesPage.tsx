@@ -215,10 +215,10 @@ Refresh
 <Card padding="lg" className="space-y-5">
 <div className="flex flex-wrap items-center justify-between gap-3">
 <div>
-<h3 className="text-lg font-semibold text-ink">
+<h3 className="text-lg font-semibold text-ink-900">
 Workspaces
 </h3>
-<p className="text-sm text-ink/60">
+<p className="text-sm text-ink-500">
 {workspaces.length} total workspaces
 </p>
 </div>
@@ -263,7 +263,7 @@ setFilter(event.target.value as WorkspaceFilter)
 <div className="overflow-x-auto">
 <table className="w-full min-w-[850px] text-left text-sm">
 <thead>
-<tr className="border-b border-sand text-xs uppercase tracking-wide text-ink/60">
+<tr className="border-b border-sand-200 text-xs uppercase tracking-wide text-ink-500">
 <th className="px-3 py-3">Workspace</th>
 <th className="px-3 py-3">Type</th>
 <th className="px-3 py-3">Owner</th>
@@ -273,13 +273,13 @@ setFilter(event.target.value as WorkspaceFilter)
 <th className="px-3 py-3">Details</th>
 </tr>
 </thead>
-<tbody className="divide-y divide-sand">
+<tbody className="divide-y divide-sand-200">
 {filteredWorkspaces.map((workspace) => (
 <tr
                     key={workspace.id}
-                    className="transition-colors hover:bg-sand/30"
+                    className="transition-colors hover:bg-sand-50"
                   >
-<td className="px-3 py-3 font-medium text-ink">
+<td className="px-3 py-3 font-medium text-ink-900">
 {workspace.name}
 </td>
 <td className="px-3 py-3">
@@ -293,7 +293,7 @@ workspace.type === "Organization"
 {workspace.type}
 </Badge>
 </td>
-<td className="px-3 py-3 text-ink/70">
+<td className="px-3 py-3 text-ink-600">
 {workspace.owner?.name ?? "No owner"}
 </td>
 <td className="px-3 py-3 tabular-nums">
@@ -302,7 +302,7 @@ workspace.type === "Organization"
 <td className="px-3 py-3 tabular-nums">
 {workspace.activeSharedGoals}
 </td>
-<td className="px-3 py-3 text-ink/70">
+<td className="px-3 py-3 text-ink-600">
 {new Date(workspace.createdAt).toLocaleDateString()}
 </td>
 <td className="px-3 py-3">
@@ -330,10 +330,10 @@ aria-pressed={selectedId === workspace.id}
 
 <Card padding="lg" className="space-y-5">
 <div>
-<h3 className="text-lg font-semibold text-ink">
+<h3 className="text-lg font-semibold text-ink-900">
 Workspace details
 </h3>
-<p className="text-sm text-ink/60">
+<p className="text-sm text-ink-500">
 Inspect workspace information and its current members.
 </p>
 </div>
@@ -354,7 +354,7 @@ selectedId === null
 ) : (
 <>
 <div className="flex flex-wrap items-center justify-between gap-3">
-<h4 className="text-base font-semibold text-ink">
+<h4 className="text-base font-semibold text-ink-900">
 {selectedWorkspace.workspace.name}
 </h4>
 <Badge
@@ -388,7 +388,7 @@ value={selectedWorkspace.workspace.owner?.name ?? "No owner"}
 </div>
 
 <div className="space-y-3">
-<h4 className="font-semibold text-ink">Members</h4>
+<h4 className="font-semibold text-ink-900">Members</h4>
 
 {selectedWorkspace.members.length === 0 ? (
 <EmptyState
@@ -399,7 +399,7 @@ value={selectedWorkspace.workspace.owner?.name ?? "No owner"}
 <div className="overflow-x-auto">
 <table className="w-full min-w-[650px] text-left text-sm">
 <thead>
-<tr className="border-b border-sand text-xs uppercase tracking-wide text-ink/60">
+<tr className="border-b border-sand-200 text-xs uppercase tracking-wide text-ink-500">
 <th className="px-3 py-3">Name</th>
 <th className="px-3 py-3">User ID</th>
 <th className="px-3 py-3">Role</th>
@@ -407,16 +407,16 @@ value={selectedWorkspace.workspace.owner?.name ?? "No owner"}
 <th className="px-3 py-3">Goal contribution</th>
 </tr>
 </thead>
-<tbody className="divide-y divide-sand">
+<tbody className="divide-y divide-sand-200">
 {selectedWorkspace.members.map((member) => (
 <tr
                           key={member.userId}
-                          className="hover:bg-sand/30"
+                          className="hover:bg-sand-50"
                         >
-<td className="px-3 py-3 font-medium text-ink">
+<td className="px-3 py-3 font-medium text-ink-900">
 {member.name}
 </td>
-<td className="px-3 py-3 text-ink/60">
+<td className="px-3 py-3 text-ink-500">
 {member.userId}
 </td>
 <td className="px-3 py-3">
@@ -430,7 +430,7 @@ member.role === "Owner"
 {member.role}
 </Badge>
 </td>
-<td className="px-3 py-3 text-ink/70">
+<td className="px-3 py-3 text-ink-600">
 {new Date(member.joinedAt).toLocaleDateString()}
 </td>
 <td className="px-3 py-3 tabular-nums">
@@ -445,12 +445,12 @@ member.role === "Owner"
 </div>
 
 {selectedWorkspace.workspace.type === "Organization" && (
-<div className="rounded-xl border border-sand bg-sand/20 p-4">
+<div className="rounded-xl border border-sand-200 bg-sand-50 p-4">
 <div className="mb-4">
-<h4 className="font-semibold text-ink">
+<h4 className="font-semibold text-ink-900">
 Transfer ownership
 </h4>
-<p className="mt-1 text-sm text-ink/60">
+<p className="mt-1 text-sm text-ink-500">
 The new owner must already be an active member of this
 workspace.
 </p>
@@ -502,10 +502,10 @@ Transfer ownership
 
 <Card padding="lg" className="space-y-5">
 <div>
-<h3 className="text-lg font-semibold text-ink">
+<h3 className="text-lg font-semibold text-ink-900">
 Automatic ownership transfer
 </h3>
-<p className="mt-1 text-sm text-ink/60">
+<p className="mt-1 text-sm text-ink-500">
 Configure the inactivity policy used by the platform when
 automatically transferring organization workspace ownership.
 </p>
@@ -520,10 +520,10 @@ automatically transferring organization workspace ownership.
 onSubmit={(event) => void handleSaveSettings(event)}
 className="space-y-4"
 >
-<label className="flex cursor-pointer items-start gap-3 rounded-lg border border-sand p-4">
+<label className="flex cursor-pointer items-start gap-3 rounded-lg border border-sand-200 p-4">
 <input
 type="checkbox"
-className="mt-1 h-4 w-4 accent-brand"
+className="mt-1 h-4 w-4 accent-money-600"
 checked={settings.enabled}
 onChange={(event) =>
 setSettings({
@@ -533,10 +533,10 @@ enabled: event.target.checked,
 }
 />
 <span>
-<span className="block font-medium text-ink">
+<span className="block font-medium text-ink-900">
 Enable automatic ownership transfer
 </span>
-<span className="mt-1 block text-sm text-ink/60">
+<span className="mt-1 block text-sm text-ink-500">
 Allow the platform to transfer organization ownership
 after the configured inactivity period.
 </span>
