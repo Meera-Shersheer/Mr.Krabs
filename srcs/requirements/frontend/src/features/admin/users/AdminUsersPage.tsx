@@ -22,14 +22,12 @@ type RoleFilter = "" | "Admin" | "User";
 interface UserDraft {
   fullName: string;
   email: string;
-  password: string;
   role: "Admin" | "User";
 }
 
 const EMPTY_DRAFT: UserDraft = {
   fullName: "",
   email: "",
-  password: "",
   role: "User",
 };
 
@@ -54,6 +52,7 @@ export function AdminUsersPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -106,7 +105,6 @@ useEffect(() => {
     setDraft({
       fullName: user.name,
       email: user.email ?? "",
-      password: "",
       role: user.role,
     });
     setFormError(null);
@@ -126,6 +124,7 @@ useEffect(() => {
     event.preventDefault();
     setIsSaving(true);
     setFormError(null);
+    setActionSuccess(null);
 
     try {
       if (editingUser) {
@@ -134,12 +133,16 @@ useEffect(() => {
           email: draft.email.trim(),
         });
       } else {
-        await adminUsersService.createUser({
+        const result = await adminUsersService.createUser({
           fullName: draft.fullName.trim(),
           email: draft.email.trim(),
-          password: draft.password,
           role: draft.role,
         });
+        setActionSuccess(
+          result.setupEmailSent
+            ? `User created. Confirmation and password setup instructions were emailed to ${draft.email.trim()}.`
+            : "User created, but the setup email could not be sent. Resend the confirmation email; after confirming, the user can request a password reset.",
+        );
       }
 
       setFormOpen(false);
@@ -376,29 +379,9 @@ return (
 
         {!editingUser && (
           <>
-            <Field
-              label="Initial password"
-              htmlFor="user-password"
-              required
-              hint="Must contain at least 8 characters."
-            >
-              <Input
-                id="user-password"
-                type="password"
-                minLength={8}
-                maxLength={100}
-                required
-                value={draft.password}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    password: event.target.value,
-                  }))
-                }
-                className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
-              />
-            </Field>
-
+            <Alert tone="info">
+              We’ll email the user links to confirm their address and choose a password.
+            </Alert>
             <Field label="Role" htmlFor="new-user-role">
               <Select
                 id="new-user-role"
@@ -502,6 +485,7 @@ return (
     )}
 
     {actionError && <Alert>{actionError}</Alert>}
+    {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
     {exportError && <Alert>{exportError}</Alert>}
 
     {!error && !isLoading && users.length === 0 && (

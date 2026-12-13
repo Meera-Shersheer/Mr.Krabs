@@ -98,10 +98,10 @@ public class AdminUsersController : ControllerBase
     }
 
     [HttpPost]
-    [ProducesResponseType<AdminUserDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<AdminCreateUserResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AdminUserDto>> CreateUser(
+    public async Task<ActionResult<AdminCreateUserResponseDto>> CreateUser(
         [FromBody] AdminCreateUserDto request, CancellationToken cancellationToken)
     {
         var role = request.Role.Trim().ToUpperInvariant() switch
@@ -130,7 +130,7 @@ public class AdminUsersController : ControllerBase
         IdentityResult result;
         try
         {
-            result = await _userManager.CreateAsync(user, request.Password);
+            result = await _userManager.CreateAsync(user);
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
@@ -166,15 +166,17 @@ public class AdminUsersController : ControllerBase
         await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
 
         Response.Headers.CacheControl = "no-store";
-        Response.Headers["X-Account-Email"] = await _accountEmail.SendConfirmationEmailAsync(user) ? "sent" : "unavailable";
+        var setupEmailSent = await _accountEmail.SendAccountSetupEmailAsync(user);
         return StatusCode(StatusCodes.Status201Created,
-            new AdminUserDto(
-                user.Id, user.FullName, user.Email, role, "Active",
-                user.CreatedAt, user.LastActiveAt,
-                WorkspaceCount: 1,
-                SharedGoalCount: 0,
-                EmailConfirmed: user.EmailConfirmed,
-                TwoFactorEnabled: user.TwoFactorEnabled));
+            new AdminCreateUserResponseDto(
+                new AdminUserDto(
+                    user.Id, user.FullName, user.Email, role, "Active",
+                    user.CreatedAt, user.LastActiveAt,
+                    WorkspaceCount: 1,
+                    SharedGoalCount: 0,
+                    EmailConfirmed: user.EmailConfirmed,
+                    TwoFactorEnabled: user.TwoFactorEnabled),
+                setupEmailSent));
     }
 
     [HttpPut("{id}")]

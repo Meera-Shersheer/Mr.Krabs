@@ -15,8 +15,12 @@ export interface AdminUser {
 export interface AdminCreateUserRequest {
   fullName: string;
   email: string;
-  password: string;
   role: "Admin" | "User";
+}
+
+export interface AdminCreateUserResponse {
+  user: AdminUser;
+  setupEmailSent: boolean;
 }
 
 export interface AdminUpdateUserRequest {

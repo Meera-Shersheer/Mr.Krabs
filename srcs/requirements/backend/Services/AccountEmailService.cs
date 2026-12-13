@@ -71,6 +71,39 @@ public sealed class AccountEmailService(
         }
     }
 
+    public async Task<bool> SendAccountSetupEmailAsync(ApplicationUser user)
+    {
+        try
+        {
+            var confirmationToken = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var confirmationLink = HtmlEncoder.Default.Encode(BuildEmailLink(
+                ConfirmationPath, user.Id,
+                WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(confirmationToken))));
+            var passwordLink = HtmlEncoder.Default.Encode(BuildEmailLink(
+                PasswordResetPath, user.Id,
+                WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(resetToken))));
+            var htmlMessage = $$"""
+                <p>An administrator created a Financial Tracker account for you.</p>
+                <p><a href="{{confirmationLink}}">Confirm your email address</a></p>
+                <p><a href="{{passwordLink}}">Choose your password</a></p>
+                <p>If you did not expect this account, you can ignore this email.</p>
+                """;
+
+            await _emailSender.SendEmailAsync(
+                user.Email!,
+                "Finish setting up your Financial Tracker account",
+                htmlMessage);
+            return true;
+        }
+        catch (Exception exception) when (
+            exception is SmtpException or InvalidOperationException or FormatException or ArgumentException)
+        {
+            _logger.LogError(exception, "Failed to send an account setup message.");
+            return false;
+        }
+    }
+
     private string BuildEmailLink(string path, string userId, string token)
     {
         var configuredOrigin = _config["Email:PublicOrigin"] ?? _config["Authentication:Google:PublicOrigin"];

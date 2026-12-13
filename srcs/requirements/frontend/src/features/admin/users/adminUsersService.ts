@@ -2,6 +2,7 @@ import { http, httpDownload } from "../../../api/http";
 import type {
   AdminUser,
   AdminCreateUserRequest,
+  AdminCreateUserResponse,
   AdminUpdateUserRequest,
   AdminUpdateRoleRequest,
   AdminUpdateStatusRequest,
@@ -26,7 +27,7 @@ export const adminUsersService = {
   },
 
   createUser: (request: AdminCreateUserRequest) =>
-    http<AdminUser>(BASE, {
+    http<AdminCreateUserResponse>(BASE, {
       method: "POST",
       body: JSON.stringify(request),
     }),
