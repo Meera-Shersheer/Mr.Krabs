@@ -6,6 +6,7 @@ import type {
   AdminDashboardSpending,
 } from "./types";
 import { useRealtimeRefresh } from "../../realtime/useRealtimeRefresh";
+import { DASHBOARD_EVENTS } from "../../realtime/hubEvents";
 
 interface AdminDashboardData {
   summary: AdminDashboardSummary;
@@ -61,10 +62,7 @@ export function useAdminDashboard() {
     }
   }, [fetchDashboard]);
 
-  useRealtimeRefresh(
-  ["ComplianceQueueChanged"],
-  refresh,
-);
+  useRealtimeRefresh(DASHBOARD_EVENTS, refresh);
 
   return {
     summary: data?.summary ?? null,

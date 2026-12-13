@@ -3,6 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 import { getFriendlyErrorMessage } from "../../../api/http";
 import { adminUsersService } from "./adminUsersService";
 import type { AdminUser } from "./types";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+} from "../../../components/ui/Primitives";
 
 type RoleFilter = "" | "Admin" | "User";
 
@@ -268,283 +281,379 @@ export function AdminUsersPage() {
     }
   };
 
-  return (
-    <section>
-      <header>
-        <h2>User management</h2>
-        <p>View and manage registered platform accounts.</p>
+return (
+  <div className="space-y-6">
+    <PageHeader
+      title="User management"
+      description="View and manage registered platform accounts."
+      actions={
+        <>
+          <Button onClick={openCreateForm}>Create user</Button>
+          <Button
+            variant="secondary"
+            onClick={() => void loadUsers()}
+            disabled={isLoading}
+          >
+            {isLoading ? <Spinner /> : "Refresh"}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void handleExport()}
+            disabled={isExporting}
+          >
+            {isExporting ? <Spinner /> : "Export CSV"}
+          </Button>
+        </>
+      }
+    />
 
-        <button type="button" onClick={openCreateForm}>
-          Create user
-        </button>
+    <Modal
+      open={formOpen}
+      title={editingUser ? "Edit user" : "Create user"}
+      onClose={closeForm}
+    >
+      <form
+        onSubmit={(event) => void handleSaveUser(event)}
+        className="space-y-4"
+      >
+        <Field label="Full name" htmlFor="user-full-name" required>
+          <Input
+            id="user-full-name"
+            type="text"
+            maxLength={100}
+            required
+            value={draft.fullName}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                fullName: event.target.value,
+              }))
+            }
+            className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
+          />
+        </Field>
 
-        <button
-          type="button"
-          onClick={() => void loadUsers()}
-          disabled={isLoading}
-        >
-          {isLoading ? "Loading..." : "Refresh"}
-        </button>
+        <Field label="Email" htmlFor="user-email" required>
+          <Input
+            id="user-email"
+            type="email"
+            maxLength={256}
+            required
+            value={draft.email}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                email: event.target.value,
+              }))
+            }
+            className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
+          />
+        </Field>
 
-        <button
-          type="button"
-          onClick={() => void handleExport()}
-          disabled={isExporting}
-        >
-          {isExporting ? "Exporting..." : "Export CSV"}
-        </button>
-      </header>
-
-      {formOpen && (
-        <section aria-labelledby="user-form-title">
-          <h3 id="user-form-title">
-            {editingUser ? "Edit user" : "Create user"}
-          </h3>
-
-          <form onSubmit={(event) => void handleSaveUser(event)}>
-            <div>
-              <label htmlFor="user-full-name">Full name</label>
-              <input
-                id="user-full-name"
-                type="text"
+        {!editingUser && (
+          <>
+            <Field
+              label="Initial password"
+              htmlFor="user-password"
+              required
+              hint="Must contain at least 8 characters."
+            >
+              <Input
+                id="user-password"
+                type="password"
+                minLength={8}
                 maxLength={100}
                 required
-                value={draft.fullName}
+                value={draft.password}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
-                    fullName: event.target.value,
+                    password: event.target.value,
                   }))
                 }
+                className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor="user-email">Email</label>
-              <input
-                id="user-email"
-                type="email"
-                maxLength={256}
-                required
-                value={draft.email}
+            <Field label="Role" htmlFor="new-user-role">
+              <Select
+                id="new-user-role"
+                value={draft.role}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
-                    email: event.target.value,
+                    role: event.target.value as "Admin" | "User",
                   }))
                 }
-              />
-            </div>
+                className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
+              >
+                <option value="User">User</option>
+                <option value="Admin">Admin</option>
+              </Select>
+            </Field>
+          </>
+        )}
 
-            {!editingUser && (
-              <>
-                <div>
-                  <label htmlFor="user-password">Initial password</label>
-                  <input
-                    id="user-password"
-                    type="password"
-                    minLength={8}
-                    maxLength={100}
-                    required
-                    value={draft.password}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        password: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
+        {editingUser && (
+          <Alert tone="info">
+            Changing the email address will require the user to confirm the
+            new address again.
+          </Alert>
+        )}
 
-                <div>
-                  <label htmlFor="new-user-role">Role</label>
-                  <select
-                    id="new-user-role"
-                    value={draft.role}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        role: event.target.value as "Admin" | "User",
-                      }))
-                    }
-                  >
-                    <option value="User">User</option>
-                    <option value="Admin">Admin</option>
-                  </select>
-                </div>
-              </>
-            )}
+        {formError && <Alert>{formError}</Alert>}
 
-            {editingUser && (
-              <p>
-                Changing the email address will require the user to confirm
-                the new address again.
-              </p>
-            )}
+        <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={closeForm}
+            disabled={isSaving}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" isLoading={isSaving}>
+            {isSaving ? "Saving..." : "Save user"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
 
-            {formError && <p role="alert">{formError}</p>}
-
-            <button type="submit" disabled={isSaving}>
-              {isSaving ? "Saving..." : "Save user"}
-            </button>
-
-            <button
-              type="button"
-              onClick={closeForm}
-              disabled={isSaving}
-            >
-              Cancel
-            </button>
-          </form>
-        </section>
-      )}
-
-      <section aria-label="User filters">
-        <label htmlFor="user-search">Search users</label>
-        <input
-          id="user-search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by name, email, or user ID"
-        />
-
-        <label htmlFor="user-role-filter">Role</label>
-        <select
-          id="user-role-filter"
-          value={role}
-          onChange={(event) => setRole(event.target.value as RoleFilter)}
-        >
-          <option value="">All roles</option>
-          <option value="Admin">Admins</option>
-          <option value="User">Users</option>
-        </select>
-      </section>
-
-      {error && (
-        <p role="alert">
-          {error}
-          <button type="button" onClick={() => void loadUsers()}>
-            Retry
-          </button>
+    <Card className="space-y-4">
+      <div>
+        <h2 className="text-base font-semibold text-ink-900">
+          Search and filters
+        </h2>
+        <p className="mt-1 text-sm text-ink-500">
+          Find accounts by name, email, or user ID.
         </p>
-      )}
+      </div>
 
-      {actionError && <p role="alert">{actionError}</p>}
-      {exportError && <p role="alert">{exportError}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Search users" htmlFor="user-search">
+          <Input
+            id="user-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name, email, or user ID"
+            className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
+          />
+        </Field>
 
-      {!error && !isLoading && users.length === 0 && (
-        <p>No users match the current filters.</p>
-      )}
+        <Field label="Role" htmlFor="user-role-filter">
+          <Select
+            id="user-role-filter"
+            value={role}
+            onChange={(event) =>
+              setRole(event.target.value as RoleFilter)
+            }
+            className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
+          >
+            <option value="">All roles</option>
+            <option value="Admin">Admins</option>
+            <option value="User">Users</option>
+          </Select>
+        </Field>
+      </div>
+    </Card>
 
-      {users.length > 0 && (
-        <div style={{ overflowX: "auto" }}>
-          <table>
-            <thead>
+    {error && (
+      <Alert title="Unable to load users">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>{error}</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void loadUsers()}
+          >
+            Retry
+          </Button>
+        </div>
+      </Alert>
+    )}
+
+    {actionError && <Alert>{actionError}</Alert>}
+    {exportError && <Alert>{exportError}</Alert>}
+
+    {!error && !isLoading && users.length === 0 && (
+      <EmptyState
+        title="No users found"
+        description="No accounts match the current search and filters."
+      />
+    )}
+
+    {users.length > 0 && (
+      <Card padding="none" className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-5 py-4">
+          <div>
+            <h2 className="font-semibold text-ink-900">Platform users</h2>
+            <p className="mt-1 text-xs text-ink-500">
+              Account details and available administrative actions.
+            </p>
+          </div>
+          <Badge tone="info">
+            {users.length} {users.length === 1 ? "user" : "users"}
+          </Badge>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1250px] text-left text-sm">
+            <thead className="bg-sand-50 text-xs uppercase tracking-wide text-ink-500">
               <tr>
-                <th scope="col">User</th>
-                <th scope="col">Role</th>
-                <th scope="col">Status</th>
-                <th scope="col">Email verified</th>
-                <th scope="col">2FA</th>
-                <th scope="col">Workspaces</th>
-                <th scope="col">Shared goals</th>
-                <th scope="col">Last active</th>
-                <th scope="col">Registered</th>
-                <th scope="col">Actions</th>
+                <th scope="col" className="px-4 py-3 font-semibold">User</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Role</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Status</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Email verified</th>
+                <th scope="col" className="px-4 py-3 font-semibold">2FA</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Workspaces</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Shared goals</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Last active</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Registered</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody className="divide-y divide-ink-100">
               {users.map((user) => {
                 const isBusy = busyUserId === user.userId;
                 const isBanned = user.accountStatus === "Banned";
                 const isSuspended = user.accountStatus === "Suspended";
 
                 return (
-                  <tr key={user.userId}>
-                    <td>
-                      <strong>{user.name}</strong>
-                      <br />
-                      <span>{user.email ?? "No email"}</span>
-                      <br />
-                      <small>{user.userId}</small>
+                  <tr
+                    key={user.userId}
+                    className="align-top transition hover:bg-sand-50/70"
+                  >
+                    <td className="px-4 py-4">
+                      <p className="font-semibold text-ink-900">
+                        {user.name}
+                      </p>
+                      <p className="mt-1 text-ink-600">
+                        {user.email ?? "No email"}
+                      </p>
+                      <p className="mt-1 max-w-48 truncate text-xs text-ink-400">
+                        {user.userId}
+                      </p>
                     </td>
 
-                    <td>{user.role}</td>
-                    <td>{user.accountStatus}</td>
-                    <td>{user.emailConfirmed ? "Yes" : "No"}</td>
-                    <td>
-                      {user.twoFactorEnabled ? "Enabled" : "Disabled"}
+                    <td className="px-4 py-4">
+                      <Badge tone={user.role === "Admin" ? "gold" : "neutral"}>
+                        {user.role}
+                      </Badge>
                     </td>
-                    <td>{user.workspaceCount}</td>
-                    <td>{user.sharedGoalCount}</td>
-                    <td>{formatDate(user.lastActiveAt)}</td>
-                    <td>{formatDate(user.createdAt)}</td>
 
-                    <td>
-                      <div>
-                        <button
-                          type="button"
+                    <td className="px-4 py-4">
+                      <Badge
+                        tone={
+                          isBanned
+                            ? "danger"
+                            : isSuspended
+                              ? "warning"
+                              : "success"
+                        }
+                      >
+                        {user.accountStatus}
+                      </Badge>
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <Badge tone={user.emailConfirmed ? "success" : "warning"}>
+                        {user.emailConfirmed ? "Verified" : "Unverified"}
+                      </Badge>
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <Badge tone={user.twoFactorEnabled ? "success" : "neutral"}>
+                        {user.twoFactorEnabled ? "Enabled" : "Disabled"}
+                      </Badge>
+                    </td>
+
+                    <td className="px-4 py-4 tabular-nums">
+                      {user.workspaceCount}
+                    </td>
+                    <td className="px-4 py-4 tabular-nums">
+                      {user.sharedGoalCount}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-ink-600">
+                      {formatDate(user.lastActiveAt)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-ink-600">
+                      {formatDate(user.createdAt)}
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <div className="flex min-w-40 flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
                           onClick={() => openEditForm(user)}
                           disabled={isBusy}
                         >
                           Edit
-                        </button>
+                        </Button>
 
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
+                          variant="secondary"
                           onClick={() => handleRoleChange(user)}
                           disabled={isBusy || isBanned}
                         >
-                          {user.role === "Admin"
-                            ? "Demote"
-                            : "Promote"}
-                        </button>
+                          {user.role === "Admin" ? "Demote" : "Promote"}
+                        </Button>
 
                         {!isBanned && (
-                          <button
-                            type="button"
+                          <Button
+                            size="sm"
+                            variant="secondary"
                             onClick={() => handleStatusChange(user)}
                             disabled={isBusy}
                           >
                             {isSuspended ? "Reactivate" : "Suspend"}
-                          </button>
+                          </Button>
                         )}
 
                         {!isBanned && (
-                          <button
-                            type="button"
+                          <Button
+                            size="sm"
+                            variant="danger"
                             onClick={() => handleBan(user)}
                             disabled={isBusy}
                           >
                             Ban
-                          </button>
+                          </Button>
                         )}
 
                         {user.emailConfirmed &&
                           user.accountStatus === "Active" && (
-                            <button
-                              type="button"
+                            <Button
+                              size="sm"
+                              variant="secondary"
                               onClick={() => handlePasswordReset(user)}
                               disabled={isBusy}
                             >
                               Send password reset
-                            </button>
+                            </Button>
                           )}
 
                         {user.twoFactorEnabled &&
                           user.accountStatus === "Active" && (
-                            <button
-                              type="button"
+                            <Button
+                              size="sm"
+                              variant="secondary"
                               onClick={() => handleTwoFactorReset(user)}
                               disabled={isBusy}
                             >
                               Reset 2FA
-                            </button>
+                            </Button>
                           )}
 
-                        {isBusy && <span> Processing...</span>}
+                        {isBusy && (
+                          <span className="inline-flex items-center gap-2 text-xs text-ink-500">
+                            <Spinner />
+                            Processing...
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -553,15 +662,15 @@ export function AdminUsersPage() {
             </tbody>
           </table>
         </div>
-      )}
+      </Card>
+    )}
 
-      {!error && (
-        <p>
-          {isLoading
-            ? "Updating user list..."
-            : `${users.length} user${users.length === 1 ? "" : "s"} found`}
-        </p>
-      )}
-    </section>
-  );
-}
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-500">
+      <span>
+        {isLoading
+          ? "Updating user list..."
+          : `${users.length} user${users.length === 1 ? "" : "s"} found`}
+      </span>
+    </div>
+  </div>
+);}

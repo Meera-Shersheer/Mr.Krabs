@@ -2,6 +2,19 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { getFriendlyErrorMessage } from "../../../api/http";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Spinner,
+  StatCard,
+} from "../../../components/ui/Primitives";
 import { adminWorkspacesService } from "./adminWorkspacesService";
 import type {
   AdminWorkspace,
@@ -9,6 +22,7 @@ import type {
   WorkspaceOwnershipSettings,
   WorkspaceType,
 } from "./types";
+
 
 type WorkspaceFilter = "All" | WorkspaceType;
 
@@ -178,261 +192,400 @@ useEffect(() => {
 	};
 
 
-  return (
-    <section>
-      <header>
-        <h2>Workspace management</h2>
-        <p>Review platform workspaces, membership, and ownership.</p>
+ return (
+<section className="space-y-6">
+<PageHeader
+title="Workspace management"
+description="Review platform workspaces, membership, and ownership."
+actions={
+<Button
+type="button"
+variant="secondary"
+onClick={handleRefresh}
+isLoading={isLoading || isSettingsLoading}
+>
+Refresh
+</Button>
+}
+/>
 
-        <button
-			  type="button"
-			  onClick={handleRefresh}
-			  disabled={isLoading || isSettingsLoading}
-			>
-			  Refresh
-			</button>
-      </header>
+{error && <Alert tone="error">{error}</Alert>}
+{message && <Alert tone="success">{message}</Alert>}
 
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
+<Card padding="lg" className="space-y-5">
+<div className="flex flex-wrap items-center justify-between gap-3">
+<div>
+<h3 className="text-lg font-semibold text-ink">
+Workspaces
+</h3>
+<p className="text-sm text-ink/60">
+{workspaces.length} total workspaces
+</p>
+</div>
+</div>
 
-      <section aria-label="Workspace list">
-        <h3>Workspaces ({workspaces.length})</h3>
+<div className="grid gap-4 sm:grid-cols-2">
+<Field label="Search" htmlFor="workspace-search">
+<Input
+id="workspace-search"
+type="search"
+value={search}
+onChange={(event) => setSearch(event.target.value)}
+placeholder="Search by workspace, owner, or ID"
+/>
+</Field>
 
-        <div>
-          <label htmlFor="workspace-search">Search</label>
-          <input
-            id="workspace-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by workspace, owner, or ID"
+<Field label="Workspace type" htmlFor="workspace-filter">
+<Select
+id="workspace-filter"
+value={filter}
+onChange={(event) =>
+setFilter(event.target.value as WorkspaceFilter)
+}
+>
+<option value="All">All types</option>
+<option value="Personal">Personal</option>
+<option value="Organization">Organization</option>
+</Select>
+</Field>
+</div>
+
+{isLoading ? (
+<div className="flex justify-center py-10">
+<Spinner />
+</div>
+) : filteredWorkspaces.length === 0 ? (
+<EmptyState
+            title="No workspaces found"
+            description="No workspaces match your current search or filter."
           />
+) : (
+<div className="overflow-x-auto">
+<table className="w-full min-w-[850px] text-left text-sm">
+<thead>
+<tr className="border-b border-sand text-xs uppercase tracking-wide text-ink/60">
+<th className="px-3 py-3">Workspace</th>
+<th className="px-3 py-3">Type</th>
+<th className="px-3 py-3">Owner</th>
+<th className="px-3 py-3">Members</th>
+<th className="px-3 py-3">Active shared goals</th>
+<th className="px-3 py-3">Created</th>
+<th className="px-3 py-3">Details</th>
+</tr>
+</thead>
+<tbody className="divide-y divide-sand">
+{filteredWorkspaces.map((workspace) => (
+<tr
+                    key={workspace.id}
+                    className="transition-colors hover:bg-sand/30"
+                  >
+<td className="px-3 py-3 font-medium text-ink">
+{workspace.name}
+</td>
+<td className="px-3 py-3">
+<Badge
+tone={
+workspace.type === "Organization"
+? "info"
+: "neutral"
+}
+>
+{workspace.type}
+</Badge>
+</td>
+<td className="px-3 py-3 text-ink/70">
+{workspace.owner?.name ?? "No owner"}
+</td>
+<td className="px-3 py-3 tabular-nums">
+{workspace.memberCount}
+</td>
+<td className="px-3 py-3 tabular-nums">
+{workspace.activeSharedGoals}
+</td>
+<td className="px-3 py-3 text-ink/70">
+{new Date(workspace.createdAt).toLocaleDateString()}
+</td>
+<td className="px-3 py-3">
+<Button
+type="button"
+size="sm"
+variant={
+selectedId === workspace.id
+? "primary"
+: "secondary"
+}
+onClick={() => setSelectedId(workspace.id)}
+aria-pressed={selectedId === workspace.id}
+>
+{selectedId === workspace.id ? "Selected" : "View"}
+</Button>
+</td>
+</tr>
+))}
+</tbody>
+</table>
+</div>
+)}
+</Card>
 
-          <label htmlFor="workspace-filter">Workspace type</label>
-          <select
-            id="workspace-filter"
-            value={filter}
-            onChange={(event) =>
-              setFilter(event.target.value as WorkspaceFilter)
-            }
-          >
-            <option value="All">All types</option>
-            <option value="Personal">Personal</option>
-            <option value="Organization">Organization</option>
-          </select>
-        </div>
+<Card padding="lg" className="space-y-5">
+<div>
+<h3 className="text-lg font-semibold text-ink">
+Workspace details
+</h3>
+<p className="text-sm text-ink/60">
+Inspect workspace information and its current members.
+</p>
+</div>
 
-        {isLoading ? (
-          <p>Loading workspaces...</p>
-        ) : filteredWorkspaces.length === 0 ? (
-          <p>No workspaces match your search.</p>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Workspace</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Owner</th>
-                  <th scope="col">Members</th>
-                  <th scope="col">Active shared goals</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredWorkspaces.map((workspace) => (
-                  <tr key={workspace.id}>
-                    <td>{workspace.name}</td>
-                    <td>{workspace.type}</td>
-                    <td>{workspace.owner?.name ?? "No owner"}</td>
-                    <td>{workspace.memberCount}</td>
-                    <td>{workspace.activeSharedGoals}</td>
-                    <td>
-                      {new Date(workspace.createdAt).toLocaleDateString()}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(workspace.id)}
-                        aria-pressed={selectedId === workspace.id}
-                      >
-                        {selectedId === workspace.id ? "Selected" : "View"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+{!selectedWorkspace ? (
+<EmptyState
+title={
+selectedId === null
+? "No workspace selected"
+: "Loading workspace details"
+}
+description={
+selectedId === null
+? "Select a workspace from the list above to view its details."
+: "Please wait while the workspace information loads."
+}
+/>
+) : (
+<>
+<div className="flex flex-wrap items-center justify-between gap-3">
+<h4 className="text-base font-semibold text-ink">
+{selectedWorkspace.workspace.name}
+</h4>
+<Badge
+tone={
+selectedWorkspace.workspace.type === "Organization"
+? "info"
+: "neutral"
+}
+>
+{selectedWorkspace.workspace.type}
+</Badge>
+</div>
 
-      <section aria-label="Selected workspace details">
-        <h3>Workspace details</h3>
-
-       	{!selectedWorkspace ? (
-		  <p>
-		    {selectedId === null
-		      ? "Select a workspace to view its members."
-		      : "Loading workspace details..."}
-		  </p>
-		) : (
-          <>
-            <h4>{selectedWorkspace.workspace.name}</h4>
-            <dl>
-              <dt>Workspace ID</dt>
-              <dd>{selectedWorkspace.workspace.id}</dd>
-
-              <dt>Type</dt>
-              <dd>{selectedWorkspace.workspace.type}</dd>
-
-              <dt>Owner</dt>
-              <dd>
-                {selectedWorkspace.workspace.owner?.name ?? "No owner"}
-              </dd>
-
-              <dt>Members</dt>
-              <dd>{selectedWorkspace.members.length}</dd>
-            </dl>
-
-            <h4>Members</h4>
-
-            {selectedWorkspace.members.length === 0 ? (
-              <p>This workspace has no members.</p>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Name</th>
-                      <th scope="col">User ID</th>
-                      <th scope="col">Role</th>
-                      <th scope="col">Joined</th>
-                      <th scope="col">Goal contribution</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedWorkspace.members.map((member) => (
-                      <tr key={member.userId}>
-                        <td>{member.name}</td>
-                        <td>{member.userId}</td>
-                        <td>{member.role}</td>
-                        <td>
-                          {new Date(member.joinedAt).toLocaleDateString()}
-                        </td>
-                        <td>{member.participationPercentage.toFixed(2)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {selectedWorkspace.workspace.type === "Organization" && (
-              <section>
-                <h4>Transfer ownership</h4>
-                <p>
-                  The new owner must already be an active member of this
-                  workspace.
-                </p>
-
-                <label htmlFor="new-workspace-owner">
-                  New owner
-                </label>
-                <select
-                  id="new-workspace-owner"
-                  value={newOwnerId}
-                  onChange={(event) => setNewOwnerId(event.target.value)}
-                >
-                  <option value="">Select a member</option>
-                  {selectedWorkspace.members
-                    .filter((member) => member.role === "Member")
-                    .map((member) => (
-                      <option key={member.userId} value={member.userId}>
-                        {member.name}
-                      </option>
-                    ))}
-                </select>
-
-                <button
-                  type="button"
-                  onClick={() => void handleTransferOwnership()}
-                  disabled={!newOwnerId || isTransferring}
-                >
-                  {isTransferring
-                    ? "Transferring..."
-                    : "Transfer ownership"}
-                </button>
-              </section>
-            )}
-          </>
-        )}
-      </section>
-
-      <section aria-label="Automatic ownership settings">
-        <h3>Automatic ownership transfer</h3>
-        <p>
-          Configure the inactivity policy used by the platform when
-          automatically transferring organization workspace ownership.
-        </p>
-
-        {isSettingsLoading ? (
-          <p>Loading ownership settings...</p>
-        ) : settings ? (
-          <form onSubmit={(event) => void handleSaveSettings(event)}>
-            <label>
-              <input
-                type="checkbox"
-                checked={settings.enabled}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    enabled: event.target.checked,
-                  })
-                }
+<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+<StatCard
+                label="Workspace ID"
+                value={selectedWorkspace.workspace.id}
               />
-              Enable automatic ownership transfer
-            </label>
-
-            <div>
-              <label htmlFor="ownership-inactivity-days">
-                Inactivity period (days)
-              </label>
-              <input
-                id="ownership-inactivity-days"
-                type="number"
-                min="1"
-                step="1"
-                required
-                value={settings.inactivityDays}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    inactivityDays: Number(event.target.value),
-                  })
-                }
+<StatCard
+                label="Type"
+                value={selectedWorkspace.workspace.type}
               />
-            </div>
+<StatCard
+label="Owner"
+value={selectedWorkspace.workspace.owner?.name ?? "No owner"}
+/>
+<StatCard
+                label="Members"
+                value={selectedWorkspace.members.length}
+              />
+</div>
 
-            <button
-              type="submit"
-              disabled={
-                isSavingSettings ||
-                !Number.isInteger(settings.inactivityDays) ||
-                settings.inactivityDays < 1
-              }
-            >
-              {isSavingSettings ? "Saving..." : "Save settings"}
-            </button>
-          </form>
-        ) : (
-          <p>Ownership settings are unavailable.</p>
-        )}
+<div className="space-y-3">
+<h4 className="font-semibold text-ink">Members</h4>
 
-        {settingsError && <p role="alert">{settingsError}</p>}
-      </section>
-    </section>
-  );
+{selectedWorkspace.members.length === 0 ? (
+<EmptyState
+                  title="No members"
+                  description="This workspace currently has no members."
+                />
+) : (
+<div className="overflow-x-auto">
+<table className="w-full min-w-[650px] text-left text-sm">
+<thead>
+<tr className="border-b border-sand text-xs uppercase tracking-wide text-ink/60">
+<th className="px-3 py-3">Name</th>
+<th className="px-3 py-3">User ID</th>
+<th className="px-3 py-3">Role</th>
+<th className="px-3 py-3">Joined</th>
+<th className="px-3 py-3">Goal contribution</th>
+</tr>
+</thead>
+<tbody className="divide-y divide-sand">
+{selectedWorkspace.members.map((member) => (
+<tr
+                          key={member.userId}
+                          className="hover:bg-sand/30"
+                        >
+<td className="px-3 py-3 font-medium text-ink">
+{member.name}
+</td>
+<td className="px-3 py-3 text-ink/60">
+{member.userId}
+</td>
+<td className="px-3 py-3">
+<Badge
+tone={
+member.role === "Owner"
+? "gold"
+: "neutral"
+}
+>
+{member.role}
+</Badge>
+</td>
+<td className="px-3 py-3 text-ink/70">
+{new Date(member.joinedAt).toLocaleDateString()}
+</td>
+<td className="px-3 py-3 tabular-nums">
+{member.participationPercentage.toFixed(2)}%
+</td>
+</tr>
+))}
+</tbody>
+</table>
+</div>
+)}
+</div>
+
+{selectedWorkspace.workspace.type === "Organization" && (
+<div className="rounded-xl border border-sand bg-sand/20 p-4">
+<div className="mb-4">
+<h4 className="font-semibold text-ink">
+Transfer ownership
+</h4>
+<p className="mt-1 text-sm text-ink/60">
+The new owner must already be an active member of this
+workspace.
+</p>
+</div>
+
+<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+<div className="flex-1">
+<Field
+                      label="New owner"
+                      htmlFor="new-workspace-owner"
+                    >
+<Select
+id="new-workspace-owner"
+value={newOwnerId}
+onChange={(event) =>
+setNewOwnerId(event.target.value)
+}
+>
+<option value="">Select a member</option>
+{selectedWorkspace.members
+.filter((member) => member.role === "Member")
+.map((member) => (
+<option
+                              key={member.userId}
+                              value={member.userId}
+                            >
+{member.name}
+</option>
+))}
+</Select>
+</Field>
+</div>
+
+<Button
+type="button"
+variant="danger"
+onClick={() => void handleTransferOwnership()}
+disabled={!newOwnerId || isTransferring}
+isLoading={isTransferring}
+>
+Transfer ownership
+</Button>
+</div>
+</div>
+)}
+</>
+)}
+</Card>
+
+<Card padding="lg" className="space-y-5">
+<div>
+<h3 className="text-lg font-semibold text-ink">
+Automatic ownership transfer
+</h3>
+<p className="mt-1 text-sm text-ink/60">
+Configure the inactivity policy used by the platform when
+automatically transferring organization workspace ownership.
+</p>
+</div>
+
+{isSettingsLoading ? (
+<div className="flex justify-center py-8">
+<Spinner />
+</div>
+) : settings ? (
+<form
+onSubmit={(event) => void handleSaveSettings(event)}
+className="space-y-4"
+>
+<label className="flex cursor-pointer items-start gap-3 rounded-lg border border-sand p-4">
+<input
+type="checkbox"
+className="mt-1 h-4 w-4 accent-brand"
+checked={settings.enabled}
+onChange={(event) =>
+setSettings({
+...settings,
+enabled: event.target.checked,
+})
+}
+/>
+<span>
+<span className="block font-medium text-ink">
+Enable automatic ownership transfer
+</span>
+<span className="mt-1 block text-sm text-ink/60">
+Allow the platform to transfer organization ownership
+after the configured inactivity period.
+</span>
+</span>
+</label>
+
+<div className="max-w-xs">
+<Field
+                label="Inactivity period (days)"
+                htmlFor="ownership-inactivity-days"
+              >
+<Input
+id="ownership-inactivity-days"
+type="number"
+min="1"
+step="1"
+required
+value={settings.inactivityDays}
+onChange={(event) =>
+setSettings({
+...settings,
+inactivityDays: Number(event.target.value),
+})
+}
+/>
+</Field>
+</div>
+
+<Button
+type="submit"
+disabled={
+isSavingSettings ||
+!Number.isInteger(settings.inactivityDays) ||
+settings.inactivityDays < 1
+}
+isLoading={isSavingSettings}
+>
+Save settings
+</Button>
+</form>
+) : (
+<EmptyState
+            title="Settings unavailable"
+            description="Ownership settings could not be loaded."
+          />
+)}
+
+{settingsError && <Alert tone="error">{settingsError}</Alert>}
+</Card>
+</section>
+);
 }

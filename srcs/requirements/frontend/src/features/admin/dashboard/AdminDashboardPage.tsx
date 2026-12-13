@@ -1,10 +1,16 @@
 
 import { useState } from "react";
 import { getFriendlyErrorMessage } from "../../../api/http";
+import {
+  Alert,
+  Button,
+  Card,
+  PageHeader,
+  StatCard,
+} from "../../../components/ui/Primitives";
 import { adminDashboardService } from "./adminDashboardService";
 import { AdminSpendingChart } from "./AdminSpendingChart";
 import { useAdminDashboard } from "./useAdminDashboard";
-
 export function AdminDashboardPage() {
   const {
     summary,
@@ -46,24 +52,47 @@ export function AdminDashboardPage() {
     }
   };
 
+
   if (isLoading && !summary) {
-    return <p>Loading platform overview...</p>;
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Platform overview"
+          description="Monitor platform activity and financial trends."
+        />
+        <Card>
+          <p className="text-sm text-ink-500">
+            Loading platform overview...
+          </p>
+        </Card>
+      </div>
+    );
   }
 
   if (error && !summary) {
     return (
-      <section>
-        <h2>Admin overview</h2>
-        <p role="alert">{error}</p>
-        <button type="button" onClick={() => void refresh()}>
-          Retry
-        </button>
-      </section>
+      <div className="space-y-4">
+        <PageHeader
+          title="Platform overview"
+          description="Monitor platform activity and financial trends."
+        />
+        <Alert title="Unable to load dashboard">{error}</Alert>
+        <Button onClick={() => void refresh()}>Retry</Button>
+      </div>
     );
   }
 
   if (!summary || !spending) {
-    return <p>No dashboard data is available.</p>;
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Platform overview" />
+        <Card>
+          <p className="text-sm text-ink-500">
+            No dashboard data is available.
+          </p>
+        </Card>
+      </div>
+    );
   }
 
   const cards = [
@@ -84,59 +113,90 @@ export function AdminDashboardPage() {
   ] as const;
 
   return (
-    <section>
-      <header>
-        <h2>Platform overview</h2>
-        <p>Monitor platform activity and financial trends.</p>
+    <div className="space-y-6">
+      <PageHeader
+        title="Platform overview"
+        description="Monitor platform activity and financial trends."
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => void refresh()}
+            disabled={isLoading || downloading !== null}
+            isLoading={isLoading}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          disabled={isLoading || downloading !== null}
-        >
-          {isLoading ? "Refreshing..." : "Refresh"}
-        </button>
-      </header>
+      {error && <Alert title="Dashboard refresh failed">{error}</Alert>}
 
-      {error && <p role="alert">{error}</p>}
+      <section aria-label="Platform statistics" className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink-900">
+            Platform statistics
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">
+            Current account, workspace, and shared-goal metrics.
+          </p>
+        </div>
 
-      <section aria-label="Platform statistics">
-        <h3>Platform statistics</h3>
-        <dl>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
+            <StatCard
+              key={label}
+              label={label}
+              value={value}
+            />
           ))}
-        </dl>
+        </div>
       </section>
 
-      <AdminSpendingChart spending={spending} />
+      <section aria-label="Platform spending" className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink-900">
+            Financial activity
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">
+            Spending trends across the platform.
+          </p>
+        </div>
+        <AdminSpendingChart spending={spending} />
+      </section>
 
-      <section>
-        <h3>Export platform report</h3>
-
-        <button
-          type="button"
-          onClick={() => void handleExport("csv")}
-          disabled={downloading !== null}
-        >
-          {downloading === "csv" ? "Preparing CSV..." : "Export CSV"}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void handleExport("pdf")}
-          disabled={downloading !== null}
-        >
-          {downloading === "pdf" ? "Preparing PDF..." : "Export PDF"}
-        </button>
+      <Card className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-ink-900">
+            Export platform report
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">
+            Download the platform overview in CSV or PDF format.
+          </p>
+        </div>
 
         {downloadError && (
-          <p role="alert">{downloadError}</p>
+          <Alert title="Export failed">{downloadError}</Alert>
         )}
-      </section>
-    </section>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => void handleExport("csv")}
+            disabled={downloading !== null}
+            isLoading={downloading === "csv"}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void handleExport("pdf")}
+            disabled={downloading !== null}
+            isLoading={downloading === "pdf"}
+          >
+            Export PDF
+          </Button>
+        </div>
+      </Card>
+    </div>
   );
 }
