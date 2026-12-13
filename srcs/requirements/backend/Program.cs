@@ -200,12 +200,6 @@ google.Configure(authentication);
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
 
-await using (var scope = app.Services.CreateAsyncScope())
-{
-	var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-	await dbContext.Database.MigrateAsync();
-}
-
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
 await using (var scope = app.Services.CreateAsyncScope())
 {

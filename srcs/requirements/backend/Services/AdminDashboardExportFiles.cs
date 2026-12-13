@@ -141,7 +141,7 @@ internal static class AdminDashboardExportFiles
                         {
                             text.Span("Generated ")
                                 .FontColor(Muted);
-                            text.Span($"Generated {generatedAt:dd MMM yyyy, HH:mm} {timeZoneLabel}")
+                            text.Span($"{generatedAt:dd MMM yyyy, HH:mm} {timeZoneLabel}")
                                 .FontColor(Muted);
 
                             text.Span("     Page ")
