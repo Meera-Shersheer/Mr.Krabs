@@ -76,7 +76,7 @@ public class AdminUsersController : ControllerBase
         {
             "USER" => "User",
             "ADMIN" => AdminRole,
-            
+
             _ => null
         };
         if (role is null)
@@ -202,6 +202,19 @@ public class AdminUsersController : ControllerBase
         if (updatedUser is null)
             return NotFound("User not found.");
 
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
+        _context.Notifications.Add(new Notification
+        {
+            RecipientUserId = user.Id,
+            ActorUserId = currentUser.Id,
+            Msg = "Your account details were updated by an administrator."
+        });
+        await _context.SaveChangesAsync(cancellationToken);
+        await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
+
         Response.Headers.CacheControl = "no-store";
         if (emailChanged)
         {
@@ -265,7 +278,15 @@ public class AdminUsersController : ControllerBase
                 return BadRequest(result.Errors);
             }
 
+            _context.Notifications.Add(new Notification
+            {
+                RecipientUserId = user.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"Your account role was changed to {(makeAdmin ? "Admin" : "User")}."
+            });
+            await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
             return NoContent();
         }
         catch (Exception exception) when (exception.GetBaseException() is SqlException { Number: 1205 or 2601 or 2627 })
@@ -336,10 +357,32 @@ public class AdminUsersController : ControllerBase
                 return BadRequest(result.Errors);
             }
 
+            _context.Notifications.Add(new Notification
+            {
+                RecipientUserId = user.Id,
+                ActorUserId = currentUser.Id,
+                Msg = suspend
+                    ? "Your account has been suspended by an administrator."
+                    : "Your account suspension has been lifted by an administrator."
+            });
+            await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
+
             if (suspend)
-                _connections.AbortConnections(user.Id);
+            {
+                try
+                {
+                    await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
+                }
+                finally
+                {
+                    _connections.AbortConnections(user.Id);
+                }
+            }
+            else
+                await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
+
+            await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
             if (transfers is not null)
                 await _automaticOwnership.NotifyAsync(transfers);
             return NoContent();
@@ -402,9 +445,25 @@ public class AdminUsersController : ControllerBase
                 return BadRequest(result.Errors);
             }
 
+            _context.Notifications.Add(new Notification
+            {
+                RecipientUserId = user.Id,
+                ActorUserId = currentUser.Id,
+                Msg = $"Your account has been banned. Reason: {request.Reason.Trim()}"
+            });
+            await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            try
+            {
+                await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
+            }
+            finally
+            {
+                _connections.AbortConnections(user.Id);
+            }
+
             await _hubContext.SendAdminDashboardChangedToAdminsAsync(_context, cancellationToken);
-            _connections.AbortConnections(user.Id);
             await _automaticOwnership.NotifyAsync(transfers);
             return NoContent();
         }
@@ -420,7 +479,7 @@ public class AdminUsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-    public async Task<IActionResult> RequestPasswordReset(string id)
+    public async Task<IActionResult> RequestPasswordReset(string id, CancellationToken cancellationToken)
     {
         var user = await _userManager.FindByIdAsync(id);
         if (user is null)
@@ -430,8 +489,21 @@ public class AdminUsersController : ControllerBase
             user.LockoutEnd == AdministrativeLockoutEnd)
             return Conflict("Password reset requires an active account with a confirmed email.");
 
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
         if (!await _accountEmail.SendPasswordResetEmailAsync(user))
             return StatusCode(StatusCodes.Status503ServiceUnavailable, "The password reset email could not be sent.");
+
+        _context.Notifications.Add(new Notification
+        {
+            RecipientUserId = user.Id,
+            ActorUserId = currentUser.Id,
+            Msg = "An administrator requested a password reset for your account. Check your email for the reset link."
+        });
+        await _context.SaveChangesAsync(cancellationToken);
+        await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
 
         return NoContent();
     }
@@ -444,6 +516,10 @@ public class AdminUsersController : ControllerBase
     public async Task<IActionResult> ResetTwoFactor(
         string id, [FromBody] AdminResetTwoFactorDto request, CancellationToken cancellationToken)
     {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null)
+            return Unauthorized();
+
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id);
         if (user is null)
@@ -465,8 +541,24 @@ public class AdminUsersController : ControllerBase
         if (!audit.Succeeded)
             return Conflict("The verification note could not be saved. Try again.");
 
+        _context.Notifications.Add(new Notification
+        {
+            RecipientUserId = user.Id,
+            ActorUserId = currentUser.Id,
+            Msg = $"An administrator reset your two-factor authentication. Note: {request.VerificationNote.Trim()}"
+        });
+        await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        _connections.AbortConnections(user.Id);
+
+        try
+        {
+            await _hubContext.SendNotificationsUpdatedToUsersAsync([user.Id]);
+        }
+        finally
+        {
+            _connections.AbortConnections(user.Id);
+        }
+
         return NoContent();
     }
 
@@ -502,7 +594,7 @@ public class AdminUsersController : ControllerBase
                 user.CreatedAt, user.LastActiveAt,
                 user.WorkspaceMemberships.Count,
                 _context.SavingGoals.Count(goal => goal.Workspace.Type == WorkspaceType.Organization &&
-                    (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id))), 
+                    (goal.CreatedByUserId == user.Id || goal.Contributions.Any(contribution => contribution.CreatedByUserId == user.Id))),
                 user.EmailConfirmed, user.TwoFactorEnabled));
     }
 
