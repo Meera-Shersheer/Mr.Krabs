@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getFriendlyErrorMessage } from "../../api/http";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
@@ -8,6 +8,9 @@ import { useAuth } from "./useAuth";
 export function LoginPage() {
 	const { login, beginTwoFactorSetup } = useAuth();
 	const navigate = useNavigate();
+	const location = useLocation();
+	const accountDeleted =
+		(location.state as { accountDeleted?: boolean } | null)?.accountDeleted === true;
 
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -103,6 +106,11 @@ export function LoginPage() {
 			{error && (
 				<Alert tone="error" className="mb-4">
 					{error}
+				</Alert>
+			)}
+			{accountDeleted && (
+				<Alert tone="success" className="mb-4">
+					Your account and personal data have been deleted.
 				</Alert>
 			)}
 

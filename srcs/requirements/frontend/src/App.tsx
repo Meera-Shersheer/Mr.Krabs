@@ -25,6 +25,7 @@ import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
 import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
 import { PrivacyPolicyPage } from "./features/legal/PrivacyPolicyPage";
 import { TermsPage } from "./features/legal/TermsPage";
+import { GdprPage } from "./features/gdpr/GdprPage";
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -135,6 +136,7 @@ function App() {
                     <Route path="/workspaces" element={activeWorkspaceRedirect()} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/invitations" element={<InvitationsPage />} />
+                    <Route path="/gdpr" element={<GdprPage />} />
                 </Route>
 
                 <Route

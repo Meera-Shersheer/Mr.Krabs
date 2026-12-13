@@ -44,6 +44,7 @@ export function AppLayout({ header, workspaceId, children }: AppLayoutProps) {
 			: []),
 		{ to: "/notifications", label: "Notifications", end: false },
 		{ to: "/invitations", label: "Invitations", end: false },
+		{ to: "/gdpr", label: "Privacy & GDPR", end: false },
 	];
 
 	return (
