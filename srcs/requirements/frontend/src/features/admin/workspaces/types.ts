@@ -32,11 +32,13 @@ export interface AdminWorkspaceDetails {
 export interface WorkspaceOwnershipSettings {
   enabled: boolean;
   inactivityDays: number;
+  rowVersion: string;
 }
 
 export interface UpdateWorkspaceOwnershipSettings {
   enabled: boolean;
   inactivityDays: number;
+  rowVersion: string;
 }
 
 export interface TransferWorkspaceOwnership {

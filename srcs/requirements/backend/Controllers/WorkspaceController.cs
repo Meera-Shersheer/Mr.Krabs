@@ -240,6 +240,8 @@ public class WorkspacesController : ControllerBase
         var currentUser = await _userManager.GetUserAsync(User);
         if (currentUser is null)
             return Unauthorized();
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, HttpContext.RequestAborted);
         var workspaceExists = await _context.Workspaces
         .AnyAsync(w => w.Id == id);
         if (workspaceExists is false)
@@ -285,11 +287,17 @@ public class WorkspacesController : ControllerBase
         _context.Notifications.AddRange(recipientNotifications);
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(HttpContext.RequestAborted);
+            await transaction.CommitAsync(HttpContext.RequestAborted);
         }
         catch (DbUpdateConcurrencyException)
         {
             return Conflict("Workspace was modified or deleted by another request. Please refresh and try again.");
+        }
+        catch (Exception exception) when (
+            exception.GetBaseException() is Microsoft.Data.SqlClient.SqlException { Number: 1205 })
+        {
+            return Conflict("The workspace changed during deletion. Please reload and try again.");
         }
         await _hubContext.Clients.Group($"workspace_{id}")
             .SendAsync("WorkspaceDeleted");

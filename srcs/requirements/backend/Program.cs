@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Models;
@@ -200,6 +202,30 @@ google.Configure(authentication);
 
 // app (an object) is the built application that you configure and eventually run
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception exception) when (
+        !context.Response.HasStarted &&
+        (exception is DbUpdateConcurrencyException ||
+            exception.GetBaseException() is SqlException { Number: 1205 }))
+    {
+        app.Logger.LogWarning(exception, "A database concurrency conflict occurred for {Path}.",
+            context.Request.Path);
+        context.Response.Clear();
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        await context.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status409Conflict,
+            Title = "The resource changed during this request.",
+            Detail = "Reload the latest data and try again."
+        }, context.RequestAborted);
+    }
+});
 
 // the methods below starts with "Use" add middleware to the HTTP request pipeline
 await using (var scope = app.Services.CreateAsyncScope())

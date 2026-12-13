@@ -75,14 +75,18 @@ public class AdminWorkspacesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AdminWorkspaceOwnershipSettingsDto>> UpdateOwnershipSettings(
         [FromBody] AdminUpdateWorkspaceOwnershipSettingsDto request, CancellationToken cancellationToken)
     {
-        var settings = new AdminWorkspaceOwnershipSettingsDto(request.Enabled, request.InactivityDays);
-        await _ownershipSettings.UpdateAsync(settings, cancellationToken);
+        if (request.RowVersion is null || request.RowVersion.Length != 8)
+            return BadRequest("A valid settings RowVersion is required.");
+
+        if (!await _ownershipSettings.UpdateAsync(request, cancellationToken))
+            return Conflict("Ownership settings were changed by another request. Reload and try again.");
 
         Response.Headers.CacheControl = "no-store";
-        return Ok(settings);
+        return Ok(await _ownershipSettings.ReadAsync(cancellationToken));
     }
 
     [HttpPost("{id}/owner")]

@@ -158,6 +158,7 @@ const loadDetails = useCallback(async (id: number) => {
       const updated = await adminWorkspacesService.updateOwnershipSettings({
         enabled: settings.enabled,
         inactivityDays: settings.inactivityDays,
+        rowVersion: settings.rowVersion,
       });
 
       setSettings(updated);

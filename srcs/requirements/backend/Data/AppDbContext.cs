@@ -46,8 +46,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // The keyword base means refer to the parent-class implementation.
         // The child has added behavior while preserving the parent's behavior.
         base.OnModelCreating(modelBuilder);
-        modelBuilder.Entity<OwnershipSetting>().Property(setting => setting.Id).ValueGeneratedNever();
-        modelBuilder.Entity<OwnershipSetting>().HasData(new OwnershipSetting { Id = 1, InactivityDays = 90 });
+        modelBuilder.Entity<OwnershipSetting>(setting =>
+        {
+            setting.Property(row => row.Id).ValueGeneratedNever();
+            setting.Property(row => row.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<OwnershipSetting>().HasData(new { Id = 1, InactivityDays = 90 });
         modelBuilder.Entity<ApplicationUser>().Property(user => user.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
         modelBuilder.Entity<ApplicationUser>().HasIndex(user => user.LastActiveAt);
 
@@ -318,4 +322,3 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
 // Where(): Which records do I want?
 // FirstOrDefaultAsync(): Give me the first matching record.
-
