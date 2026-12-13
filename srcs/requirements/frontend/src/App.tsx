@@ -25,6 +25,7 @@ import { AdminRoute } from "./features/admin/AdminRoute";
 import { AdminLayout } from "./features/admin/AdminLayout";
 import { AdminSectionPage } from "./features/admin/AdminSectionPage";
 import { AdminDashboardPage } from "./features/admin/dashboard/AdminDashboardPage";
+import { AdminUsersPage } from "./features/admin/users/AdminUsersPage";
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -102,15 +103,7 @@ function App() {
                     <Route element={<AdminRoute />}>
         	<Route path="/admin" element={<AdminLayout />}>
         		<Route index element={<AdminDashboardPage />} />
-        		<Route
-        			path="users"
-        			element={
-        				<AdminSectionPage
-        					title="User management"
-        					description="Manage platform users and their permissions."
-        				/>
-        			}
-        		/>
+        	    <Route path="users" element={<AdminUsersPage />} />
         		<Route
         			path="workspaces"
         			element={
