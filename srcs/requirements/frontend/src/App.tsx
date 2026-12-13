@@ -23,9 +23,11 @@ import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
 import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
 import { AdminRoute } from "./features/admin/AdminRoute";
 import { AdminLayout } from "./features/admin/AdminLayout";
-import { AdminSectionPage } from "./features/admin/AdminSectionPage";
 import { AdminDashboardPage } from "./features/admin/dashboard/AdminDashboardPage";
 import { AdminUsersPage } from "./features/admin/users/AdminUsersPage";
+import { AdminWorkspacesPage } from "./features/admin/workspaces/AdminWorkspacesPage";
+import { AdminAnnouncementsPage } from "./features/admin/announcements/AdminAnnouncementsPage";
+
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -104,25 +106,13 @@ function App() {
         	<Route path="/admin" element={<AdminLayout />}>
         		<Route index element={<AdminDashboardPage />} />
         	    <Route path="users" element={<AdminUsersPage />} />
-        		<Route
-        			path="workspaces"
-        			element={
-        				<AdminSectionPage
-        					title="Workspace management"
-        					description="Manage platform workspaces and ownership."
-        				/>
-        			}
-        		/>
-        		<Route
-        			path="broadcasts"
-        			element={
-        				<AdminSectionPage
-        					title="Announcements"
-        					description="Send platform-wide announcements."
-        				/>
-        			}
-        		/>
+                <Route path="workspaces" element={<AdminWorkspacesPage />}/>
+        		<Route path="broadcasts" element={<AdminAnnouncementsPage/>}/>
         	</Route>
+
+
+
+            {/* <AdminAnnouncementsPage /> */}
         </Route>
 			{/* Guest routes - no application header or navigation */}
 			<Route element={<GuestRoute />}>
