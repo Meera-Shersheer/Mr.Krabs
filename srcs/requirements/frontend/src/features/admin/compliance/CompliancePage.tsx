@@ -111,17 +111,24 @@ export function CompliancePage() {
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 
-	const refreshRequests = useCallback(async () => {
-    const data = await adminComplianceService.getRequests(
-        page,
-        statusFilter === "all" ? undefined : statusFilter,
-    );
+	
+const refreshRequests = useCallback(async () => {
+    try {
+        const data = await adminComplianceService.getRequests(
+            page,
+            statusFilter === "all" ? undefined : statusFilter,
+        );
 
-    setRequests(data);
-    setHasNextPage(data.length === 50);
-    setError(null);
-    setIsLoading(false);
+        setRequests(data);
+        setHasNextPage(data.length === PAGE_SIZE);
+        setError(null);
+    } catch (requestError) {
+        setError(getFriendlyErrorMessage(requestError));
+    } finally {
+        setIsLoading(false);
+    }
 }, [page, statusFilter]);
+
 
 	useEffect(() => {
 	    let cancelled = false;

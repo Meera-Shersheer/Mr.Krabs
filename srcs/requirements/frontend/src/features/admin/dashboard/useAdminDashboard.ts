@@ -5,6 +5,7 @@ import type {
   AdminDashboardSummary,
   AdminDashboardSpending,
 } from "./types";
+import { useRealtimeRefresh } from "../../realtime/useRealtimeRefresh";
 
 interface AdminDashboardData {
   summary: AdminDashboardSummary;
@@ -59,6 +60,11 @@ export function useAdminDashboard() {
       setIsRefreshing(false);
     }
   }, [fetchDashboard]);
+
+  useRealtimeRefresh(
+  ["ComplianceQueueChanged"],
+  refresh,
+);
 
   return {
     summary: data?.summary ?? null,
