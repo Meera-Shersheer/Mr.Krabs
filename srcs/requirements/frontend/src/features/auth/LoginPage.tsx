@@ -77,9 +77,7 @@ return (
   <>
     <form onSubmit={handleSubmit}>
       <h2>Log in</h2>
-      {error && ( <p role="alert" className="form-error">
-              {error}
-            </p> )}
+
 
       {!requiresTwoFactor && (
         <>
@@ -104,6 +102,7 @@ return (
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
+          {error && <p style={{ color: "red" }}>{error}</p>}
         </>
       )}
 

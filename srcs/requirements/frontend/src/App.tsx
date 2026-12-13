@@ -33,7 +33,13 @@ function GuestRoute() {
     return <div>Loading...</div>;
   }
 
-  return user ? <Navigate to="/transactions" replace /> : <Outlet />;
+  if (!user) {
+    return <Outlet />;
+  }
+
+  return user.roles.includes("Admin")
+    ? <Navigate to="/admin" replace />
+    : <Navigate to="/transactions" replace />;
 }
 
 function ProtectedRoute() {
@@ -55,6 +61,9 @@ function EnrollmentRoute() {
 export default App;
 
 function App() {
+
+    const { user } = useAuth();
+
     const {
         activeWorkspaceId,
         personalWorkspace,
@@ -145,7 +154,7 @@ function App() {
                         />
                     }
                 >
-                    <Route path="/workspaces" element={activeWorkspaceRedirect()} />
+                    <Route path="/" element={user?.roles.includes("Admin") ? <Navigate to="/admin" replace /> : activeWorkspaceRedirect() }/>
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/invitations" element={<InvitationsPage />} />
                 </Route>

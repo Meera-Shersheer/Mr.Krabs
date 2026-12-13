@@ -12,8 +12,8 @@ using backend.Data;
 namespace backend.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261212141007_InitialMergedBackend")]
-    partial class InitialMergedBackend
+    [Migration("20261211212003_finalNoAdmin")]
+    partial class finalNoAdmin
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -170,11 +170,6 @@ namespace backend.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("SYSUTCDATETIME()");
-
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -185,9 +180,6 @@ namespace backend.Migrations
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("LastActiveAt")
-                        .HasColumnType("datetime2");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
@@ -229,8 +221,6 @@ namespace backend.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("LastActiveAt");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -357,29 +347,6 @@ namespace backend.Migrations
                     b.HasIndex("RecipientUserId");
 
                     b.ToTable("Notifications");
-                });
-
-            modelBuilder.Entity("backend.Models.OwnershipSetting", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("int");
-
-                    b.Property<bool?>("Enabled")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("InactivityDays")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("OwnershipSettings");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            InactivityDays = 90
-                        });
                 });
 
             modelBuilder.Entity("backend.Models.SavingGoal", b =>
