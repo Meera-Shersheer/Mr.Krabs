@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getFriendlyErrorMessage } from "../../../api/http";
 import {
@@ -29,6 +29,8 @@ type WorkspaceFilter = "All" | WorkspaceType;
 export function AdminWorkspacesPage() {
   const [workspaces, setWorkspaces] = useState<AdminWorkspace[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const detailsRequestSequence = useRef(0);
+  const selectedIdRef = useRef<number | null>(null);
   const [details, setDetails] = useState<AdminWorkspaceDetails | null>(null);
   const [settings, setSettings] =
     useState<WorkspaceOwnershipSettings | null>(null);
@@ -45,6 +47,8 @@ export function AdminWorkspacesPage() {
   const [error, setError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+
 
 const loadWorkspaces = useCallback(() => {
   return adminWorkspacesService
@@ -76,28 +80,33 @@ const loadSettings = useCallback(() => {
     });
 }, []);
 
-const loadDetails = useCallback((id: number) => {
-  return adminWorkspacesService
-    .getWorkspace(id)
-    .then((result) => {
-      setError(null);
-      setDetails(result);
-    })
-    .catch((err: unknown) => {
+const loadDetails = useCallback(async (id: number) => {
+  if (selectedIdRef.current !== id) return;
+
+  const requestId = ++detailsRequestSequence.current;
+
+  try {
+    const result = await adminWorkspacesService.getWorkspace(id);
+
+    if (
+      requestId !== detailsRequestSequence.current ||
+      selectedIdRef.current !== id
+    ) {
+      return;
+    }
+
+    setError(null);
+    setDetails(result);
+  } catch (err) {
+    if (
+      requestId === detailsRequestSequence.current &&
+      selectedIdRef.current === id
+    ) {
       setError(getFriendlyErrorMessage(err));
-    });
+    }
+  }
 }, []);
 
-useEffect(() => {
-  void loadWorkspaces();
-  void loadSettings();
-}, [loadWorkspaces, loadSettings]);
-
-useEffect(() => {
-  if (selectedId !== null) {
-    void loadDetails(selectedId);
-  }
-}, [selectedId, loadDetails]);
 
   const filteredWorkspaces = workspaces.filter((workspace) => {
     const matchesType =
@@ -165,8 +174,11 @@ useEffect(() => {
       setMessage("Workspace ownership transferred.");
       setNewOwnerId("");
 
+    if (selectedIdRef.current === details.workspace.id) {
       await loadDetails(details.workspace.id);
-      await loadWorkspaces();
+    }
+
+    await loadWorkspaces();
     } catch (err) {
       setError(getFriendlyErrorMessage(err));
     } finally {
@@ -174,8 +186,8 @@ useEffect(() => {
     }
   };
 
-  const selectedWorkspace =
-    details?.workspace.id === selectedId ? details : null;
+const selectedWorkspace =
+  details?.workspace.id === selectedId ? details : null;
 
 	const handleRefresh = () => {
 	  setIsLoading(true);
@@ -314,7 +326,16 @@ selectedId === workspace.id
 ? "primary"
 : "secondary"
 }
-onClick={() => setSelectedId(workspace.id)}
+onClick={() => {
+  selectedIdRef.current = workspace.id;
+  detailsRequestSequence.current += 1;
+
+  setDetails(null);
+  setSelectedId(workspace.id);
+
+  void loadDetails(workspace.id);
+}}
+
 aria-pressed={selectedId === workspace.id}
 >
 {selectedId === workspace.id ? "Selected" : "View"}

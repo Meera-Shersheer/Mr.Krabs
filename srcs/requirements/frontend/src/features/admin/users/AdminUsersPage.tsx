@@ -445,7 +445,10 @@ return (
             id="user-search"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+                requestSequence.current += 1;
+                setSearch(event.target.value);
+              }}
             placeholder="Search by name, email, or user ID"
             className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
           />
@@ -455,9 +458,10 @@ return (
           <Select
             id="user-role-filter"
             value={role}
-            onChange={(event) =>
-              setRole(event.target.value as RoleFilter)
-            }
+              onChange={(event) => {
+                requestSequence.current += 1;
+                setRole(event.target.value as RoleFilter);
+              }}
             className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-money-500 focus:ring-2 focus:ring-money-100"
           >
             <option value="">All roles</option>
