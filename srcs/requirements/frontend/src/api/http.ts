@@ -256,31 +256,57 @@ export interface DownloadResult {
 
 /** Fetches a binary response (for example a CSV or PDF export). */
 export async function httpDownload(
-	path: string,
-	options: RequestInit = {}
+    path: string,
+    options: RequestInit = {}
 ): Promise<DownloadResult> {
-	const token = tokenStorage.get();
+    const originalToken = tokenStorage.get();
 
-	 const headers = new Headers(options.headers);
+    const sendDownloadRequest = (token: string | null) => {
+        const headers = new Headers(options.headers);
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
+        if (token) {
+            headers.set("Authorization", `Bearer ${token}`);
+        } else {
+            headers.delete("Authorization");
+        }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    credentials: "include",
-    headers,
-  });
+        return fetch(`${BASE_URL}${path}`, {
+            ...options,
+            credentials: "include",
+            headers,
+        });
+    };
 
-  if (!response.ok) {
-    throw await readApiError(response);
-  }
+    let response = await sendDownloadRequest(originalToken);
 
-  return {
-    blob: await response.blob(),
-    filename: getFilename(response.headers.get("Content-Disposition")),
-  };
+    const canRefresh =
+        response.status === 401 && originalToken !== null;
+
+    if (canRefresh) {
+        const currentToken = tokenStorage.get();
+
+        if (currentToken && currentToken !== originalToken) {
+            response = await sendDownloadRequest(currentToken);
+        } else {
+            const refreshResult = await getRefreshResult();
+
+            if (refreshResult === "refreshed") {
+                response = await sendDownloadRequest(tokenStorage.get());
+            } else if (refreshResult === "invalid") {
+                tokenStorage.clear();
+                window.dispatchEvent(new Event("auth:logout"));
+            }
+        }
+    }
+
+    if (!response.ok) {
+        throw await readApiError(response);
+    }
+
+    return {
+        blob: await response.blob(),
+        filename: getFilename(response.headers.get("Content-Disposition")),
+    };
 }
 
 

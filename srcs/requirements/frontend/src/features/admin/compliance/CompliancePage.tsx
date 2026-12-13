@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	Alert,
 	Badge,
@@ -112,60 +112,76 @@ export function CompliancePage() {
 	const [success, setSuccess] = useState<string | null>(null);
 
 	
-const refreshRequests = useCallback(async () => {
+const requestSequence = useRef(0);
+
+const refreshRequests = useCallback(async (showLoading = false) => {
+    const requestId = ++requestSequence.current;
+
+    if (showLoading) {
+        setIsLoading(true);
+    }
+
     try {
         const data = await adminComplianceService.getRequests(
             page,
             statusFilter === "all" ? undefined : statusFilter,
         );
 
+        if (requestId !== requestSequence.current) return;
+
         setRequests(data);
         setHasNextPage(data.length === PAGE_SIZE);
         setError(null);
     } catch (requestError) {
-        setError(getFriendlyErrorMessage(requestError));
+        if (requestId === requestSequence.current) {
+            setError(getFriendlyErrorMessage(requestError));
+        }
     } finally {
-        setIsLoading(false);
+        if (requestId === requestSequence.current) {
+            setIsLoading(false);
+        }
     }
 }, [page, statusFilter]);
 
+useEffect(() => {
+    const requestId = ++requestSequence.current;
+    let cancelled = false;
 
-	useEffect(() => {
-	    let cancelled = false;
+    const loadRequests = async () => {
+        try {
+            const data = await adminComplianceService.getRequests(
+                page,
+                statusFilter === "all" ? undefined : statusFilter,
+            );
 
-	    const load = async () => {
-	        try {
-	            const data = await adminComplianceService.getRequests(
-	                page,
-	                statusFilter === "all" ? undefined : statusFilter,
-	            );
+            if (!cancelled && requestId === requestSequence.current) {
+                setRequests(data);
+                setHasNextPage(data.length === PAGE_SIZE);
+                setError(null);
+            }
+        } catch (requestError) {
+            if (!cancelled && requestId === requestSequence.current) {
+                setError(getFriendlyErrorMessage(requestError));
+            }
+        } finally {
+            if (!cancelled && requestId === requestSequence.current) {
+                setIsLoading(false);
+            }
+        }
+    };
 
-	            if (!cancelled) {
-	                setRequests(data);
-	                setHasNextPage(data.length === 50);
-	                setError(null);
-	                setIsLoading(false);
-	            }
-	        } catch (error) {
-	            if (!cancelled) {
-	                setError(getFriendlyErrorMessage(error));
-	                setIsLoading(false);
-	            }
-	        }
-	    };
+    void loadRequests();
 
-	    void load();
+    return () => {
+        cancelled = true;
+    };
+}, [page, statusFilter]);
 
-	    return () => {
-	        cancelled = true;
-	    };
-	}, [page, statusFilter]);
 
-	
-	useRealtimeRefresh(
-	    ["ComplianceQueueChanged"],
-	    () => refreshRequests()
-	);
+useRealtimeRefresh(
+    ["ComplianceQueueChanged"],
+    () => refreshRequests()
+);
 
 	const changeFilter = (filter: StatusFilter) => {
 		setStatusFilter(filter);
@@ -231,7 +247,7 @@ const refreshRequests = useCallback(async () => {
 				actions={
 					<Button
 						variant="secondary"
-						onClick={() => void refreshRequests()}
+						onClick={() => void refreshRequests(true)}
 						isLoading={isLoading}
 					>
 						Refresh queue
@@ -398,11 +414,12 @@ const refreshRequests = useCallback(async () => {
 									)}
 								</div>
 
-								{isOwnRequest && request.status === "pending" && (
-									<Alert tone="warning">
-										You cannot approve or reject your own request.
-									</Alert>
-								)}
+								{isOwnRequest && (request.status === "pending" ||
+    								    (request.status === "approved" && canRevoke(request))) && (
+    								    <Alert tone="warning">
+    								        You cannot approve, reject, or revoke your own request.
+    								    </Alert>
+    								)}
 
 								<div className="flex flex-wrap justify-end gap-2 border-t border-ink-100 pt-4">
 									{request.status === "pending" && (
@@ -429,8 +446,7 @@ const refreshRequests = useCallback(async () => {
 										<Button
 											size="sm"
 											variant="danger"
-											disabled={!canRevoke(request) || busyId !== null}
-											onClick={() => openDecision(request, "revoke")}
+											disabled={isOwnRequest || !canRevoke(request) || busyId !== null}											onClick={() => openDecision(request, "revoke")}
 										>
 											Revoke approval
 										</Button>

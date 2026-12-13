@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { getFriendlyErrorMessage } from "../../api/http";
@@ -67,36 +68,62 @@ export function GdprPage() {
 	const [deletionError, setDeletionError] = useState<string | null>(null);
 	const [isDeleting, setIsDeleting] = useState(false);
 
-	const refreshRequests = useCallback(async (showLoading = true) => {
-		if (showLoading) setIsLoading(true);
-		setError(null);
-		try {
-			setRequests(await gdprService.listRequests());
-		} catch (requestError) {
-			setError(getFriendlyErrorMessage(requestError));
-		} finally {
-			if (showLoading) setIsLoading(false);
-		}
-	}, []);
+	const requestSequence = useRef(0);
 
-	useEffect(() => {
-		let isMounted = true;
-		void gdprService
-			.listRequests()
-			.then((result) => {
-				if (isMounted) setRequests(result);
-			})
-			.catch((requestError: unknown) => {
-				if (isMounted) setError(getFriendlyErrorMessage(requestError));
-			})
-			.finally(() => {
-				if (isMounted) setIsLoading(false);
-			});
+const refreshRequests = useCallback(async (showLoading = false) => {
+    const requestId = ++requestSequence.current;
 
-		return () => {
-			isMounted = false;
-		};
-	}, []);
+    if (showLoading) {
+        setIsLoading(true);
+    }
+
+    try {
+        const data = await gdprService.listRequests();
+
+        if (requestId !== requestSequence.current) return;
+
+        setRequests(data);
+        setError(null);
+    } catch (requestError) {
+        if (requestId === requestSequence.current) {
+            setError(getFriendlyErrorMessage(requestError));
+        }
+    } finally {
+        if (requestId === requestSequence.current) {
+            setIsLoading(false);
+        }
+    }
+}, []);
+
+useEffect(() => {
+    const requestId = ++requestSequence.current;
+    let cancelled = false;
+
+    const loadRequests = async () => {
+        try {
+            const data = await gdprService.listRequests();
+
+            if (!cancelled && requestId === requestSequence.current) {
+                setRequests(data);
+                setError(null);
+            }
+        } catch (requestError) {
+            if (!cancelled && requestId === requestSequence.current) {
+                setError(getFriendlyErrorMessage(requestError));
+            }
+        } finally {
+            if (!cancelled && requestId === requestSequence.current) {
+                setIsLoading(false);
+            }
+        }
+    };
+
+    void loadRequests();
+
+    return () => {
+        cancelled = true;
+    };
+}, []);
 
 	useRealtimeRefresh(
 	    ["ExportRequestsChanged"],
