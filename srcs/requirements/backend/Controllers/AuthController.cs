@@ -1,5 +1,4 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Net.Mail;
 using System.Security.Claims;
 using System.Text;
 using backend.Data;
@@ -15,7 +14,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 using System.Security.Cryptography;
-using System.Text.Encodings.Web;
 
 namespace backend.Controllers;
 
@@ -32,7 +30,8 @@ public partial class AuthController : ControllerBase
 	private readonly TokenLifetimeOptions _tokenLifetimes;
 	private readonly IConfiguration _config;
 	private readonly IWebHostEnvironment _environment;
-	private readonly IEmailSender _emailSender;
+	private readonly AccountEmailService _accountEmail;
+	private readonly ConnectionTracker _connections;
 	private readonly ILogger<AuthController> _logger;
 
 	public AuthController(
@@ -42,7 +41,8 @@ public partial class AuthController : ControllerBase
 		IOptions<TokenLifetimeOptions> tokenLifetimeOptions,
 		IConfiguration config,
 		IWebHostEnvironment environment,
-		IEmailSender emailSender,
+		AccountEmailService accountEmail,
+		ConnectionTracker connections,
 		ILogger<AuthController> logger)
 	{
 		_userManager = userManager;
@@ -51,7 +51,8 @@ public partial class AuthController : ControllerBase
 		_tokenLifetimes = tokenLifetimeOptions.Value;
 		_config = config;
 		_environment = environment;
-		_emailSender = emailSender;
+		_accountEmail = accountEmail;
+		_connections = connections;
 		_logger = logger;
 	}
 
@@ -66,8 +67,7 @@ public partial class AuthController : ControllerBase
 			UserName = request.Email, // TODO: Decide whether usernames should be separate from email.
 			Email = request.Email
 		};
-		// Identity requires at least eight characters, with lowercase, uppercase, a digit, and a symbol.
-		// Save the user and default role together so a failed role assignment rolls back signup.
+		// The account must exist before its role and personal workspace can reference it.
 		await using (var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted))
 		{
 
@@ -103,15 +103,20 @@ public partial class AuthController : ControllerBase
 
 			var roleResult = await _userManager.AddToRoleAsync(newUser, "User");
 			if (!roleResult.Succeeded)
-			{
 				return IdentityFailure("assign default role", roleResult);
-			}
 
+			_db.WorkspaceMembers.Add(new WorkspaceMember
+			{
+				UserId = newUser.Id,
+				Workspace = new Workspace { Name = "My workspace", Type = WorkspaceType.Personal },
+				Role = WorkspaceRole.Owner
+			});
+			await _db.SaveChangesAsync(HttpContext.RequestAborted);
 			await transaction.CommitAsync(HttpContext.RequestAborted);
 		}
 
 		// Send email after the commit so a delivery failure can be retried through resend-confirmation.
-		if (!await SendConfirmationEmailAsync(newUser))
+		if (!await _accountEmail.SendConfirmationEmailAsync(newUser))
 		{
 			return StatusCode(503, new
 			{
@@ -126,7 +131,7 @@ public partial class AuthController : ControllerBase
 	public async Task<IActionResult> ResendConfirmation([FromBody] ResendConfirmationDto request)
 	{
 		var user = await _userManager.FindByEmailAsync(request.Email);
-		if (user != null && !user.EmailConfirmed && !await SendConfirmationEmailAsync(user))
+		if (user != null && !user.EmailConfirmed && !await _accountEmail.SendConfirmationEmailAsync(user))
 		{
 			return StatusCode(503, new { message = "Email delivery is temporarily unavailable. Try again later." });
 		}
@@ -143,7 +148,7 @@ public partial class AuthController : ControllerBase
 		var user = await _userManager.FindByEmailAsync(request.Email);
 		if (user != null && user.EmailConfirmed && user.Email != null)
 		{
-			await SendPasswordResetEmailAsync(user);
+			await _accountEmail.SendPasswordResetEmailAsync(user);
 		}
 
 		return Ok(new
@@ -189,6 +194,7 @@ public partial class AuthController : ControllerBase
 				: IdentityFailure("reset password", result);
 		}
 
+		_connections.AbortConnections(user.Id);
 		return Ok(new { message = "Password reset successfully. Please log in with your new password." });
 	}
 
@@ -283,6 +289,7 @@ public partial class AuthController : ControllerBase
 			throw new InvalidOperationException("Cannot issue a session before two-factor authentication is enabled.");
 		}
 
+		user.LastActiveAt = DateTime.UtcNow;
 		var (session, result) = await IssueSessionAsync(user);
 		return result.Succeeded ? SessionResponse(session) : IdentityFailure("save login session", result);
 	}
@@ -397,58 +404,6 @@ public partial class AuthController : ControllerBase
 		}
 	}
 
-	private async Task<bool> SendConfirmationEmailAsync(ApplicationUser user)
-	{
-		try
-		{
-			var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-			var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-			var link = HtmlEncoder.Default.Encode(BuildEmailLink(ConfirmationPath, user.Id, encodedToken));
-			var htmlMessage = $$"""
-				<p>Confirm your email address to finish setting up your Financial Tracker account.</p>
-				<p><a href="{{link}}">Confirm email address</a></p>
-				<p>If you did not request an account, you can ignore this email.</p>
-				""";
-
-			await _emailSender.SendEmailAsync(
-				user.Email!,
-				"Confirm your Financial Tracker account",
-				htmlMessage);
-			return true;
-		}
-		catch (Exception exception) when (
-			exception is SmtpException or InvalidOperationException or FormatException or ArgumentException)
-		{
-			_logger.LogError(exception, "Failed to send an email confirmation message.");
-			return false;
-		}
-	}
-
-	private async Task SendPasswordResetEmailAsync(ApplicationUser user)
-	{
-		try
-		{
-			var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-			var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-			var link = HtmlEncoder.Default.Encode(BuildEmailLink(PasswordResetPath, user.Id, encodedToken));
-			var htmlMessage = $$"""
-				<p>Use this link to choose a new password for your Financial Tracker account.</p>
-				<p><a href="{{link}}">Reset password</a></p>
-				<p>If you did not request a password reset, you can ignore this email.</p>
-				""";
-
-			await _emailSender.SendEmailAsync(
-				user.Email!,
-				"Reset your Financial Tracker password",
-				htmlMessage);
-		}
-		catch (Exception exception) when (
-			exception is SmtpException or InvalidOperationException or FormatException or ArgumentException)
-		{
-			_logger.LogError(exception, "Failed to send a password reset message.");
-		}
-	}
-
 	private async Task<(IssuedSession Session, IdentityResult Result)> IssueSessionAsync(ApplicationUser user)
 	{
 		// Use the same Identity roles for the JWT claims and the response.
@@ -481,7 +436,8 @@ public partial class AuthController : ControllerBase
 			new(JwtRegisteredClaimNames.Sub, user.Id),
 			new(JwtRegisteredClaimNames.Email, user.Email!),
 			new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-			new("two_factor", "true")
+			new("two_factor", "true"),
+			new(AccountSessions.StampClaim, AccountSessions.HashStamp(user.SecurityStamp))
 		};
 
 		foreach (var role in roles)

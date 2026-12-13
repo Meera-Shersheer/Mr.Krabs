@@ -158,7 +158,8 @@ public partial class AuthController
 		    return Problem(statusCode: 500, title: "Recovery codes could not be created.");
 		}
 
-	    var (session, sessionResult) = await IssueSessionAsync(user!);
+	    user!.LastActiveAt = DateTime.UtcNow;
+		var (session, sessionResult) = await IssueSessionAsync(user);
 	    if (!sessionResult.Succeeded)
 	    {
 	        return IdentityFailure("save login session", sessionResult);

@@ -17,21 +17,25 @@ public sealed class AccountDeletionService
     private readonly ConnectionTracker _tracker;
     private readonly IHubContext<FinancialTrackerHub> _hub;
     private readonly ILogger<AccountDeletionService> _logger;
+    private readonly AutomaticWorkspaceOwnership _automaticOwnership;
 
     public AccountDeletionService(AppDbContext context, UserManager<ApplicationUser> userManager,
-        ConnectionTracker tracker, IHubContext<FinancialTrackerHub> hub, ILogger<AccountDeletionService> logger)
+        ConnectionTracker tracker, IHubContext<FinancialTrackerHub> hub, ILogger<AccountDeletionService> logger,
+        AutomaticWorkspaceOwnership automaticOwnership)
     {
         _context = context;
         _userManager = userManager;
         _tracker = tracker;
         _hub = hub;
         _logger = logger;
+        _automaticOwnership = automaticOwnership;
     }
 
     internal async Task<PrivacyResult> DeleteAsync(ApplicationUser currentUser, Guid requestId)
     {
         var userId = currentUser.Id;
         List<int> workspaceIds;
+        List<AutomaticWorkspaceOwnership.Transfer> transfers;
         try
         {
             await using var deletionTransaction = await _context.Database.BeginTransactionAsync(
@@ -49,18 +53,21 @@ public sealed class AccountDeletionService
             if (claimedApprovals == 0)
                 return PrivacyResult.Forbidden("An active approval for your account deletion is required.");
 
-            var ownedOrganizations = await _context.WorkspaceMembers
-                .Where(member => member.UserId == userId &&
-                    member.Role == WorkspaceRole.Owner &&
-                    member.Workspace.Type == WorkspaceType.Organization)
-                .Select(member => member.Workspace.Members.Any(successor =>
-                    successor.UserId != userId && successor.Role == WorkspaceRole.Member))
-                .ToListAsync();
+            var plannedTransfers = await _automaticOwnership.PrepareTransfersAsync(userId, actorId: null,
+                requireSuccessorForEveryWorkspace: true, CancellationToken.None, ownerIsBeingDeleted: true);
+            if (plannedTransfers is null)
+            {
+                var hasWorkspaceWithoutSuccessor = await _context.WorkspaceMembers.AnyAsync(member =>
+                    member.UserId == userId && member.Role == WorkspaceRole.Owner &&
+                    member.Workspace.Type == WorkspaceType.Organization &&
+                    !member.Workspace.Members.Any(successor => successor.Role == WorkspaceRole.Member &&
+                        successor.User.LockoutEnd != AdminAccountQueries.AdministrativeLockoutEnd));
 
-            if (ownedOrganizations.Contains(false))
-                return PrivacyResult.Conflict("An organization you own has no eligible successor. Add an eligible member and transfer ownership before deleting your account.");
-            if (ownedOrganizations.Count > 0)
-                return PrivacyResult.Conflict("Transfer ownership of every organization you own before deleting your account.");
+                return PrivacyResult.Conflict(hasWorkspaceWithoutSuccessor
+                    ? "An organization you own has no eligible successor. Add an eligible member and transfer ownership before deleting your account."
+                    : "Transfer ownership of every organization you own before deleting your account.");
+            }
+            transfers = plannedTransfers;
 
             var personalWorkspaceIds = await _context.Workspaces
                 .Where(workspace => workspace.Type == WorkspaceType.Personal &&
@@ -117,6 +124,9 @@ public sealed class AccountDeletionService
             if (otherWorkspacesUseTheseCategories)
                 return PrivacyResult.Conflict("Other workspace records depend on your categories. Ask the workspace owner to review the affected category links before deleting your account.");
 
+            if (transfers.Count > 0)
+                await _context.SaveChangesAsync();
+
             await ClearOrganizationAttributionAsync(userId);
             await AnonymizeSentNotificationsAsync(currentUser);
 
@@ -164,6 +174,7 @@ public sealed class AccountDeletionService
         }
         // A rollback must leave the user's group access intact.
         await RevokeWorkspaceGroupsAsync(userId, workspaceIds);
+        await _automaticOwnership.NotifyAsync(transfers);
         return PrivacyResult.Success(new { message = "Your account and personal data have been deleted." });
     }
 

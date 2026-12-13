@@ -25,6 +25,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     }
 
     // Represents entities in the database you can query and modify through EF Core
+    public DbSet<OwnershipSetting> OwnershipSettings => Set<OwnershipSetting>();
     public DbSet<Workspace> Workspaces { get; set; }
     public DbSet<WorkspaceMember> WorkspaceMembers { get; set; }
     public DbSet<WorkspaceInvitation> WorkspaceInvitations { get; set; }
@@ -45,6 +46,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // The keyword base means refer to the parent-class implementation.
         // The child has added behavior while preserving the parent's behavior.
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<OwnershipSetting>().Property(setting => setting.Id).ValueGeneratedNever();
+        modelBuilder.Entity<OwnershipSetting>().HasData(new OwnershipSetting { Id = 1, InactivityDays = 90 });
+        modelBuilder.Entity<ApplicationUser>().Property(user => user.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+        modelBuilder.Entity<ApplicationUser>().HasIndex(user => user.LastActiveAt);
 
         modelBuilder.Entity<ExportRequest>(request =>
         {

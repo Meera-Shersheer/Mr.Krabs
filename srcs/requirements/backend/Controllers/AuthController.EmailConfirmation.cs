@@ -1,14 +1,12 @@
 using System.Text.Encodings.Web;
 using backend.Dtos;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.WebUtilities;
+using static backend.Services.AccountEmailService;
 
 namespace backend.Controllers;
 
 public partial class AuthController
 {
-    private const string ConfirmationPath = "/api/auth/confirm-email";
-
     [HttpGet("confirm-email")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult OpenConfirmationLink([FromQuery] ConfirmEmailDto request)
@@ -38,30 +36,6 @@ public partial class AuthController
                 "This link is invalid or expired. Request a new confirmation email.", StatusCodes.Status400BadRequest),
             _ => EmailActionPage("Confirmation unavailable", "Try again later.", StatusCodes.Status500InternalServerError)
         };
-    }
-
-    private string BuildEmailLink(string path, string userId, string token)
-    {
-        var configuredOrigin = _config["Email:PublicOrigin"] ?? _config["Authentication:Google:PublicOrigin"];
-        if (string.IsNullOrWhiteSpace(configuredOrigin) && _environment.IsDevelopment())
-        {
-            configuredOrigin = "http://localhost:5231";
-        }
-
-        if (!Uri.TryCreate(configuredOrigin, UriKind.Absolute, out var origin) ||
-            (origin.Scheme != Uri.UriSchemeHttps && !(origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback)) ||
-            origin.AbsolutePath != "/" || origin.UserInfo.Length > 0 ||
-            origin.Query.Length > 0 || origin.Fragment.Length > 0)
-        {
-            throw new InvalidOperationException("Email:PublicOrigin must be a public HTTPS origin or a local HTTP origin.");
-        }
-
-        var link = new Uri(origin, path);
-        return QueryHelpers.AddQueryString(link.AbsoluteUri, new Dictionary<string, string?>
-        {
-            ["userId"] = userId,
-            ["token"] = token
-        });
     }
 
     private ContentResult EmailActionPage(string title, string message, int status = StatusCodes.Status200OK, string? body = null)

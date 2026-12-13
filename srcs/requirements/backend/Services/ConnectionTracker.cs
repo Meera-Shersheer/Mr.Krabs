@@ -4,34 +4,23 @@ namespace backend.Services;
 
 public class ConnectionTracker
 {
-   // key: userId, value: collection of connectionIds in the keys and values are empty strings, 
-   // because we need concurrent set and no concurrent set exists in .NET 
-   private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, string>> _connections = new();
+    private readonly ConcurrentDictionary<string, (string UserId, Action Abort)> _connections = new();
 
-   public void AddConnection(string userId, string connectionId)
-   {
-      _connections.TryAdd(userId, new ConcurrentDictionary<string, string>());
-      _connections[userId].TryAdd(connectionId, string.Empty);
-   }
+    public void AddConnection(string userId, string connectionId, Action abort) =>
+        _connections.TryAdd(connectionId, (userId, abort));
 
-   public void RemoveConnection(string userId, string connectionId)
-   {
-      if (_connections.TryGetValue(userId, out var userConnections))
-      {
-         userConnections.TryRemove(connectionId, out _);
-         if (userConnections.IsEmpty)
-         {
-            _connections.TryRemove(userId, out _);
-         }
-      }
-   }
+    public void RemoveConnection(string userId, string connectionId)
+    {
+        if (_connections.TryGetValue(connectionId, out var connection) && connection.UserId == userId)
+            _connections.TryRemove(connectionId, out _);
+    }
 
-   public IEnumerable<string> GetConnections(string userId)
-   {
-      if (_connections.TryGetValue(userId, out var userConnections))
-      {
-         return userConnections.Keys;
-      }
-      return Enumerable.Empty<string>();
-   }
+    public IEnumerable<string> GetConnections(string userId) =>
+        _connections.Where(entry => entry.Value.UserId == userId).Select(entry => entry.Key);
+
+    public void AbortConnections(string userId)
+    {
+        foreach (var connection in _connections.Values.Where(connection => connection.UserId == userId))
+            connection.Abort();
+    }
 }

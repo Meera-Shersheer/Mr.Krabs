@@ -27,6 +27,7 @@ import { WorkspaceContext } from "./WorkspaceContext";
 const EMPTY_WORKSPACES: Workspace[] = [];
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
+	const isAdmin = user?.roles.includes("Admin") ?? false;
 	const location = useLocation();
 	const navigate = useNavigate();
 
@@ -67,22 +68,22 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	}, [storedLastWorkspace, user]);
 
 	const refresh = useCallback(async () => {
-		if (!user) return;
-
-		await Promise.resolve();
-
-		setIsLoading(true);
-		setError(null);
-
-		try {
-			const data = await workspaceService.getAll();
-			setWorkspaces(data);
-		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
-		} finally {
-			setIsLoading(false);
-		}
-	}, [user]);
+	    if (!user || isAdmin) return;
+	
+	    await Promise.resolve();
+	
+	    setIsLoading(true);
+	    setError(null);
+	
+	    try {
+	        const data = await workspaceService.getAll();
+	        setWorkspaces(data);
+	    } catch (e) {
+	        setError(getFriendlyErrorMessage(e));
+	    } finally {
+	        setIsLoading(false);
+	    }
+	}, [user, isAdmin]);
 
 	// Load on login. Logout is handled through derived values below.
 	useEffect(() => {
@@ -100,14 +101,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	        });
 	    }
 	
-	    if (!user) return;
+	    if (!user || isAdmin) {
+    		return;
+		}
 	
 	    const initialRefresh = window.setTimeout(() => {
 	        void refresh();
 	    }, 0);
 	
 	    return () => window.clearTimeout(initialRefresh);
-	}, [user, refresh]);
+	}, [user, isAdmin, refresh]);
 
 	const workspacePath = location.pathname.match(/^\/workspaces\/([^/]+)/);
 	const hasWorkspacePath = workspacePath !== null;
@@ -126,9 +129,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 			: null;
 	
 	// Never expose workspace data to a logged-out user.
-	const visibleWorkspaces = user ? workspaces : EMPTY_WORKSPACES;
-	const visibleIsLoading = user ? isLoading : false;
-	const visibleError = user ? error : null;
+	const visibleWorkspaces = user && !isAdmin ? workspaces : EMPTY_WORKSPACES;
+	const visibleIsLoading = user && !isAdmin ? isLoading : false;
+	const visibleError = user && !isAdmin ? error : null;
 
 	const personalWorkspace =
 		visibleWorkspaces.find((item) => item.type === "Personal") ?? null;
@@ -165,7 +168,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		: validLastWorkspaceId;
 
 	useHubGroup(workspace?.id ?? null, refresh);
-	useRealtimeRefresh(WORKSPACE_LIST_EVENTS, refresh);
+	useRealtimeRefresh(WORKSPACE_LIST_EVENTS, refresh, {
+    enabled: !isAdmin,
+});
 
 	// Remove an invalid saved workspace from persistent storage.
 	// The effective value is already derived as null above.

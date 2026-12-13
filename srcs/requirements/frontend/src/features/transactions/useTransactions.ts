@@ -86,9 +86,53 @@ export function useTransactions(
 		pageSize,
 	]);
 
-	useEffect(() => {
-		void refresh();
-	}, [refresh]);
+useEffect(() => {
+    if (workspaceId == null) {
+        return;
+    }
+
+    let cancelled = false;
+
+    const load = async () => {
+        try {
+            const data = await transactionService.search(workspaceId, {
+                q,
+                startDate,
+                endDate,
+                categoryId,
+                type,
+                minAmount,
+                maxAmount,
+                sort,
+                direction,
+                page,
+                pageSize,
+            });
+
+            if (!cancelled) {
+                setResult(data);
+                setError(null);
+            }
+        } catch (e) {
+            if (!cancelled) {
+                setError(getFriendlyErrorMessage(e));
+            }
+        } finally {
+            if (!cancelled) {
+                setIsLoading(false);
+            }
+        }
+    };
+
+    void load();
+
+    return () => {
+        cancelled = true;
+    };
+}, [
+    workspaceId, q, startDate, endDate, categoryId,
+    type, minAmount, maxAmount, sort, direction, page, pageSize,
+]);
 
     // try {
     //   const data = await transactionService.getAll();

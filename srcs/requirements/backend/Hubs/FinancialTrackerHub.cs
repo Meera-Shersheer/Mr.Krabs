@@ -28,9 +28,20 @@ public class FinancialTrackerHub : Hub
     public override async Task OnConnectedAsync()
     {
         var userId = Context.UserIdentifier;
-        if (userId is not null)
-            _tracker.AddConnection(userId, Context.ConnectionId);        
-        // This calls the parent class's implementation
+        if (userId is null)
+        {
+            Context.Abort();
+            return;
+        }
+
+        _tracker.AddConnection(userId, Context.ConnectionId, Context.Abort);
+        // Register first so a concurrent suspension can find and abort this connection.
+        if (!await AccountSessions.IsCurrentAsync(Context.User, _context, Context.ConnectionAborted))
+        {
+            Context.Abort();
+            return;
+        }
+
         await base.OnConnectedAsync();
     }
 

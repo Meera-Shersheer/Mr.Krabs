@@ -1,8 +1,8 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { useAuth } from "./features/auth/useAuth";
 import { AppLayout } from "./components/layout/AppLayout";
 import { Alert } from "./components/ui/Primitives";
 import { AppShellSkeleton, AuthSkeleton, PageSkeleton } from "./components/ui/Skeletons";
-import { useAuth } from "./features/auth/useAuth";
 import { Header } from "./features/auth/Header";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SignUpPage } from "./features/auth/SignUpPage";
@@ -26,6 +26,13 @@ import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
 import { PrivacyPolicyPage } from "./features/legal/PrivacyPolicyPage";
 import { TermsPage } from "./features/legal/TermsPage";
 import { GdprPage } from "./features/gdpr/GdprPage";
+import { AdminRoute } from "./features/admin/AdminRoute";
+import { AdminLayout } from "./features/admin/AdminLayout";
+import { AdminDashboardPage } from "./features/admin/dashboard/AdminDashboardPage";
+import { AdminUsersPage } from "./features/admin/users/AdminUsersPage";
+import { AdminWorkspacesPage } from "./features/admin/workspaces/AdminWorkspacesPage";
+import { AdminAnnouncementsPage } from "./features/admin/announcements/AdminAnnouncementsPage";
+
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -34,7 +41,13 @@ function GuestRoute() {
     return <AuthSkeleton />;
   }
 
-  return user ? <Navigate to="/transactions" replace /> : <Outlet />;
+  if (!user) {
+    return <Outlet />;
+  }
+
+  return user.roles.includes("Admin")
+    ? <Navigate to="/admin" replace />
+    : <Navigate to="/transactions" replace />;
 }
 
 function ProtectedRoute() {
@@ -63,6 +76,9 @@ function EnrollmentRoute() {
 export default App;
 
 function App() {
+
+    const { user } = useAuth();
+
     const {
         activeWorkspaceId,
         personalWorkspace,
@@ -86,6 +102,12 @@ function App() {
                 </Alert>
             );
         }
+        <div>
+            <Header />
+            <WorkspaceSwitcher />
+            <NotificationBell />
+        </div>
+
 
         const targetWorkspaceId = activeWorkspaceId ?? personalWorkspace?.id;
 
@@ -110,6 +132,18 @@ function App() {
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/terms" element={<TermsPage />} />
 
+                    <Route element={<AdminRoute />}>
+        	<Route path="/admin" element={<AdminLayout />}>
+        		<Route index element={<AdminDashboardPage />} />
+        	    <Route path="users" element={<AdminUsersPage />} />
+                <Route path="workspaces" element={<AdminWorkspacesPage />}/>
+        		<Route path="broadcasts" element={<AdminAnnouncementsPage/>}/>
+        	</Route>
+
+
+
+            {/* <AdminAnnouncementsPage /> */}
+        </Route>
 			{/* Guest routes - no application header or navigation */}
 			<Route element={<GuestRoute />}>
 			    <Route path="/login" element={<LoginPage />} />
@@ -133,10 +167,10 @@ function App() {
                         />
                     }
                 >
-                    <Route path="/workspaces" element={activeWorkspaceRedirect()} />
+                    <Route path="/gdpr" element={<GdprPage />} />
+                    <Route path="/" element={user?.roles.includes("Admin") ? <Navigate to="/admin" replace /> : activeWorkspaceRedirect() }/>
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/invitations" element={<InvitationsPage />} />
-                    <Route path="/gdpr" element={<GdprPage />} />
                 </Route>
 
                 <Route
