@@ -121,6 +121,7 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser().AddRequirements(new ActiveAdminRequirement()));
 });
 builder.Services.AddScoped<IAuthorizationHandler, ActiveAdminAuthorizationHandler>();
+builder.Services.AddHealthChecks();
 
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<backend.Privacy.PersonalDataExportService>();
@@ -338,6 +339,7 @@ app.UseAuthorization();
 app.UseSwagger();
 app.UseSwaggerUI();
 google.UsePublicOrigin(app);
+app.MapHealthChecks("/health");
 app.MapControllers();
 
 // exposes your Hub at a URL that clients can connect to

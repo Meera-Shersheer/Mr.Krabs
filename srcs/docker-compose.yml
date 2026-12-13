@@ -1,16 +1,15 @@
 services: # containers
   frontend:
-    build: 
+    build:
       context: ./requirements/frontend
     image: frontend:transcendence
     pull_policy: build
     container_name: frontend
     depends_on:
-      - backend
-      # backend:
-      #   condition: service_healthy
+      backend:
+        condition: service_healthy
     ports:
-      - "443:443"
+      - "8000:443"
     networks:
       - transcendence
     restart: on-failure
@@ -20,7 +19,7 @@ services: # containers
 
 
   backend:
-    build: 
+    build:
       context: ./requirements/backend
     image: backend:transcendence
     pull_policy: build
@@ -30,17 +29,17 @@ services: # containers
         condition: service_healthy
     expose:
       - "8080"
-    env_file: 
+    env_file:
       - .env
     networks:
       - transcendence
     restart: on-failure
-    # healthcheck:
-    #   test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
-    #   interval: 10s
-    #   timeout: 3s
-    #   retries: 10
-    #   start_period: 10s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
     volumes:
       - dataprotection_keys:/root/.aspnet/DataProtection-Keys
@@ -53,7 +52,7 @@ services: # containers
       - mssql_database:/var/opt/mssql
     expose:
       - "1433"
-    env_file: 
+    env_file:
       - .env
     networks:
       - transcendence
@@ -70,7 +69,7 @@ services: # containers
       start_period: 10s
 
 # /var/lib/docker/volumes/mssql_database/_data
-volumes: 
+volumes:
   dataprotection_keys:
     name: dataprotection_keys
   mssql_database:
