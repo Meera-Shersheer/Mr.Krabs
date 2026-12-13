@@ -75,9 +75,11 @@ export function LoginPage() {
 
 return (
   <>
-    {error && <p style={{ color: "red" }}>{error}</p>}
     <form onSubmit={handleSubmit}>
       <h2>Log in</h2>
+      {error && ( <p role="alert" className="form-error">
+              {error}
+            </p> )}
 
       {!requiresTwoFactor && (
         <>

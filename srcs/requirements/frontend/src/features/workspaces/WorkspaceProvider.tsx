@@ -27,6 +27,7 @@ import { WorkspaceContext } from "./WorkspaceContext";
 const EMPTY_WORKSPACES: Workspace[] = [];
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
+	const isAdmin = user?.roles.includes("Admin") ?? false;
 	const location = useLocation();
 	const navigate = useNavigate();
 
@@ -100,14 +101,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	        });
 	    }
 	
-	    if (!user) return;
+	    if (!user || isAdmin) {
+    		setWorkspaces([]);
+    		setError(null);
+    		setIsLoading(false);
+    		return;
+		}
 	
 	    const initialRefresh = window.setTimeout(() => {
 	        void refresh();
 	    }, 0);
 	
 	    return () => window.clearTimeout(initialRefresh);
-	}, [user, refresh]);
+	}, [user, isAdmin, refresh]);
 
 	const workspacePath = location.pathname.match(/^\/workspaces\/([^/]+)/);
 	const hasWorkspacePath = workspacePath !== null;
@@ -165,7 +171,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		: validLastWorkspaceId;
 
 	useHubGroup(workspace?.id ?? null, refresh);
-	useRealtimeRefresh(WORKSPACE_LIST_EVENTS, refresh);
+	useRealtimeRefresh(WORKSPACE_LIST_EVENTS, refresh, {
+    enabled: !isAdmin,
+});
 
 	// Remove an invalid saved workspace from persistent storage.
 	// The effective value is already derived as null above.

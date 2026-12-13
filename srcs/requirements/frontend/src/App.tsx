@@ -21,6 +21,10 @@ import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage";
 import { GoogleCallbackPage } from "./features/auth/GoogleCallbackPage";
 import { TwoFactorSetupPage } from "./features/auth/TwoFactorSetupPage";
+import { AdminRoute } from "./features/admin/AdminRoute";
+import { AdminLayout } from "./features/admin/AdminLayout";
+import { AdminSectionPage } from "./features/admin/AdminSectionPage";
+import { AdminDashboardPage } from "./features/admin/dashboard/AdminDashboardPage";
 
 function GuestRoute() {
   const { user, isInitializing } = useAuth();
@@ -86,6 +90,38 @@ function App() {
 
     return (
         <Routes>
+                    <Route element={<AdminRoute />}>
+        	<Route path="/admin" element={<AdminLayout />}>
+        		<Route index element={<AdminDashboardPage />} />
+        		<Route
+        			path="users"
+        			element={
+        				<AdminSectionPage
+        					title="User management"
+        					description="Manage platform users and their permissions."
+        				/>
+        			}
+        		/>
+        		<Route
+        			path="workspaces"
+        			element={
+        				<AdminSectionPage
+        					title="Workspace management"
+        					description="Manage platform workspaces and ownership."
+        				/>
+        			}
+        		/>
+        		<Route
+        			path="broadcasts"
+        			element={
+        				<AdminSectionPage
+        					title="Announcements"
+        					description="Send platform-wide announcements."
+        				/>
+        			}
+        		/>
+        	</Route>
+        </Route>
 			{/* Guest routes - no application header or navigation */}
 			<Route element={<GuestRoute />}>
 			    <Route path="/login" element={<LoginPage />} />
