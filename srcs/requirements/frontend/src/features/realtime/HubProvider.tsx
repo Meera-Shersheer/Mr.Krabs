@@ -63,6 +63,8 @@ function toStatus(state: HubConnectionState): HubStatus {
 	}
 }
 
+const ignoreAdminDashboardChanged = () => undefined;
+
 export function HubProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
 	const connection = getConnection();
@@ -85,6 +87,9 @@ export function HubProvider({ children }: { children: ReactNode }) {
 				setGeneration((current) => current + 1);
 			}
 		});
+		if (user.roles.includes("Admin")) {
+			connection.on("AdminDashboardChanged", ignoreAdminDashboardChanged);
+		}
 		connection.onclose(() => {
 			if (!cancelled) setStatus("disconnected");
 		});
@@ -113,6 +118,9 @@ export function HubProvider({ children }: { children: ReactNode }) {
 
 		return () => {
 			cancelled = true;
+			if (user.roles.includes("Admin")) {
+				connection.off("AdminDashboardChanged", ignoreAdminDashboardChanged);
+			}
 			// Defer the stop one tick so StrictMode's immediate remount keeps the
 			// socket. A real logout/unmount still stops it.
 			stopTimer.current = window.setTimeout(() => {
