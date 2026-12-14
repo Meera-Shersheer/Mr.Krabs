@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import {
 	Alert,
@@ -65,11 +65,31 @@ function TransactionsPageContent({ workspace }: TransactionsPageContentProps) {
 
 	const { page, setPage, pageSize, changePageSize, resetPage } =
 		usePaginationState();
+	const pageRef = useRef(page);
+	const setCurrentPage = (nextPage: number) => {
+		pageRef.current = nextPage;
+		setPage(nextPage);
+	};
+	const changeCurrentPageSize = (nextPageSize: number) => {
+		pageRef.current = 1;
+		changePageSize(nextPageSize);
+	};
 
 	const [filters, setFilters] =
 		useState<TransactionSearchFilters>(DEFAULT_FILTERS);
+	const filtersRef = useRef(filters);
+	const [searchFormResetKey, setSearchFormResetKey] = useState(0);
 
-	const { transactions, result, isLoading, error, create, update, remove } =
+	const {
+		transactions,
+		result,
+		isLoading,
+		error,
+		refresh,
+		create,
+		update,
+		remove,
+	} =
 		useTransactions(workspaceId, filters, page, pageSize);
 
 	const { categories } = useCategories(workspaceId);
@@ -77,16 +97,32 @@ function TransactionsPageContent({ workspace }: TransactionsPageContentProps) {
 	const [editing, setEditing] = useState<Transaction | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
-	usePageClamp(result, page, setPage);
+	usePageClamp(result, page, setCurrentPage);
 
 	const handleApply = (next: TransactionSearchFilters) => {
+		filtersRef.current = next;
 		setFilters(next);
+		pageRef.current = 1;
 		resetPage();
 	};
 
-	const handleReset = () => {
+	const resetFilters = () => {
+		filtersRef.current = DEFAULT_FILTERS;
 		setFilters(DEFAULT_FILTERS);
+		pageRef.current = 1;
 		resetPage();
+		setSearchFormResetKey((key) => key + 1);
+	};
+
+	const handleCreate = async (dto: CreateTransactionDto) => {
+		await create(dto);
+		const filtersWereDefault = Object.keys(DEFAULT_FILTERS).every((key) => {
+			const filterKey = key as keyof TransactionSearchFilters;
+			return filtersRef.current[filterKey] === DEFAULT_FILTERS[filterKey];
+		});
+		const shouldRefresh = filtersWereDefault && pageRef.current === 1;
+		resetFilters();
+		if (shouldRefresh) await refresh();
 	};
 
 	const handleUpdate = async (dto: CreateTransactionDto) => {
@@ -147,16 +183,17 @@ function TransactionsPageContent({ workspace }: TransactionsPageContentProps) {
 						onCancel={() => setEditing(null)}
 					/>
 				) : (
-					<TransactionForm categories={categories} onSubmit={create} />
+					<TransactionForm categories={categories} onSubmit={handleCreate} />
 				)}
 			</Card>
 
 			<Card>
 				<TransactionSearchForm
+					key={searchFormResetKey}
 					categories={categories}
 					initialFilters={DEFAULT_FILTERS}
 					onApply={handleApply}
-					onReset={handleReset}
+					onReset={resetFilters}
 					busy={isLoading}
 				/>
 			</Card>
@@ -253,8 +290,8 @@ function TransactionsPageContent({ workspace }: TransactionsPageContentProps) {
 					pageSize={pageSize}
 					total={result.total}
 					totalPages={result.totalPages}
-					onPageChange={setPage}
-					onPageSizeChange={changePageSize}
+					onPageChange={setCurrentPage}
+					onPageSizeChange={changeCurrentPageSize}
 					disabled={isLoading}
 				/>
 			)}

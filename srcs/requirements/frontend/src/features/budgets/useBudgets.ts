@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
 import type { PaginatedResult } from "../../api/pagination";
@@ -49,6 +49,7 @@ export function useBudgets(
 	} = filters;
 
 	const [loadState, setLoadState] = useState<BudgetLoadState | null>(null);
+	const requestId = useRef(0);
 
 	const requestKey = JSON.stringify([
 		workspaceId,
@@ -112,6 +113,7 @@ export function useBudgets(
 	]);
 
 	const refresh = useCallback(async () => {
+		const currentRequestId = ++requestId.current;
 		if (workspaceId == null) {
 			setLoadState({
 				key: requestKey,
@@ -132,19 +134,23 @@ export function useBudgets(
 		try {
 			const result = await fetchBudgets();
 
-			setLoadState({
-				key: requestKey,
-				result,
-				isLoading: false,
-				error: null,
-			});
+			if (requestId.current === currentRequestId) {
+				setLoadState({
+					key: requestKey,
+					result,
+					isLoading: false,
+					error: null,
+				});
+			}
 		} catch (e) {
-			setLoadState((previous) => ({
-				key: requestKey,
-				result: previous?.key === requestKey ? previous.result : null,
-				isLoading: false,
-				error: getFriendlyErrorMessage(e),
-			}));
+			if (requestId.current === currentRequestId) {
+				setLoadState((previous) => ({
+					key: requestKey,
+					result: previous?.key === requestKey ? previous.result : null,
+					isLoading: false,
+					error: getFriendlyErrorMessage(e),
+				}));
+			}
 		}
 	}, [workspaceId, requestKey, fetchBudgets]);
 
@@ -152,10 +158,11 @@ export function useBudgets(
 		if (workspaceId == null) return;
 
 		let cancelled = false;
+		const currentRequestId = ++requestId.current;
 
 		fetchBudgets()
 			.then((result) => {
-				if (cancelled) return;
+				if (cancelled || requestId.current !== currentRequestId) return;
 
 				setLoadState({
 					key: requestKey,
@@ -165,7 +172,7 @@ export function useBudgets(
 				});
 			})
 			.catch((e: unknown) => {
-				if (cancelled) return;
+				if (cancelled || requestId.current !== currentRequestId) return;
 
 				setLoadState((previous) => ({
 					key: requestKey,
@@ -190,7 +197,7 @@ export function useBudgets(
 	const error = currentState?.error ?? null;
 
 	// Spending comes from transactions, and category names come from categories.
-	useRealtimeRefresh(
+	const pauseRealtimeRefresh = useRealtimeRefresh(
 		[...BUDGET_EVENTS, ...TRANSACTION_EVENTS, ...CATEGORY_EVENTS],
 		refresh,
 		{ enabled: workspaceId != null }
@@ -198,14 +205,14 @@ export function useBudgets(
 
 	const create = async (dto: CreateBudgetDto) => {
 		if (workspaceId == null) return;
-
+		const resumeRealtimeRefresh = pauseRealtimeRefresh();
 		try {
 			await budgetService.create(workspaceId, dto);
-			await refresh();
 		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) await refresh();
+			resumeRealtimeRefresh(false);
 			throw e;
 		}
+		resumeRealtimeRefresh(true);
 	};
 
 	const update = async (id: number, dto: UpdateBudgetDto) => {

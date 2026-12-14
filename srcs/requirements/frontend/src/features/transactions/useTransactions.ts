@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import type { PaginatedResult } from "../../api/pagination";
 import { CATEGORY_EVENTS, TRANSACTION_EVENTS } from "../realtime/hubEvents";
@@ -40,8 +40,10 @@ export function useTransactions(
 	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const requestId = useRef(0);
 
 	const refresh = useCallback(async () => {
+		const currentRequestId = ++requestId.current;
 		if (workspaceId == null) {
 			setResult(null);
 			setIsLoading(false);
@@ -51,8 +53,7 @@ export function useTransactions(
 		setIsLoading(true);
 		setError(null);
 		try {
-			setResult(
-				await transactionService.search(workspaceId, {
+			const data = await transactionService.search(workspaceId, {
 					q,
 					startDate,
 					endDate,
@@ -64,12 +65,14 @@ export function useTransactions(
 					direction,
 					page,
 					pageSize,
-				})
-			);
+				});
+			if (requestId.current === currentRequestId) setResult(data);
 		} catch (e) {
-			setError(getFriendlyErrorMessage(e));
+			if (requestId.current === currentRequestId) {
+				setError(getFriendlyErrorMessage(e));
+			}
 		} finally {
-			setIsLoading(false);
+			if (requestId.current === currentRequestId) setIsLoading(false);
 		}
 	}, [
 		workspaceId,
@@ -86,78 +89,82 @@ export function useTransactions(
 		pageSize,
 	]);
 
-useEffect(() => {
-    if (workspaceId == null) {
-        return;
-    }
+	useEffect(() => {
+		if (workspaceId == null) return;
 
-    let cancelled = false;
+		let cancelled = false;
+		const currentRequestId = ++requestId.current;
+		const load = async () => {
+			try {
+				const data = await transactionService.search(workspaceId, {
+					q,
+					startDate,
+					endDate,
+					categoryId,
+					type,
+					minAmount,
+					maxAmount,
+					sort,
+					direction,
+					page,
+					pageSize,
+				});
 
-    const load = async () => {
-        try {
-            const data = await transactionService.search(workspaceId, {
-                q,
-                startDate,
-                endDate,
-                categoryId,
-                type,
-                minAmount,
-                maxAmount,
-                sort,
-                direction,
-                page,
-                pageSize,
-            });
+				if (!cancelled && requestId.current === currentRequestId) {
+					setResult(data);
+					setError(null);
+				}
+			} catch (e) {
+				if (!cancelled && requestId.current === currentRequestId) {
+					setError(getFriendlyErrorMessage(e));
+				}
+			} finally {
+				if (!cancelled && requestId.current === currentRequestId) {
+					setIsLoading(false);
+				}
+			}
+		};
 
-            if (!cancelled) {
-                setResult(data);
-                setError(null);
-            }
-        } catch (e) {
-            if (!cancelled) {
-                setError(getFriendlyErrorMessage(e));
-            }
-        } finally {
-            if (!cancelled) {
-                setIsLoading(false);
-            }
-        }
-    };
+		void load();
 
-    void load();
-
-    return () => {
-        cancelled = true;
-    };
-}, [
-    workspaceId, q, startDate, endDate, categoryId,
-    type, minAmount, maxAmount, sort, direction, page, pageSize,
-]);
-
-    // try {
-    //   const data = await transactionService.getAll();
-    //   setTransactions(data);
-    // } catch (e) {
-    //   setError(e instanceof Error ? e.message : "Something went wrong");
-    // } finally {
-    //   setIsLoading(false);
-    // }
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		workspaceId,
+		q,
+		startDate,
+		endDate,
+		categoryId,
+		type,
+		minAmount,
+		maxAmount,
+		sort,
+		direction,
+		page,
+		pageSize,
+	]);
 
 
 	// Category changes also affect the category name shown on each transaction.
-	useRealtimeRefresh([...TRANSACTION_EVENTS, ...CATEGORY_EVENTS], refresh, {
-		enabled: workspaceId != null,
-	});
+	const pauseRealtimeRefresh = useRealtimeRefresh(
+		[...TRANSACTION_EVENTS, ...CATEGORY_EVENTS],
+		refresh,
+		{
+			enabled: workspaceId != null,
+		}
+	);
 
 	const create = async (dto: CreateTransactionDto) => {
 		if (workspaceId == null) return;
+		const resumeRealtimeRefresh = pauseRealtimeRefresh();
 		try {
 			await transactionService.create(workspaceId, dto);
-			await refresh();
 		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) await refresh();
+			resumeRealtimeRefresh(false);
 			throw e;
 		}
+		resumeRealtimeRefresh(true);
 	};
 
 	const update = async (id: number, dto: UpdateTransactionDto) => {

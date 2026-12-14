@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useHub } from "./useHub";
 import type { HubEvent } from "./hubEvents";
 
@@ -24,10 +24,50 @@ export function useRealtimeRefresh(
 	const { connection } = useHub();
 	const refreshRef = useRef(refresh);
 	const timerRef = useRef<number | null>(null);
+	const pausedRefreshCount = useRef(0);
+	const pendingRefresh = useRef(false);
+	const batchHadSuccess = useRef(false);
 
 	useEffect(() => {
 		refreshRef.current = refresh;
 	});
+
+	const scheduleRefresh = useCallback(() => {
+		if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+		timerRef.current = window.setTimeout(() => {
+			timerRef.current = null;
+			if (pausedRefreshCount.current > 0) {
+				pendingRefresh.current = true;
+				return;
+			}
+			void refreshRef.current();
+		}, delayMs);
+	}, [delayMs]);
+
+	const pauseRefresh = useCallback(() => {
+		pausedRefreshCount.current += 1;
+		if (timerRef.current !== null) {
+			window.clearTimeout(timerRef.current);
+			timerRef.current = null;
+			pendingRefresh.current = true;
+		}
+
+		let resumed = false;
+		return (succeeded: boolean) => {
+			if (resumed) return;
+			resumed = true;
+			if (succeeded) batchHadSuccess.current = true;
+			pausedRefreshCount.current -= 1;
+
+			if (pausedRefreshCount.current === 0) {
+				if (pendingRefresh.current && !batchHadSuccess.current) {
+					scheduleRefresh();
+				}
+				pendingRefresh.current = false;
+				batchHadSuccess.current = false;
+			}
+		};
+	}, [scheduleRefresh]);
 
 	const eventKey = events.join("|");
 
@@ -35,11 +75,11 @@ export function useRealtimeRefresh(
 		if (!enabled) return;
 
 		const listener = () => {
-			if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-			timerRef.current = window.setTimeout(() => {
-				timerRef.current = null;
-				void refreshRef.current();
-			}, delayMs);
+			if (pausedRefreshCount.current > 0) {
+				pendingRefresh.current = true;
+				return;
+			}
+			scheduleRefresh();
 		};
 
 		const names = eventKey.split("|") as HubEvent[];
@@ -52,5 +92,7 @@ export function useRealtimeRefresh(
 				timerRef.current = null;
 			}
 		};
-	}, [connection, delayMs, enabled, eventKey]);
+	}, [connection, enabled, eventKey, scheduleRefresh]);
+
+	return pauseRefresh;
 }

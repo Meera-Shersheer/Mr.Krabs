@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
 import type { PaginatedResult } from "../../api/pagination";
@@ -64,6 +64,7 @@ export function useSavingGoals(
 		error: string | null;
 		isLoading: boolean;
 	} | null>(null);
+	const requestId = useRef(0);
 
 	const fetchGoals = useCallback(() => {
 		if (workspaceId == null) {
@@ -108,10 +109,11 @@ export function useSavingGoals(
 		if (workspaceId == null) return;
 
 		let cancelled = false;
+		const currentRequestId = ++requestId.current;
 
 		fetchGoals()
 			.then((data) => {
-				if (!cancelled) {
+				if (!cancelled && requestId.current === currentRequestId) {
 					setLoadState({
 						key: requestKey,
 						result: data,
@@ -121,7 +123,7 @@ export function useSavingGoals(
 				}
 			})
 			.catch((e) => {
-				if (!cancelled) {
+				if (!cancelled && requestId.current === currentRequestId) {
 					setLoadState({
 						key: requestKey,
 						result: null,
@@ -137,6 +139,7 @@ export function useSavingGoals(
 	}, [fetchGoals, requestKey, workspaceId]);
 
 	const refresh = useCallback(async () => {
+		const currentRequestId = ++requestId.current;
 		if (workspaceId == null) {
 			setLoadState({
 				key: requestKey,
@@ -157,19 +160,23 @@ export function useSavingGoals(
 		try {
 			const data = await fetchGoals();
 
-			setLoadState({
-				key: requestKey,
-				result: data,
-				error: null,
-				isLoading: false,
-			});
+			if (requestId.current === currentRequestId) {
+				setLoadState({
+					key: requestKey,
+					result: data,
+					error: null,
+					isLoading: false,
+				});
+			}
 		} catch (e) {
-			setLoadState({
-				key: requestKey,
-				result: null,
-				error: getFriendlyErrorMessage(e),
-				isLoading: false,
-			});
+			if (requestId.current === currentRequestId) {
+				setLoadState({
+					key: requestKey,
+					result: null,
+					error: getFriendlyErrorMessage(e),
+					isLoading: false,
+				});
+			}
 		}
 	}, [workspaceId, requestKey, fetchGoals]);
 
@@ -182,7 +189,7 @@ export function useSavingGoals(
 		workspaceId != null && (!currentState || currentState.isLoading);
 
 	// Contributions change SavedAmount, which drives the calculated filters.
-	useRealtimeRefresh(
+	const pauseRealtimeRefresh = useRealtimeRefresh(
 		[...SAVING_GOAL_EVENTS, ...SAVING_GOAL_CONTRIBUTION_EVENTS],
 		refresh,
 		{ enabled: workspaceId != null }
@@ -190,14 +197,14 @@ export function useSavingGoals(
 
 	const create = async (dto: CreateSavingGoalDto) => {
 		if (workspaceId == null) return;
-
+		const resumeRealtimeRefresh = pauseRealtimeRefresh();
 		try {
 			await savingGoalService.create(workspaceId, dto);
-			await refresh();
 		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) await refresh();
+			resumeRealtimeRefresh(false);
 			throw e;
 		}
+		resumeRealtimeRefresh(true);
 	};
 
 	const update = async (id: number, dto: UpdateSavingGoalDto) => {

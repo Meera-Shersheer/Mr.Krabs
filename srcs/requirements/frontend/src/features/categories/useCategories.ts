@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import { DEFAULT_PAGE_SIZE } from "../../api/pagination";
 import type { PaginatedResult } from "../../api/pagination";
@@ -32,6 +32,7 @@ export function useCategories(
 	pageSize = DEFAULT_PAGE_SIZE
 ) {
 	const [loadState, setLoadState] = useState<CategoryLoadState | null>(null);
+	const requestId = useRef(0);
 
 	const isSearch = filters != null;
 	const q = filters?.q ?? "";
@@ -87,6 +88,7 @@ export function useCategories(
 	]);
 
 	const refresh = useCallback(async () => {
+		const currentRequestId = ++requestId.current;
 		if (workspaceId == null) {
 			setLoadState({
 				key: requestKey,
@@ -110,21 +112,25 @@ export function useCategories(
 		try {
 			const data = await fetchCategories();
 
-			setLoadState({
-				key: requestKey,
-				...data,
-				isLoading: false,
-				error: null,
-			});
+			if (requestId.current === currentRequestId) {
+				setLoadState({
+					key: requestKey,
+					...data,
+					isLoading: false,
+					error: null,
+				});
+			}
 		} catch (e) {
-			setLoadState((previous) => ({
-				key: requestKey,
-				categories:
-					previous?.key === requestKey ? previous.categories : [],
-				result: previous?.key === requestKey ? previous.result : null,
-				isLoading: false,
-				error: getFriendlyErrorMessage(e),
-			}));
+			if (requestId.current === currentRequestId) {
+				setLoadState((previous) => ({
+					key: requestKey,
+					categories:
+						previous?.key === requestKey ? previous.categories : [],
+					result: previous?.key === requestKey ? previous.result : null,
+					isLoading: false,
+					error: getFriendlyErrorMessage(e),
+				}));
+			}
 		}
 	}, [workspaceId, requestKey, fetchCategories]);
 
@@ -132,10 +138,11 @@ export function useCategories(
 		if (workspaceId == null) return;
 
 		let cancelled = false;
+		const currentRequestId = ++requestId.current;
 
 		fetchCategories()
 			.then((data) => {
-				if (cancelled) return;
+				if (cancelled || requestId.current !== currentRequestId) return;
 
 				setLoadState({
 					key: requestKey,
@@ -145,7 +152,7 @@ export function useCategories(
 				});
 			})
 			.catch((e: unknown) => {
-				if (cancelled) return;
+				if (cancelled || requestId.current !== currentRequestId) return;
 
 				setLoadState((previous) => ({
 					key: requestKey,
@@ -180,20 +187,20 @@ export function useCategories(
 		? [...CATEGORY_EVENTS, ...TRANSACTION_EVENTS, ...BUDGET_EVENTS]
 		: CATEGORY_EVENTS;
 
-	useRealtimeRefresh(events, refresh, {
+	const pauseRealtimeRefresh = useRealtimeRefresh(events, refresh, {
 		enabled: workspaceId != null,
 	});
 
 	const create = async (dto: CreateCategoryDto) => {
 		if (workspaceId == null) return;
-
+		const resumeRealtimeRefresh = pauseRealtimeRefresh();
 		try {
 			await categoryService.create(workspaceId, dto);
-			await refresh();
 		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) await refresh();
+			resumeRealtimeRefresh(false);
 			throw e;
 		}
+		resumeRealtimeRefresh(true);
 	};
 
 	const update = async (id: number, dto: UpdateCategoryDto) => {

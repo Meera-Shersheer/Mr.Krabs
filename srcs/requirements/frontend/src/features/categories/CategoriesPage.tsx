@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import {
 	Alert,
@@ -53,25 +53,61 @@ function CategoriesPageContent({ workspace }: CategoriesPageContentProps) {
 
 	const { page, setPage, pageSize, changePageSize, resetPage } =
 		usePaginationState();
+	const pageRef = useRef(page);
+	const setCurrentPage = (nextPage: number) => {
+		pageRef.current = nextPage;
+		setPage(nextPage);
+	};
+	const changeCurrentPageSize = (nextPageSize: number) => {
+		pageRef.current = 1;
+		changePageSize(nextPageSize);
+	};
 
 	const [filters, setFilters] = useState<CategorySearchFilters>(DEFAULT_FILTERS);
+	const filtersRef = useRef(filters);
+	const [searchFormResetKey, setSearchFormResetKey] = useState(0);
 
-	const { categories, result, isLoading, error, create, update, remove } =
+	const {
+		categories,
+		result,
+		isLoading,
+		error,
+		refresh,
+		create,
+		update,
+		remove,
+	} =
 		useCategories(workspaceId, filters, page, pageSize);
 
 	const [editing, setEditing] = useState<Category | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
-	usePageClamp(result, page, setPage);
+	usePageClamp(result, page, setCurrentPage);
 
 	const handleApply = (next: CategorySearchFilters) => {
+		filtersRef.current = next;
 		setFilters(next);
+		pageRef.current = 1;
 		resetPage();
 	};
 
-	const handleReset = () => {
+	const resetFilters = () => {
+		filtersRef.current = DEFAULT_FILTERS;
 		setFilters(DEFAULT_FILTERS);
+		pageRef.current = 1;
 		resetPage();
+		setSearchFormResetKey((key) => key + 1);
+	};
+
+	const handleCreate = async (dto: CreateCategoryDto) => {
+		await create(dto);
+		const filtersWereDefault = Object.keys(DEFAULT_FILTERS).every((key) => {
+			const filterKey = key as keyof CategorySearchFilters;
+			return filtersRef.current[filterKey] === DEFAULT_FILTERS[filterKey];
+		});
+		const shouldRefresh = filtersWereDefault && pageRef.current === 1;
+		resetFilters();
+		if (shouldRefresh) await refresh();
 	};
 
 	const handleUpdate = async (dto: CreateCategoryDto) => {
@@ -131,15 +167,16 @@ function CategoriesPageContent({ workspace }: CategoriesPageContentProps) {
 						onCancel={() => setEditing(null)}
 					/>
 				) : (
-					<CategoryForm onSubmit={create} />
+					<CategoryForm onSubmit={handleCreate} />
 				)}
 			</Card>
 
 			<Card>
 				<CategorySearchForm
+					key={searchFormResetKey}
 					initialFilters={DEFAULT_FILTERS}
 					onApply={handleApply}
-					onReset={handleReset}
+					onReset={resetFilters}
 					busy={isLoading}
 				/>
 			</Card>
@@ -221,8 +258,8 @@ function CategoriesPageContent({ workspace }: CategoriesPageContentProps) {
 					pageSize={pageSize}
 					total={result.total}
 					totalPages={result.totalPages}
-					onPageChange={setPage}
-					onPageSizeChange={changePageSize}
+					onPageChange={setCurrentPage}
+					onPageSizeChange={changeCurrentPageSize}
 					disabled={isLoading}
 				/>
 			)}

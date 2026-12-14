@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getFriendlyErrorMessage } from "../../api/http";
 import {
 	Alert,
@@ -63,10 +63,21 @@ function BudgetsPageContent({ workspace }: BudgetsPageContentProps) {
 
 	const { page, setPage, pageSize, changePageSize, resetPage } =
 		usePaginationState();
+	const pageRef = useRef(page);
+	const setCurrentPage = (nextPage: number) => {
+		pageRef.current = nextPage;
+		setPage(nextPage);
+	};
+	const changeCurrentPageSize = (nextPageSize: number) => {
+		pageRef.current = 1;
+		changePageSize(nextPageSize);
+	};
 
 	const [filters, setFilters] = useState<BudgetSearchFilters>(DEFAULT_FILTERS);
+	const filtersRef = useRef(filters);
+	const [searchFormResetKey, setSearchFormResetKey] = useState(0);
 
-	const { budgets, result, isLoading, error, create, update, remove } =
+	const { budgets, result, isLoading, error, refresh, create, update, remove } =
 		useBudgets(workspaceId, filters, page, pageSize);
 
 	const { categories } = useCategories(workspaceId);
@@ -74,16 +85,32 @@ function BudgetsPageContent({ workspace }: BudgetsPageContentProps) {
 	const [editing, setEditing] = useState<Budget | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
-	usePageClamp(result, page, setPage);
+	usePageClamp(result, page, setCurrentPage);
 
 	const handleApply = (next: BudgetSearchFilters) => {
+		filtersRef.current = next;
 		setFilters(next);
+		pageRef.current = 1;
 		resetPage();
 	};
 
-	const handleReset = () => {
+	const resetFilters = () => {
+		filtersRef.current = DEFAULT_FILTERS;
 		setFilters(DEFAULT_FILTERS);
+		pageRef.current = 1;
 		resetPage();
+		setSearchFormResetKey((key) => key + 1);
+	};
+
+	const handleCreate = async (dto: CreateBudgetDto) => {
+		await create(dto);
+		const filtersWereDefault = Object.keys(DEFAULT_FILTERS).every((key) => {
+			const filterKey = key as keyof BudgetSearchFilters;
+			return filtersRef.current[filterKey] === DEFAULT_FILTERS[filterKey];
+		});
+		const shouldRefresh = filtersWereDefault && pageRef.current === 1;
+		resetFilters();
+		if (shouldRefresh) await refresh();
 	};
 
 	const handleUpdate = async (dto: CreateBudgetDto) => {
@@ -142,16 +169,17 @@ function BudgetsPageContent({ workspace }: BudgetsPageContentProps) {
 						onCancel={() => setEditing(null)}
 					/>
 				) : (
-					<BudgetForm categories={categories} onSubmit={create} />
+					<BudgetForm categories={categories} onSubmit={handleCreate} />
 				)}
 			</Card>
 
 			<Card>
 				<BudgetSearchForm
+					key={searchFormResetKey}
 					categories={categories}
 					initialFilters={DEFAULT_FILTERS}
 					onApply={handleApply}
-					onReset={handleReset}
+					onReset={resetFilters}
 					busy={isLoading}
 				/>
 			</Card>
@@ -260,8 +288,8 @@ function BudgetsPageContent({ workspace }: BudgetsPageContentProps) {
 					pageSize={pageSize}
 					total={result.total}
 					totalPages={result.totalPages}
-					onPageChange={setPage}
-					onPageSizeChange={changePageSize}
+					onPageChange={setCurrentPage}
+					onPageSizeChange={changeCurrentPageSize}
 					disabled={isLoading}
 				/>
 			)}
