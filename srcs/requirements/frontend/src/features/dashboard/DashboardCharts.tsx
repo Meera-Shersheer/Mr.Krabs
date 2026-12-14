@@ -62,7 +62,7 @@ export function IncomeExpenseChart({
 }: IncomeExpenseChartProps) {
 	if (periods.length === 0) {
 		return (
-			<p data-pdf-section className="rounded-xl bg-sand-50 p-4 text-sm">
+			<p className="rounded-xl bg-sand-50 p-4 text-sm">
 				No income or expenses in this period.
 			</p>
 		);
@@ -75,7 +75,7 @@ export function IncomeExpenseChart({
 	}));
 
 	return (
-		<figure data-pdf-section>
+		<figure>
 			<figcaption className="mb-4 font-display text-base font-semibold text-ink-800">
 				Income vs expenses by {granularity}
 			</figcaption>
@@ -127,14 +127,14 @@ export function ExpensesByCategoryChart({
 }: ExpensesByCategoryChartProps) {
 	if (categories.length === 0) {
 		return (
-			<p data-pdf-section className="rounded-xl bg-sand-50 p-4 text-sm">
+			<p className="rounded-xl bg-sand-50 p-4 text-sm">
 				No expenses by category in this period.
 			</p>
 		);
 	}
 
 	return (
-		<figure data-pdf-section>
+		<figure>
 			<figcaption className="mb-4 font-display text-base font-semibold text-ink-800">
 				Expenses by category
 			</figcaption>
@@ -179,7 +179,7 @@ interface RunningBalanceChartProps {
 export function RunningBalanceChart({ points }: RunningBalanceChartProps) {
 	if (points.length === 0) {
 		return (
-			<p data-pdf-section className="rounded-xl bg-sand-50 p-4 text-sm">
+			<p className="rounded-xl bg-sand-50 p-4 text-sm">
 				No running balance data in this period.
 			</p>
 		);
@@ -191,7 +191,7 @@ export function RunningBalanceChart({ points }: RunningBalanceChartProps) {
 	}));
 
 	return (
-		<figure data-pdf-section>
+		<figure>
 			<figcaption className="mb-4 font-display text-base font-semibold text-ink-800">
 				Running balance
 			</figcaption>

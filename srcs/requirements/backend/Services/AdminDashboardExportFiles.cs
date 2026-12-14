@@ -5,33 +5,13 @@ using backend.Dtos;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using static backend.Services.DashboardPdfStyle;
 
 namespace backend.Services;
 
 internal static class AdminDashboardExportFiles
 {
     private const string Title = "Admin Dashboard Report";
-    private const string Brand = "MR. KRABS";
-
-    private const string Navy = "#172554";
-    private const string NavyLight = "#1E3A5F";
-    private const string Gold = "#D6A84B";
-    private const string Background = "#F4F6FA";
-    private const string TextColor = "#243047";
-    private const string Muted = "#64748B";
-    private const string BorderColor = "#E2E8F0";
-
-    private static readonly string[] ChartColors =
-    [
-        "#D6A84B",
-        "#2563EB",
-        "#0F766E",
-        "#9333EA",
-        "#EA580C",
-        "#0891B2",
-        "#64748B",
-        "#DB2777"
-    ];
 
     internal static byte[] WriteCsv(
         AdminDashboardSummaryDto summary,
@@ -66,29 +46,7 @@ internal static class AdminDashboardExportFiles
     {
         QuestPDF.Settings.License ??= LicenseType.Community;
 
-        var generatedAt = DateTimeOffset.UtcNow;
-        var timeZoneLabel = "UTC";
-
-        if (!string.IsNullOrWhiteSpace(timeZoneId))
-{
-        try
-        {
-            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            generatedAt = TimeZoneInfo.ConvertTime(generatedAt, timeZone);
-            timeZoneLabel = timeZone.Id;
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            // Keep UTC as the fallback.
-        }
-        catch (InvalidTimeZoneException)
-        {
-            // Keep UTC as the fallback.
-        }
-
-}
-
-
+        var (generatedAt, timeZoneLabel) = ResolveGeneratedAt(timeZoneId);
 
         var sections = BuildSections(summary, spending, workspaces).ToList();
 
@@ -105,7 +63,7 @@ internal static class AdminDashboardExportFiles
                     .FontColor(TextColor));
 
             page.Header().Element(container =>
-                ComposeHeader(container, generatedAt, timeZoneLabel));
+                DashboardPdfStyle.ComposeHeader(container, Title, generatedAt, timeZoneLabel));
 
             page.Content().PaddingVertical(16).Column(column =>
             {
@@ -120,80 +78,15 @@ internal static class AdminDashboardExportFiles
                 foreach (var section in sections)
                 {
                     column.Item().Element(container =>
-                        ComposeSection(container, section));
+                        DashboardPdfStyle.ComposeSection(
+                            container, section.Title, section.Headings, section.Rows));
                 }
             });
 
-            page.Footer().PaddingTop(8)
-                .BorderTop(1).BorderColor(BorderColor)
-                .Row(row =>
-                {
-                    row.RelativeItem().AlignMiddle()
-                        .Text(text =>
-                        {
-                            text.Span(Brand).Bold().FontColor(Navy);
-                            text.Span("  |  Confidential administrative report")
-                                .FontColor(Muted);
-                        });
-
-                    row.AutoItem().AlignMiddle()
-                        .Text(text =>
-                        {
-                            text.Span("Generated ")
-                                .FontColor(Muted);
-                            text.Span($"{generatedAt:dd MMM yyyy, HH:mm} {timeZoneLabel}")
-                                .FontColor(Muted);
-
-                            text.Span("     Page ")
-                                .FontColor(Muted);
-                            text.CurrentPageNumber();
-                            text.Span(" of ").FontColor(Muted);
-                            text.TotalPages();
-                        });
-                });
+            page.Footer().Element(container =>
+                DashboardPdfStyle.ComposeFooter(
+                    container, generatedAt, timeZoneLabel, "Confidential administrative report"));
         })).GeneratePdf();
-    }
-
-    private static void ComposeHeader(
-    IContainer container,
-    DateTimeOffset generatedAt,
-    string timeZoneLabel)
-    {
-        container.Column(column =>
-        {
-            column.Item().Background(Navy).PaddingHorizontal(20)
-                .PaddingVertical(14).Row(row =>
-                {
-                    row.RelativeItem().Column(brand =>
-                    {
-                        brand.Item().Text(Brand)
-                            .FontSize(19)
-                            .Bold()
-                            .FontColor(Gold);
-
-                        brand.Item().Text("FINANCIAL MANAGEMENT PLATFORM")
-                            .FontSize(7)
-                            .SemiBold()
-                            .FontColor(Colors.White);
-                    });
-
-                    row.AutoItem().AlignMiddle().Column(report =>
-                    {
-                        report.Item().AlignRight()
-                            .Text(Title)
-                            .FontSize(13)
-                            .SemiBold()
-                            .FontColor(Colors.White);
-
-                        report.Item().AlignRight()
-                            .Text($"Generated {generatedAt:dd MMM yyyy, HH:mm} {timeZoneLabel}")
-                            .FontSize(8)
-                            .FontColor("#CBD5E1");
-                    });
-                });
-
-            column.Item().Height(3).Background(Gold);
-        });
     }
 
     private static void ComposeSummaryCards(
@@ -219,33 +112,10 @@ internal static class AdminDashboardExportFiles
                 foreach (var metric in metrics)
                 {
                     row.RelativeItem().PaddingRight(8).Element(card =>
-                        ComposeMetricCard(card, metric.Item1, metric.Item2));
+                        DashboardPdfStyle.ComposeMetricCard(card, metric.Item1, metric.Item2));
                 }
             });
         });
-    }
-
-    private static void ComposeMetricCard(
-        IContainer container,
-        string label,
-        string value)
-    {
-        container.Background(Background)
-            .BorderLeft(3).BorderColor(Gold)
-            .PaddingHorizontal(12)
-            .PaddingVertical(10)
-            .Column(column =>
-            {
-                column.Item().Text(label)
-                    .FontSize(7)
-                    .SemiBold()
-                    .FontColor(Muted);
-
-                column.Item().PaddingTop(4).Text(value)
-                    .FontSize(16)
-                    .Bold()
-                    .FontColor(Navy);
-            });
     }
 
     private static void ComposeSpendingChart(
@@ -372,74 +242,6 @@ internal static class AdminDashboardExportFiles
 
         svg.Append("</svg>");
         return svg.ToString();
-    }
-
-    private static void ComposeSection(
-        IContainer container,
-        ReportSection section)
-    {
-        container.Column(column =>
-        {
-            column.Item().PaddingBottom(5).Row(row =>
-            {
-                row.ConstantItem(4).Height(16).Background(Gold);
-
-                row.RelativeItem().PaddingLeft(8)
-                    .Text(section.Title)
-                    .FontSize(12)
-                    .Bold()
-                    .FontColor(Navy);
-            });
-
-            column.Item().Table(table =>
-            {
-                table.ColumnsDefinition(columns =>
-                {
-                    foreach (var heading in section.Headings)
-                    {
-                        columns.RelativeColumn(
-                            Math.Clamp(heading.Length, 8, 20));
-                    }
-                });
-
-                table.Header(header =>
-                {
-                    foreach (var heading in section.Headings)
-                    {
-                        header.Cell()
-                            .Background(NavyLight)
-                            .PaddingVertical(7)
-                            .PaddingHorizontal(6)
-                            .Text(heading)
-                            .FontSize(8)
-                            .Bold()
-                            .FontColor(Colors.White);
-                    }
-                });
-
-                var rowIndex = 0;
-
-                foreach (var values in section.Rows)
-                {
-                    var background = rowIndex++ % 2 == 0
-                        ? "#FFFFFF"
-                        : Background;
-
-                    foreach (var value in values)
-                    {
-                        table.Cell()
-                            .Background(background)
-                            .BorderBottom(0.5f)
-                            .BorderColor(BorderColor)
-                            .PaddingVertical(6)
-                            .PaddingHorizontal(6)
-                            .Text(value)
-                            .FontSize(8)
-                            .FontColor(TextColor);
-                    }
-                }
-            });
-        });
     }
 
     private static IEnumerable<ReportSection> BuildSections(

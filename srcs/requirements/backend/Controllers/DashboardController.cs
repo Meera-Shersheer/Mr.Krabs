@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using backend.Data;
@@ -51,8 +52,11 @@ public class DashboardController : ControllerBase
 
 	[HttpGet("report")]
 	[ProducesResponseType(typeof(DashboardReportDto), StatusCodes.Status200OK, "application/json")]
+	[ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv")]
+	[ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
 	public async Task<IActionResult> GetReport(int workspaceId, [FromQuery] DateOnly? startDate,
-		[FromQuery] DateOnly? endDate, [FromQuery] int? categoryId, [FromQuery] string format = "json")
+		[FromQuery] DateOnly? endDate, [FromQuery] int? categoryId,
+		[FromQuery] string format = "json", [FromQuery] string? timeZone = null)
 	{
 		var dateRangeError = SearchValidation.ValidateDateRange(startDate, endDate, required: true);
 		if (dateRangeError is not null)
@@ -62,8 +66,8 @@ public class DashboardController : ControllerBase
 		var end = endDate!.Value;
 		if (end.DayNumber - start.DayNumber > 3660)
 			return BadRequest("Provide an inclusive startDate and endDate in order, at most 3660 days apart.");
-		if (categoryId is <= 0 || format is not ("json" or "csv"))
-			return BadRequest("Provide a positive categoryId or omit it, and use format=json or csv.");
+		if (categoryId is <= 0 || format is not ("json" or "csv" or "pdf"))
+			return BadRequest("Provide a positive categoryId or omit it, and use format=json, csv, or pdf.");
 
 		await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 		var accessError = await CheckWorkspaceAccess(workspaceId);
@@ -133,6 +137,11 @@ public class DashboardController : ControllerBase
 		Response.Headers.CacheControl = "no-store";
 		if (format == "csv")
 			return File(DashboardReportFiles.WriteCsv(report, selectedCategoryName), "text/csv; charset=utf-8", "dashboard-report.csv");
+		if (format == "pdf")
+			return File(DashboardReportFiles.WritePdf(report, selectedCategoryName, timeZone),
+				"application/pdf",
+				$"dashboard-report-{start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}-" +
+				$"{end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.pdf");
 
 		return Ok(report);
 	}

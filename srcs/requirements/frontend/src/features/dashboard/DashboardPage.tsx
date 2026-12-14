@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ApiError, getFriendlyErrorMessage } from "../../api/http";
 import {
 	Alert,
@@ -43,7 +43,6 @@ export function DashboardPage() {
 	const [filterError, setFilterError] = useState<string | null>(null);
 	const [downloading, setDownloading] = useState<DashboardReportFormat | null>(null);
 	const [downloadError, setDownloadError] = useState<string | null>(null);
-	const reportElement = useRef<HTMLElement | null>(null);
 	const { report, isLoading, error } = useDashboard(workspaceId, filters);
 
 	if (!workspace) {
@@ -87,26 +86,16 @@ export function DashboardPage() {
 		setDownloading(format);
 		setDownloadError(null);
 		try {
-			if (format === "pdf") {
-				if (!reportElement.current) {
-					throw new Error("The dashboard report is not ready to export.");
-				}
-				const { downloadDashboardPdf } = await import("./dashboardPdf");
-				await downloadDashboardPdf(
-					reportElement.current,
-					`dashboard-report-${report?.startDate}-${report?.endDate}.pdf`
-				);
-				return;
-			}
-
-			const { blob, filename } = await dashboardService.downloadCsv(
-				workspace.id,
-				filters
-			);
+			const { blob, filename } =
+				format === "pdf"
+					? await dashboardService.downloadPdf(workspace.id, filters)
+					: await dashboardService.downloadCsv(workspace.id, filters);
 			const url = URL.createObjectURL(blob);
 			const anchor = document.createElement("a");
 			anchor.href = url;
-			anchor.download = filename ?? "dashboard-report.csv";
+			anchor.download =
+				filename ??
+				`dashboard-report-${report?.startDate}-${report?.endDate}.${format}`;
 			document.body.appendChild(anchor);
 			anchor.click();
 			anchor.remove();
@@ -231,7 +220,7 @@ export function DashboardPage() {
 
 			{report && (
 				<>
-					<section ref={reportElement} className="space-y-5">
+					<section className="space-y-5">
 						<div className="flex flex-wrap items-end justify-between gap-2">
 							<div>
 								<h2 className="text-lg">Summary</h2>
