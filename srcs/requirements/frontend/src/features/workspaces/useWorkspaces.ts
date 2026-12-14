@@ -20,7 +20,7 @@ export function useWorkspaces() {
 	const create = async (dto: CreateWorkspaceDto) => {
 		const created = await workspaceService.create(dto);
 		addWorkspace(created);
-		selectWorkspace(created);
+		selectWorkspace(created, { keepCurrentPage: false });
 	};
 
 	const update = async (id: number, dto: UpdateWorkspaceDto) => {

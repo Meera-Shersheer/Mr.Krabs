@@ -22,6 +22,7 @@ import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
 import { workspaceService } from "./workspaceService";
 import type { Workspace } from "./types";
 import { WorkspaceContext } from "./WorkspaceContext";
+import { buildWorkspacePath } from "./workspacePath";
 
 
 const EMPTY_WORKSPACES: Workspace[] = [];
@@ -41,10 +42,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	}));
 
 	const previousUserId = useRef(user?.id ?? null);
-
-	const selectWorkspace = useCallback((next: Workspace) => {
-		navigate(`/workspaces/${next.id}/dashboard`);
-	}, [navigate]);
 
 	const addWorkspace = useCallback((next: Workspace) => {
 		setWorkspaces((current) => [
@@ -166,6 +163,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const lastWorkspaceId = routeWorkspaceIsValid
 		? routeWorkspaceId
 		: validLastWorkspaceId;
+
+	const selectWorkspace = useCallback((
+		next: Workspace,
+		{ keepCurrentPage = true }: { keepCurrentPage?: boolean } = {}
+	) => {
+		if (next.id === activeWorkspaceId) return;
+
+		if (!keepCurrentPage) {
+			navigate(`/workspaces/${next.id}/dashboard`);
+			return;
+		}
+
+		const path = buildWorkspacePath(next.id, location.pathname);
+		if (path) {
+			navigate(path);
+			return;
+		}
+
+		if (!user) return;
+		writeLastWorkspaceId(user.id, next.id);
+		setStoredLastWorkspace({ userId: user.id, id: next.id });
+	}, [activeWorkspaceId, location.pathname, navigate, user]);
 
 	useHubGroup(workspace?.id ?? null, refresh);
 	useRealtimeRefresh(WORKSPACE_LIST_EVENTS, refresh, {

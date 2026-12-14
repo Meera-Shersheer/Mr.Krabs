@@ -9,7 +9,10 @@ export interface WorkspaceContextValue {
     workspaces: Workspace[];
     isLoading: boolean;
     error: string | null;
-    selectWorkspace: (workspace: Workspace) => void;
+    selectWorkspace: (
+        workspace: Workspace,
+        options?: { keepCurrentPage?: boolean },
+    ) => void;
     addWorkspace: (workspace: Workspace) => void;
     clearLastWorkspace: (workspaceId?: number) => void;
     refresh: () => Promise<void>;
