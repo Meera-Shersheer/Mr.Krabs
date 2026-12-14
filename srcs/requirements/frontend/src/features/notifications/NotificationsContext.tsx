@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useAuth } from "../auth/useAuth";
+import { usePaginationState } from "../../lib/usePagination";
+import { NOTIFICATION_EVENTS } from "../realtime/hubEvents";
+import { useRealtimeRefresh } from "../realtime/useRealtimeRefresh";
+import { notificationService } from "./notificationService";
+import type { Notification, NotificationPage } from "./types";
+import { NotificationsContext } from "./NotificationsContext";
+
+function toErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : "Something went wrong";
+}
+
+/**
+ * Global notification state, shared by the header bell and the notifications
+ * page so the unread badge never drifts from the list.
+ *
+ * Notifications belong to the authenticated user, not to a workspace, so this
+ * provider does not depend on WorkspaceContext.
+ */
+export function NotificationsProvider({ children }: { children: ReactNode }) {
+	const { user } = useAuth();
+	const [notifications, setNotifications] = useState<Notification[]>([]);
+	const [bellNotifications, setBellNotifications] = useState<Notification[]>([]);
+	const [result, setResult] = useState<NotificationPage | null>(null);
+	const [unreadCount, setUnreadCount] = useState(0);
+	const [isLoading, setIsLoading] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const { page, setPage, pageSize, changePageSize } = usePaginationState();
+
+	// Used to drop responses that belong to a previous login session.
+	const userRef = useRef(user);
+	useEffect(() => {
+		userRef.current = user;
+	}, [user]);
+
+	const refresh = useCallback(async () => {
+		const requestedFor = userRef.current;
+		if (!requestedFor) 
+			return;
+		await Promise.resolve();
+
+    	if (userRef.current !== requestedFor) return;
+
+		setIsLoading(true);
+		setError(null);
+		try {
+			const [data, bellData] = await Promise.all([
+				notificationService.getAll(page, pageSize),
+				notificationService.getAll(1, 5),
+			]);
+			if (userRef.current === requestedFor) {
+				const pageData = Array.isArray(data)
+					? {
+							page,
+							pageSize,
+							total: data.length,
+							totalPages: Math.ceil(data.length / pageSize),
+							unreadCount: data.filter((notification) => !notification.isRead).length,
+							items: data,
+						}
+					: data;
+				const bellItems = Array.isArray(bellData) ? bellData.slice(0, 5) : bellData.items;
+
+				setNotifications(Array.isArray(pageData.items) ? pageData.items : []);
+				setBellNotifications(Array.isArray(bellItems) ? bellItems : []);
+				setResult(pageData);
+				setUnreadCount(pageData.unreadCount);
+			}
+		} catch (e) {
+			if (userRef.current === requestedFor) {
+				setError(toErrorMessage(e));
+			}
+		} finally {
+			if (userRef.current === requestedFor) {
+    			setIsLoading(false);
+			}
+		}
+	}, [page, pageSize]);
+
+	// SignalR events keep the shared notification state current.
+	useRealtimeRefresh(NOTIFICATION_EVENTS, refresh);
+
+	// Load once on login; later live updates arrive through SignalR.
+	useEffect(() => {
+		if (!user) return;
+
+		const initialRefresh = window.setTimeout(() => {
+			void refresh();
+		}, 0);
+
+		return () => window.clearTimeout(initialRefresh);
+	}, [user, refresh]);
+
+	// A successful update rotates RowVersion, so always re-fetch instead of
+	// mutating local state. A 409 (stale RowVersion) is resolved by the refresh.
+	const markRead = useCallback(
+		async (notification: Notification, isRead: boolean) => {
+			setError(null);
+			try {
+				await notificationService.setRead(notification.id, {
+					isRead,
+					rowVersion: notification.rowVersion,
+				});
+			} catch (e) {
+				setError(toErrorMessage(e));
+			} finally {
+				await refresh();
+			}
+		},
+		[refresh]
+	);
+
+	const remove = useCallback(
+		async (notification: Notification) => {
+			setError(null);
+			try {
+				await notificationService.remove(notification.id, notification.rowVersion);
+			} catch (e) {
+				setError(toErrorMessage(e));
+			} finally {
+				await refresh();
+			}
+		},
+		[refresh]
+	);
+
+	const markAllRead = useCallback(async () => {
+		setError(null);
+		try {
+			await notificationService.markAllRead();
+		} catch (e) {
+			setError(toErrorMessage(e));
+		} finally {
+			await refresh();
+		}
+	}, [refresh]);
+
+	const removeAll = useCallback(async () => {
+		setError(null);
+		try {
+			await notificationService.removeAll();
+		} catch (e) {
+			setError(toErrorMessage(e));
+		} finally {
+			await refresh();
+		}
+	}, [refresh]);
+
+	const visibleNotifications = user ? notifications : [];
+	const visibleBellNotifications = user ? bellNotifications : [];
+	const visibleResult = user ? result : null;
+	const visibleUnreadCount = user ? unreadCount : 0;
+	const visibleIsLoading = user ? isLoading : false;
+	const visibleError = user ? error : null;
+
+
+	return (
+		<NotificationsContext.Provider
+		value={{
+		    notifications: visibleNotifications,
+		    bellNotifications: visibleBellNotifications,
+		    result: visibleResult,
+		    page,
+		    setPage,
+		    pageSize,
+		    changePageSize,
+		    unreadCount: visibleUnreadCount,
+		    isLoading: visibleIsLoading,
+		    error: visibleError,
+		    refresh,
+		    markRead,
+		    remove,
+		    markAllRead,
+		    removeAll,
+		}}
+		>
+			{children}
+		</NotificationsContext.Provider>
+	);
+}
