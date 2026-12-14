@@ -54,8 +54,13 @@ public class DashboardController : ControllerBase
 	public async Task<IActionResult> GetReport(int workspaceId, [FromQuery] DateOnly? startDate,
 		[FromQuery] DateOnly? endDate, [FromQuery] int? categoryId, [FromQuery] string format = "json")
 	{
-		if (startDate is not { } start || endDate is not { } end ||
-			end.DayNumber < start.DayNumber || end.DayNumber - start.DayNumber > 3660)
+		var dateRangeError = SearchValidation.ValidateDateRange(startDate, endDate, required: true);
+		if (dateRangeError is not null)
+			return BadRequest(dateRangeError);
+
+		var start = startDate!.Value;
+		var end = endDate!.Value;
+		if (end.DayNumber - start.DayNumber > 3660)
 			return BadRequest("Provide an inclusive startDate and endDate in order, at most 3660 days apart.");
 		if (categoryId is <= 0 || format is not ("json" or "csv"))
 			return BadRequest("Provide a positive categoryId or omit it, and use format=json or csv.");

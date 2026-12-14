@@ -48,11 +48,15 @@ export function validateKeyword(keyword: string): string | null {
 }
 
 export function validateDateRange(
-	startDate: string,
-	endDate: string
+	from: string,
+	to: string,
+	{ required = false }: { required?: boolean } = {}
 ): string | null {
-	if (startDate && endDate && startDate > endDate) {
-		return "Start date cannot be after end date.";
+	if (Boolean(from) !== Boolean(to) || (required && !from && !to)) {
+		return "Choose both a start and an end date.";
+	}
+	if (from && to && from > to) {
+		return "The start date must be on or before the end date.";
 	}
 	return null;
 }

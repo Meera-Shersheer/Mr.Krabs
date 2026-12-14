@@ -44,7 +44,7 @@ public class TransactionsController : ControllerBase
         [FromQuery] int page = 1, [FromQuery] int pageSize = 25)
     {
         var term = q?.Trim();
-        if (term?.Length > 100 || startDate > endDate || categoryId is <= 0 ||
+        if (term?.Length > 100 || categoryId is <= 0 ||
             (type is { } selectedType && !Enum.IsDefined(selectedType)) ||
             !SearchValidation.IsValidRange(minAmount, maxAmount) ||
             !SearchValidation.IsValidPage(page, pageSize) ||
@@ -60,6 +60,10 @@ public class TransactionsController : ControllerBase
             return NotFound();
         if (!await _context.WorkspaceMembers.AnyAsync(member => member.WorkspaceId == workspaceId && member.UserId == user.Id))
             return Forbid();
+
+        var dateRangeError = SearchValidation.ValidateDateRange(startDate, endDate);
+        if (dateRangeError is not null)
+            return BadRequest(dateRangeError);
 
         var query = _context.Transactions.AsNoTracking().Where(row => row.WorkspaceId == workspaceId);
         if (await query.AnyAsync(row => row.Category.WorkspaceId != workspaceId))

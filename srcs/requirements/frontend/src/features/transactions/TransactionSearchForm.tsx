@@ -37,17 +37,19 @@ export function TransactionSearchForm({
 		setDraft((current) => ({ ...current, [key]: value }));
 	};
 
+	const dateRangeError = validateDateRange(draft.startDate, draft.endDate);
+
 	const handleSubmit = (event: React.FormEvent) => {
 		event.preventDefault();
 
 		const next = { ...draft, q: draft.q.trim() };
 		const validationError =
 			validateKeyword(next.q) ??
-			validateDateRange(next.startDate, next.endDate) ??
+			dateRangeError ??
 			validateAmountRange(next.minAmount, next.maxAmount, "Amount");
 
 		if (validationError) {
-			setError(validationError);
+			setError(validationError === dateRangeError ? null : validationError);
 			return;
 		}
 
@@ -82,23 +84,49 @@ export function TransactionSearchForm({
 					/>
 				</Field>
 
-				<Field label="From" htmlFor="transaction-search-start-date">
-					<Input
-						id="transaction-search-start-date"
-						type="date"
-						value={draft.startDate}
-						onChange={(event) => update({ startDate: event.target.value })}
-					/>
-				</Field>
+				<div className="col-span-full grid grid-cols-2 gap-4 sm:col-span-2 lg:col-span-2">
+					<Field label="From" htmlFor="transaction-search-start-date">
+						<Input
+							id="transaction-search-start-date"
+							type="date"
+							value={draft.startDate}
+							onChange={(event) => {
+								setError(null);
+								update({ startDate: event.target.value });
+							}}
+						/>
+					</Field>
 
-				<Field label="To" htmlFor="transaction-search-end-date">
-					<Input
-						id="transaction-search-end-date"
-						type="date"
-						value={draft.endDate}
-						onChange={(event) => update({ endDate: event.target.value })}
-					/>
-				</Field>
+					<Field label="To" htmlFor="transaction-search-end-date">
+						<Input
+							id="transaction-search-end-date"
+							type="date"
+							value={draft.endDate}
+							onChange={(event) => {
+								setError(null);
+								update({ endDate: event.target.value });
+							}}
+						/>
+					</Field>
+
+					<div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
+						{dateRangeError && (
+							<p role="alert" className="text-sm text-danger-700">
+								{dateRangeError}
+							</p>
+						)}
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="ml-auto"
+							onClick={() => update({ startDate: "", endDate: "" })}
+							disabled={busy}
+						>
+							Clear date range
+						</Button>
+					</div>
+				</div>
 
 				<Field label="Category" htmlFor="transaction-search-category">
 					<Select

@@ -15,6 +15,7 @@ import {
 import { DashboardSkeleton } from "../../components/ui/Skeletons";
 import { BRAND_ASSETS } from "../../lib/brand";
 import { formatDateOnly, formatMoney, todayLocalISO } from "../../lib/format";
+import { validateDateRange } from "../../lib/searchValidation";
 import { useWorkspace } from "../workspaces/useWorkspace";
 import { dashboardService } from "./dashboardService";
 import {
@@ -64,12 +65,11 @@ export function DashboardPage() {
 
 	const handleApply = (event: React.FormEvent) => {
 		event.preventDefault();
-		if (!draft.startDate || !draft.endDate) {
-			setFilterError("Choose both a start and an end date.");
-			return;
-		}
-		if (draft.startDate > draft.endDate) {
-			setFilterError("Start date cannot be after end date.");
+		const dateRangeError = validateDateRange(draft.startDate, draft.endDate, {
+			required: true,
+		});
+		if (dateRangeError) {
+			setFilterError(dateRangeError);
 			return;
 		}
 		setFilterError(null);

@@ -10,6 +10,17 @@ internal static class SearchValidation
     internal static int TotalPages(int total, int pageSize) =>
         (int)((total + (long)pageSize - 1) / pageSize);
 
+    internal static string? ValidateDateRange(DateOnly? from, DateOnly? to, bool required = false)
+    {
+        if (from.HasValue != to.HasValue || (required && !from.HasValue))
+            return "Choose both a start and an end date.";
+
+        if (from is { } start && to is { } end && start > end)
+            return "The start date must be on or before the end date.";
+
+        return null;
+    }
+
     internal static bool IsValidRange(decimal? min, decimal? max,
         decimal lowest = 0m, decimal highest = MaxAmount)
     {

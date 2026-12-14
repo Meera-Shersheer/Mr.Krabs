@@ -48,7 +48,7 @@ public class BudgetsController : ControllerBase
         if (!TryParseMonth(month, out var exactMonth) ||
             !TryParseMonth(startMonth, out var firstMonth) ||
             !TryParseMonth(endMonth, out var lastMonth) ||
-            (exactMonth.HasValue && (firstMonth.HasValue || lastMonth.HasValue)) || firstMonth > lastMonth)
+            (exactMonth.HasValue && (firstMonth.HasValue || lastMonth.HasValue)))
             return BadRequest("Use YYYY-MM for months and choose either one month or a valid month range.");
 
         var currentUser = await _userManager.GetUserAsync(User);
@@ -61,6 +61,10 @@ public class BudgetsController : ControllerBase
         if (!await _context.WorkspaceMembers.AnyAsync(member =>
             member.WorkspaceId == workspaceId && member.UserId == currentUser.Id))
             return Forbid();
+
+        var dateRangeError = SearchValidation.ValidateDateRange(firstMonth, lastMonth);
+        if (dateRangeError is not null)
+            return BadRequest(dateRangeError);
 
         var budgets = _context.Budgets.AsNoTracking().Where(budget => budget.WorkspaceId == workspaceId);
         if (await budgets.AnyAsync(budget => budget.Category.WorkspaceId != workspaceId))
@@ -136,7 +140,7 @@ public class BudgetsController : ControllerBase
     private static bool TryParseMonth(string? value, out DateOnly? month)
     {
         month = null;
-        if (value is null)
+        if (string.IsNullOrEmpty(value))
             return true;
         if (value.Length != 7 ||
             !DateOnly.TryParseExact(value + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var firstDay))

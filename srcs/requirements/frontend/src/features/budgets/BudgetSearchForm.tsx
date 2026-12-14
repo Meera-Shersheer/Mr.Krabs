@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
 	validateAmountRange,
+	validateDateRange,
 	validateKeyword,
 	validateMonthRange,
 } from "../../lib/searchValidation";
@@ -43,12 +44,15 @@ export function BudgetSearchForm({
 		setDraft((current) => ({ ...current, [key]: value }));
 	};
 
+	const dateRangeError = validateDateRange(draft.startMonth, draft.endMonth);
+
 	const handleSubmit = (event: React.FormEvent) => {
 		event.preventDefault();
 
 		const next = { ...draft, q: draft.q.trim() };
 		const validationError =
 			validateKeyword(next.q) ??
+			dateRangeError ??
 			validateMonthRange(next.month, next.startMonth, next.endMonth) ??
 			validateAmountRange(next.minLimit, next.maxLimit, "Monthly limit") ??
 			validateAmountRange(next.minSpent, next.maxSpent, "Amount spent") ??
@@ -60,7 +64,7 @@ export function BudgetSearchForm({
 			);
 
 		if (validationError) {
-			setError(validationError);
+			setError(validationError === dateRangeError ? null : validationError);
 			return;
 		}
 
@@ -130,7 +134,10 @@ export function BudgetSearchForm({
 						id="budget-search-start-month"
 						type="month"
 						value={draft.startMonth}
-						onChange={(event) => update({ startMonth: event.target.value })}
+						onChange={(event) => {
+							setError(null);
+							update({ startMonth: event.target.value });
+						}}
 					/>
 				</Field>
 
@@ -139,9 +146,28 @@ export function BudgetSearchForm({
 						id="budget-search-end-month"
 						type="month"
 						value={draft.endMonth}
-						onChange={(event) => update({ endMonth: event.target.value })}
+						onChange={(event) => {
+							setError(null);
+							update({ endMonth: event.target.value });
+						}}
 					/>
 				</Field>
+				<div className="sm:col-span-2 lg:col-span-2 flex flex-wrap items-center gap-2">
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => update({ startMonth: "", endMonth: "" })}
+						disabled={busy}
+					>
+						Clear month range
+					</Button>
+					{dateRangeError && (
+						<p role="alert" className="text-sm text-danger-700">
+							{dateRangeError}
+						</p>
+					)}
+				</div>
 
 				<Field label="Min monthly limit" htmlFor="budget-search-min-limit">
 					<Input
