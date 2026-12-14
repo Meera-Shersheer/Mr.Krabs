@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, getFriendlyErrorMessage } from "../../api/http";
+import { API_BASE_URL, ApiError, getFriendlyErrorMessage,} from "../../api/http";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
 import { useAuth } from "./useAuth";
@@ -21,6 +21,11 @@ export function SignUpPage() {
 	const [accountCreated, setAccountCreated] = useState(false);
 	const [isResending, setIsResending] = useState(false);
 	const [resendMessage, setResendMessage] = useState<string | null>(null);
+
+	const handleGoogleSignIn = () => {
+	    const apiBaseUrl = API_BASE_URL.replace(/\/$/, "");
+	    window.location.assign(`${apiBaseUrl}/auth/google`);
+	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -238,6 +243,20 @@ export function SignUpPage() {
 					{isSaving ? "Creating account..." : "Sign up"}
 				</Button>
 			</form>
+		<div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-ink-400">
+		    <span className="h-px flex-1 bg-ink-200" />
+		    <span>or</span>
+		    <span className="h-px flex-1 bg-ink-200" />
+		</div>
+
+		<Button
+		    type="button"
+		    variant="secondary"
+		    className="w-full"
+		    onClick={handleGoogleSignIn}
+		>
+		    Continue with Google
+		</Button>
 		</AuthLayout>
 	);
 }

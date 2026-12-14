@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getFriendlyErrorMessage } from "../../api/http";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { Alert, Button, Field, Input } from "../../components/ui/Primitives";
 import { useAuth } from "./useAuth";
+import { API_BASE_URL, getFriendlyErrorMessage,} from "../../api/http";
 
 export function LoginPage() {
 	const { login, beginTwoFactorSetup } = useAuth();
@@ -23,8 +23,8 @@ export function LoginPage() {
 	const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
 	const handleGoogleSignIn = () => {
-		const apiBaseUrl = import.meta.env.VITE_API_URL ?? "/api";
-		window.location.href = `${apiBaseUrl}/auth/google`;
+	    const apiBaseUrl = API_BASE_URL.replace(/\/$/, "");
+	    window.location.assign(`${apiBaseUrl}/auth/google`);
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
