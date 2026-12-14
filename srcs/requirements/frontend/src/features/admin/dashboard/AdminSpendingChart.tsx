@@ -9,6 +9,19 @@ import {
 import { formatMoney } from "../../../lib/format";
 import type { AdminDashboardSpending } from "./types";
 
+const CATEGORY_COLORS = [
+  "#1570ef",
+  "#0f9d6e",
+  "#f4c430",
+  "#d92d20",
+  "#7c5cff",
+  "#f79009",
+  "#0e9aa7",
+  "#d4449a",
+  "#475569",
+  "#2e90fa",
+];
+
 interface Props {
   spending: AdminDashboardSpending;
 }
@@ -49,7 +62,10 @@ export function AdminSpendingChart({ spending }: Props) {
               }
             >
               {data.map((item, index) => (
-                <Cell key={`${item.name}-${index}`} />
+                <Cell
+                  key={`${item.name}-${index}`}
+                  fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]}
+                />
               ))}
             </Pie>
             <Tooltip

@@ -33,12 +33,6 @@ export function TermsPage() {
 						</p>
 					</div>
 
-					<aside className="mt-6 rounded-2xl border border-warning-200 bg-warning-100 p-4 text-sm text-warning-700">
-						<strong>Draft for review.</strong> This general template is not legal
-						advice. Have it checked for your business, data practices, and
-						jurisdiction before publishing.
-					</aside>
-
 					<div className="mt-8 divide-y divide-sand-200">
 						<section className="py-6 first:pt-0">
 							<h2 className="text-xl sm:text-2xl">1. About the service</h2>
@@ -84,6 +78,13 @@ export function TermsPage() {
 								<li>Interfere with the service, attempt unauthorized access, or disrupt other users.</li>
 								<li>Upload malicious code or misuse workspace invitations and access.</li>
 							</ul>
+							<p className="mt-3 leading-7">
+								We may suspend or ban accounts that violate these terms or
+								threaten the service or its users. If an account is banned, we
+								may retain its email address and other account identifiers as
+								described in the <Link className="text-money-700 underline" to="/privacy">Privacy Policy</Link>,
+								including to enforce the ban and prevent attempts to evade it.
+							</p>
 						</section>
 
 						<section className="py-6">

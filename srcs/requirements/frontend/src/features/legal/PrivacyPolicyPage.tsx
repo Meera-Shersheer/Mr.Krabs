@@ -33,12 +33,6 @@ export function PrivacyPolicyPage() {
 						</p>
 					</div>
 
-					<aside className="mt-6 rounded-2xl border border-warning-200 bg-warning-100 p-4 text-sm text-warning-700">
-						<strong>Draft for review.</strong> This general template is not legal
-						advice. Have it checked for your business, data practices, and
-						jurisdiction before publishing.
-					</aside>
-
 					<div className="mt-8 divide-y divide-sand-200">
 						<section className="py-6 first:pt-0">
 							<h2 className="text-xl sm:text-2xl">1. Information we handle</h2>
@@ -103,6 +97,12 @@ export function PrivacyPolicyPage() {
 								service, handle requests, resolve disputes, and meet legal
 								obligations. Retention may vary depending on the type of
 								information and workspace relationships.
+							</p>
+							<p className="mt-3 leading-7">
+								If an account is banned, we retain the email address and other
+								account identifiers for as long as needed to enforce the ban,
+								protect the service, and meet legal obligations. We do not use
+								this retention to allow the banned account to sign in.
 							</p>
 							<p className="mt-3 leading-7">
 								We use measures intended to protect information, but no online
