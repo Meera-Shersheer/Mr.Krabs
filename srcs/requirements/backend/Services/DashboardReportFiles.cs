@@ -25,7 +25,7 @@ internal static class DashboardReportFiles
         var csv = new StringBuilder();
         void Row(params string[] cells) => csv.AppendJoin(',', cells).Append("\r\n");
 
-        Row("Penny - Dashboard Report");
+        Row("Mr.Krab$ - Dashboard Report");
         Row();
         Row("Report Information");
         Row("Start Date", FormatDate(report.StartDate));

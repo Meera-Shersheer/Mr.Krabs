@@ -46,6 +46,11 @@ export type HubEvent =
 	| (typeof WORKSPACE_EVENTS)[number]
 	| (typeof USER_EVENTS)[number];
 
+export const ALL_HUB_EVENTS = [
+	...WORKSPACE_EVENTS,
+	...USER_EVENTS,
+] as const satisfies readonly HubEvent[];
+
 export const ADMIN_DASHBOARD_EVENTS = [
 	"AdminDashboardChanged",
 ] as const satisfies readonly HubEvent[];

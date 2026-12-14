@@ -14,6 +14,7 @@ import { useAuth } from "../auth/useAuth";
 import { tokenStorage } from "../auth/tokenStorage";
 import { HubContext } from "./HubContext";
 import type { HubStatus } from "./HubContext";
+import { ALL_HUB_EVENTS } from "./hubEvents";
 
 
 // In Docker the hub is same-origin behind nginx; in dev it points at the API.
@@ -63,7 +64,7 @@ function toStatus(state: HubConnectionState): HubStatus {
 	}
 }
 
-const ignoreAdminDashboardChanged = () => undefined;
+const ignoreHubEvent = () => undefined;
 
 export function HubProvider({ children }: { children: ReactNode }) {
 	const { user } = useAuth();
@@ -87,9 +88,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
 				setGeneration((current) => current + 1);
 			}
 		});
-		if (user.roles.includes("Admin")) {
-			connection.on("AdminDashboardChanged", ignoreAdminDashboardChanged);
-		}
+		for (const event of ALL_HUB_EVENTS) connection.on(event, ignoreHubEvent);
 		connection.onclose(() => {
 			if (!cancelled) setStatus("disconnected");
 		});
@@ -118,9 +117,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
 
 		return () => {
 			cancelled = true;
-			if (user.roles.includes("Admin")) {
-				connection.off("AdminDashboardChanged", ignoreAdminDashboardChanged);
-			}
+			for (const event of ALL_HUB_EVENTS) connection.off(event, ignoreHubEvent);
 			// Defer the stop one tick so StrictMode's immediate remount keeps the
 			// socket. A real logout/unmount still stops it.
 			stopTimer.current = window.setTimeout(() => {
