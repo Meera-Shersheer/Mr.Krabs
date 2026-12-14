@@ -12,8 +12,8 @@ using backend.Data;
 namespace backend.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261213232458_AddOwnershipSettingsRowVersion")]
-    partial class AddOwnershipSettingsRowVersion
+    [Migration("20261214120515_Final")]
+    partial class Final
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
