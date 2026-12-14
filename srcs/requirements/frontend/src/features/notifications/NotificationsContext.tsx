@@ -8,8 +8,6 @@ import { notificationService } from "./notificationService";
 import type { Notification, NotificationPage } from "./types";
 import { NotificationsContext } from "./NotificationsContext";
 
-const POLL_INTERVAL_MS = 45_000;
-
 function toErrorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "Something went wrong";
 }
@@ -81,27 +79,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 		}
 	}, [page, pageSize]);
 
-	// Live updates replace the need to wait for the next poll; the interval
-	// stays as a fallback for missed events / a dropped connection.
+	// SignalR events keep the shared notification state current.
 	useRealtimeRefresh(NOTIFICATION_EVENTS, refresh);
 
-	// Load on login (and poll while logged in); clear everything on logout.
-		useEffect(() => {
-		    if (!user) return;
-		
-		    const initialRefresh = window.setTimeout(() => {
-		        void refresh();
-		    }, 0);
-		
-		    const interval = window.setInterval(() => {
-		        void refresh();
-		    }, POLL_INTERVAL_MS);
-		
-		    return () => {
-		        window.clearTimeout(initialRefresh);
-		        window.clearInterval(interval);
-		    };
-		}, [user, refresh]);
+	// Load once on login; later live updates arrive through SignalR.
+	useEffect(() => {
+		if (!user) return;
+
+		const initialRefresh = window.setTimeout(() => {
+			void refresh();
+		}, 0);
+
+		return () => window.clearTimeout(initialRefresh);
+	}, [user, refresh]);
 
 	// A successful update rotates RowVersion, so always re-fetch instead of
 	// mutating local state. A 409 (stale RowVersion) is resolved by the refresh.
